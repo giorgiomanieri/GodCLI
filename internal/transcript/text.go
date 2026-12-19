@@ -1,0 +1,233 @@
+package transcript
+
+import (
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"strings"
+	"unicode/utf8"
+)
+
+var (
+	ansiRE      = regexp.MustCompile("\x1b\\[[0-9;?]*[ -/]*[@-~]")
+	filesTagRE  = regexp.MustCompile(`(?s)\s*<files_input>(.*?)</files_input>\s*`)
+	numberedRE  = regexp.MustCompile(`(?:^|\s)\d+\.\s+`)
+	origNameRE  = regexp.MustCompile(`\(original name: ([^)]*)\)\s*$`)
+	pastedOpen  = "<pasted_content id=\""
+	pastedClose = "</pasted_content"
+)
+
+func stripANSI(s string) string { return ansiRE.ReplaceAllString(s, "") }
+
+func isInternalContent(s string) bool {
+	for _, p := range internalPrefixes {
+		if strings.HasPrefix(s, string(p)) {
+			return true
+		}
+	}
+	return false
+}
+
+// extractTagged returns the text between <tag> and </tag>, and whether the tag was found.
+func extractTagged(s, tag string) (string, bool) {
+	open := "<" + tag + ">"
+	i := strings.Index(s, open)
+	if i < 0 {
+		return "", false
+	}
+	rest := s[i+len(open):]
+	j := strings.Index(rest, "</"+tag+">")
+	if j < 0 {
+		return "", false
+	}
+	return rest[:j], true
+}
+
+// unwrapPasted replaces each well-formed <pasted_content id="ID">body</pasted_content id="ID">
+// wrapper with its body, as Claude Code 2.1.282+ writes pasted text.
+func unwrapPasted(text string) string {
+	if !strings.Contains(text, pastedOpen) {
+		return text
+	}
+	var sb strings.Builder
+	unwrapped := false
+	rest := text
+	for {
+		i := strings.Index(rest, pastedOpen)
+		if i < 0 {
+			break
+		}
+		idStart := i + len(pastedOpen)
+		idLen := strings.IndexByte(rest[idStart:], '"')
+		if idLen < 0 || idStart+idLen+1 >= len(rest) || rest[idStart+idLen+1] != '>' {
+			sb.WriteString(rest[:idStart])
+			rest = rest[idStart:]
+			continue
+		}
+		id := rest[idStart : idStart+idLen]
+		bodyStart := idStart + idLen + 2
+		body := rest[bodyStart:]
+		end, closeLen := -1, 0
+		for from := 0; ; {
+			k := strings.Index(body[from:], pastedClose)
+			if k < 0 {
+				break
+			}
+			k += from
+			tail := body[k+len(pastedClose):]
+			if strings.HasPrefix(tail, ">") {
+				end, closeLen = k, len(pastedClose)+1
+				break
+			}
+			if strings.HasPrefix(tail, " id=\""+id+"\">") {
+				end, closeLen = k, len(pastedClose)+len(" id=\""+id+"\">")
+				break
+			}
+			from = k + 1
+		}
+		if end < 0 {
+			sb.WriteString(rest[:bodyStart])
+			rest = rest[bodyStart:]
+			continue
+		}
+		inner := body[:end]
+		inner = strings.TrimPrefix(inner, "\n")
+		inner = strings.TrimSuffix(inner, "\n")
+		sb.WriteString(rest[:i])
+		sb.WriteString(inner)
+		unwrapped = true
+		rest = body[end+closeLen:]
+	}
+	sb.WriteString(rest)
+	if !unwrapped {
+		return text
+	}
+	return strings.Trim(sb.String(), "\r\n")
+}
+
+// parseFilesInput strips the last <files_input> block and returns the attachments it lists.
+func parseFilesInput(text string) (string, []File) {
+	if !strings.Contains(text, "<files_input>") {
+		return text, nil
+	}
+	all := filesTagRE.FindAllStringSubmatchIndex(text, -1)
+	if len(all) == 0 {
+		return text, nil
+	}
+	m := all[len(all)-1]
+	inner := text[m[2]:m[3]]
+	var files []File
+	idx := numberedRE.FindAllStringIndex(inner, -1)
+	for n, loc := range idx {
+		end := len(inner)
+		if n+1 < len(idx) {
+			end = idx[n+1][0]
+		}
+		entry := strings.TrimSpace(inner[loc[1]:end])
+		name := ""
+		if nm := origNameRE.FindStringSubmatchIndex(entry); nm != nil {
+			name = strings.TrimSpace(entry[nm[2]:nm[3]])
+			entry = strings.TrimSpace(entry[:nm[0]])
+		}
+		if entry != "" {
+			files = append(files, File{Path: strings.ReplaceAll(entry, "\\", "/"), Name: name})
+		}
+	}
+	return strings.TrimSpace(text[:m[0]] + "\n" + text[m[1]:]), files
+}
+
+// truncateChars keeps the first MaxToolOutputChars characters of s and says how many were cut.
+func truncateChars(s string) string {
+	if len(s) <= MaxToolOutputChars { // bytes >= characters: nothing to cut
+		return s
+	}
+	n := utf8.RuneCountInString(s)
+	if n <= MaxToolOutputChars {
+		return s
+	}
+	cut, count := 0, 0
+	for cut < len(s) && count < MaxToolOutputChars {
+		_, w := utf8.DecodeRuneInString(s[cut:])
+		cut += w
+		count++
+	}
+	return fmt.Sprintf("%s\n… %d more characters", s[:cut], n-MaxToolOutputChars)
+}
+
+// truncateNested caps every string inside a structured tool result. A value no longer than the cap
+// cannot hold a longer string and is returned untouched, without being decoded.
+func truncateNested(raw json.RawMessage) json.RawMessage {
+	if len(raw) <= MaxToolOutputChars {
+		return raw
+	}
+	var v any
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return raw
+	}
+	changed := false
+	v = capStrings(v, &changed)
+	if !changed {
+		return raw
+	}
+	out, err := json.Marshal(v)
+	if err != nil {
+		return raw
+	}
+	return out
+}
+
+func capStrings(v any, changed *bool) any {
+	switch t := v.(type) {
+	case string:
+		if c := truncateChars(t); c != t {
+			*changed = true
+			return c
+		}
+	case []any:
+		for i := range t {
+			t[i] = capStrings(t[i], changed)
+		}
+	case map[string]any:
+		for k := range t {
+			t[k] = capStrings(t[k], changed)
+		}
+	}
+	return v
+}
+
+func json2(b []byte, v any) error { return json.Unmarshal(b, v) }
+
+// unquote decodes a raw JSON string value (quotes included).
+func unquote(v []byte) string {
+	var s string
+	if json.Unmarshal(v, &s) != nil {
+		return ""
+	}
+	return s
+}
+
+// jsonString encodes s as a JSON string value.
+func jsonString(s string) json.RawMessage {
+	b, _ := json.Marshal(s)
+	return b
+}
+
+func formatTokenCount(n int64) string {
+	switch {
+	case n < 1000:
+		return fmt.Sprint(n)
+	case n < 999500:
+		return fmt.Sprintf("%dK", (n+500)/1000)
+	case n < 999500000:
+		return fmt.Sprintf("%.1fM", float64(n)/1e6)
+	}
+	return fmt.Sprintf("%.1fB", float64(n)/1e9)
+}
+
+func formatDuration(ms int64) string {
+	s := (ms + 500) / 1000
+	if s < 60 {
+		return fmt.Sprintf("%ds", s)
+	}
+	return fmt.Sprintf("%dm %ds", s/60, s%60)
+}

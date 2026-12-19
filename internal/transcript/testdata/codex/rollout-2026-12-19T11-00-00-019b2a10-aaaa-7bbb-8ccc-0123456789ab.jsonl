@@ -1,0 +1,19 @@
+{"timestamp":"2026-12-19T11:00:00.000Z","type":"session_meta","payload":{"id":"019b2a10-aaaa-7bbb-8ccc-0123456789ab","cwd":"D:\\proj","originator":"codex_cli","cli_version":"0.140.0","thread_source":"user","source":"cli"}}
+{"timestamp":"2026-12-19T11:00:01.000Z","type":"turn_context","payload":{"turn_id":"t1","cwd":"D:\\proj","model":"gpt-5.5"}}
+{"timestamp":"2026-12-19T11:00:02.000Z","type":"event_msg","payload":{"type":"task_started","turn_id":"t1"}}
+{"timestamp":"2026-12-19T11:00:03.000Z","type":"event_msg","payload":{"type":"user_message","message":"List the files here","kind":"plain","images":[],"local_images":["D:\\shots\\a.png"]}}
+{"timestamp":"2026-12-19T11:00:04.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"List the files here"}]}}
+{"timestamp":"2026-12-19T11:00:05.000Z","type":"response_item","payload":{"type":"reasoning","summary":[{"type":"summary_text","text":"Need to run ls"}]}}
+{"timestamp":"2026-12-19T11:00:06.000Z","type":"response_item","payload":{"type":"function_call","name":"shell_command","arguments":"{\"command\":\"dir\"}","call_id":"call_1"}}
+{"timestamp":"2026-12-19T11:00:07.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"call_1","output":"Exit code: 1\nWall time: 0.2 seconds\nOutput:\nfile not found"}}
+{"timestamp":"2026-12-19T11:00:08.000Z","type":"event_msg","payload":{"type":"token_count","info":null}}
+{"timestamp":"2026-12-19T11:00:09.000Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"The command failed.\n<oai-mem-citation>\n<citation_entries>\nMEMORY.md:1-2|note=[a note]\n</citation_entries>\n</oai-mem-citation>"}]}}
+{"timestamp":"2026-12-19T11:00:10.000Z","type":"event_msg","payload":{"type":"task_complete","turn_id":"t1","last_agent_message":"The command failed."}}
+{"timestamp":"2026-12-19T11:00:11.000Z","type":"event_msg","payload":{"type":"user_message","message":"Make a plan","kind":"plain"}}
+{"timestamp":"2026-12-19T11:00:12.000Z","type":"response_item","payload":{"type":"function_call","name":"update_plan","arguments":"{\"plan\":[{\"step\":\"Look\",\"status\":\"completed\"},{\"step\":\"Fix\",\"status\":\"pending\"}]}","call_id":"call_2"}}
+{"timestamp":"2026-12-19T11:00:13.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"call_2","output":"Plan updated"}}
+{"timestamp":"2026-12-19T11:00:14.000Z","type":"response_item","payload":{"type":"web_search_call","id":"ws_1","action":{"type":"search","query":"go jsonl"}}}
+{"timestamp":"2026-12-19T11:00:15.000Z","type":"response_item","payload":{"type":"custom_tool_call","name":"apply_patch","input":"*** Begin Patch\n*** End Patch","call_id":"call_3"}}
+{"timestamp":"2026-12-19T11:00:16.000Z","type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"call_3","output":[{"type":"input_text","text":"{}"}]}}
+{"timestamp":"2026-12-19T11:00:17.000Z","type":"response_item","payload":{"type":"function_call","name":"wait","arguments":"{}","call_id":"call_4"}}
+{"timestamp":"2026-12-19T11:00:18.000Z","type":"event_msg","payload":{"type":"turn_aborted","reason":"interrupted"}}
