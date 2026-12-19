@@ -214,7 +214,16 @@ func normalizeCodexLine(line []byte, sessionID string, offset int64) ([]Message,
 		return &out[len(out)-1]
 	}
 	user := func(text string, images []Image) {
-		text, files := parseFilesInput(text)
+		text, files, pathImages := parseAttachments(text)
+		for _, im := range pathImages {
+			dup := false
+			for _, have := range images {
+				dup = dup || (have.Path != "" && strings.EqualFold(have.Path, im.Path))
+			}
+			if !dup {
+				images = append(images, im)
+			}
+		}
 		if strings.TrimSpace(text) == "" && len(images) == 0 && len(files) == 0 {
 			return
 		}

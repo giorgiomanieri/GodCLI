@@ -1,0 +1,29 @@
+/* chattools: find in chat, quote in reply, send to background, background strip. */
+
+/* Find bar: above the messages, at the reading column's width. */
+.chattools-find { flex: none; display: flex; align-items: center; gap: var(--s2); width: min(100%, var(--column)); margin: var(--s2) auto 0; padding: var(--s1) var(--s2) var(--s1) var(--s3); border: 1px solid var(--border-strong); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-sm); color: var(--text-3); animation: fade .15s ease-out; }
+.chattools-find-input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-sm); padding: var(--s1) 0; }
+.chattools-find-input::-webkit-search-cancel-button { display: none; }
+.chattools-find-status { flex: none; font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.chattools-find .icon-btn:disabled { opacity: .4; }
+.chattools-up svg { transform: rotate(180deg); }
+::highlight(chattools-hit) { background-color: var(--warning-soft); color: inherit; }
+::highlight(chattools-current) { background-color: var(--warning); color: var(--bg); }
+
+/* "Quote in reply": over the selection. */
+.chattools-quote { position: fixed; z-index: 30; display: inline-flex; align-items: center; gap: var(--s1); transform: translate(-50%, calc(-100% - 6px)); box-shadow: var(--shadow); animation: fade .12s ease-out; }
+
+/* A quote's source, reached from the sent message. */
+.chattools-flash { animation: chattools-flash 1.8s ease-out; border-radius: var(--r); }
+@keyframes chattools-flash { 0%, 35% { background: var(--accent-soft); box-shadow: 0 0 0 6px var(--accent-soft); } 100% { background: transparent; box-shadow: 0 0 0 6px transparent; } }
+
+/* Send to background, beside "working". */
+.chattools-bg { display: inline-flex; align-items: center; gap: var(--s1); margin-left: var(--s2); }
+.chattools-bg.asked { color: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+
+/* The background tasks still running, over the composer (opaque: a blur blanked the chat on some screens). */
+.chattools-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); padding: var(--s1) var(--s3); border: 1px solid var(--border); border-radius: var(--r); background: var(--surface-2); font-size: var(--fs-xs); color: var(--text-2); }
+.chattools-strip-title { font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }
+.chattools-task { display: inline-flex; align-items: center; gap: var(--s1); min-width: 0; max-width: 100%; }
+.chattools-task-kind { color: var(--text-3); }
+.chattools-task-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

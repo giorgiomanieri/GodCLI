@@ -8,6 +8,7 @@ import { Icon } from '@/icons';
 import { InlineEdit } from '@/RowMenu';
 import { clearRenameRequest, liveSession, renameRequest, renameSession } from '@/sessionActions';
 import { CacheTimer, ContextMeter } from '@/SessionMeters';
+import { ExtrasIcon } from '@/ExtrasIcons';
 import { usePopover } from '@/popover';
 import { narrow, openPalette, sidebarHidden, toggleSidebar } from '@/store';
 import type { View } from '@/tabs';
@@ -92,6 +93,10 @@ export function SessionHeader(props: {
   subagents: number;
   panelOpen: boolean;
   onSubagents: () => void;
+  /** The project's work queue: how many items wait for the person, whether its panel is open, and its toggle (none without a project). */
+  codaCount?: number;
+  codaOpen?: boolean;
+  onCoda?: () => void;
 }) {
   const title = () => (props.session.id ? sessionTitle(props.session) : t('common.newSession'));
   const view = () => props.view;
@@ -161,6 +166,24 @@ export function SessionHeader(props: {
               <Icon name="bot" size={13} />
               {t('header.subagents', { count: props.subagents })}
             </button>
+          </Show>
+          <Show when={props.onCoda}>
+            {(toggle) => (
+              <button
+                type="button"
+                class="head-link coda-toggle"
+                aria-pressed={!!props.codaOpen}
+                aria-label={t('coda.toggle')}
+                onClick={() => toggle()()}
+                title={t('coda.toggleHint') + ((props.codaCount ?? 0) > 0 ? '\n' + t('coda.waitingCount', { count: props.codaCount ?? 0 }) : '')}
+              >
+                <ExtrasIcon name="queue" size={13} />
+                <span class="coda-label">{t('coda.toggle')}</span>
+                <Show when={(props.codaCount ?? 0) > 0}>
+                  <span class="coda-count">{props.codaCount}</span>
+                </Show>
+              </button>
+            )}
           </Show>
         </div>
       </div>

@@ -40,7 +40,11 @@ function AgentCard(props: { agent: AgentInfo; updating: boolean; onUpdate: () =>
 
 /** "Agenti": versions, updates and models of Claude and Codex. */
 export function AgentsPanel(props: { embedded?: boolean }) {
-  const [terminal, setTerminal] = createSignal<{ id: string; provider: Provider; done: string }>();
+  // The update's terminal, and apart from it how it ended: the terminal view is
+  // keyed on the terminal alone, so ending does not draw a new view, which would
+  // reconnect to the closed terminal, be told again that it closed, and so on.
+  const [terminal, setTerminal] = createSignal<{ id: string; provider: Provider }>();
+  const [done, setDone] = createSignal('');
   const [error, setError] = createSignal('');
   const [starting, setStarting] = createSignal(false);
   onMount(() => void loadAgents(true));
@@ -50,16 +54,18 @@ export function AgentsPanel(props: { embedded?: boolean }) {
     setStarting(true);
     try {
       const res = await api<{ terminalId: string }>('/agents/' + p + '/update', { method: 'POST' });
-      setTerminal({ id: res.terminalId, provider: p, done: '' });
+      setDone('');
+      setTerminal({ id: res.terminalId, provider: p });
     } catch (e) {
       setError(errorText(e));
     } finally {
       setStarting(false);
     }
   };
-  const onClosed = (reason: string) => {
-    const current = terminal();
-    if (current) setTerminal({ ...current, done: reason || t('agents.updateDone') });
+  const onClosed = (id: string, reason: string) => {
+    // Once per update: a view that reconnects later is told again.
+    if (terminal()?.id !== id || done()) return;
+    setDone(reason === 'lagged' ? t('agents.updateDone') + ' (' + reason + ')' : t('agents.updateDone'));
     void loadAgents(true);
   };
 
@@ -90,22 +96,22 @@ export function AgentsPanel(props: { embedded?: boolean }) {
           </div>
         </Show>
         <Show when={agents()} fallback={<p class="muted"><span class="spinner" aria-hidden="true" /> {t('agents.checking')}</p>}>
-          <For each={agents()}>{(a) => <AgentCard agent={a} updating={starting() || (!!terminal() && !terminal()!.done)} onUpdate={() => void update(a.provider)} />}</For>
+          <For each={agents()}>{(a) => <AgentCard agent={a} updating={starting() || (!!terminal() && !done())} onUpdate={() => void update(a.provider)} />}</For>
         </Show>
         <Show when={terminal()} keyed>
           {(tm) => (
             <section class="update-term" aria-label={t('agents.updateOf', { agent: providerLabel[tm.provider] })}>
               <header class="update-head">
-                <Show when={!tm.done} fallback={<Icon name="check" size={15} />}>
+                <Show when={!done()} fallback={<Icon name="check" size={15} />}>
                   <span class="spinner" aria-hidden="true" />
                 </Show>
-                <span class="grow">{tm.done || t('agents.updating', { agent: providerLabel[tm.provider] })}</span>
+                <span class="grow">{done() || t('agents.updating', { agent: providerLabel[tm.provider] })}</span>
                 <button type="button" class="btn ghost sm" onClick={() => setTerminal(undefined)}>
                   {t('common.hide')}
                 </button>
               </header>
               <div class="update-screen">
-                <TerminalView id={tm.id} visible onClosed={onClosed} />
+                <TerminalView id={tm.id} visible onClosed={(reason) => onClosed(tm.id, reason)} />
               </div>
             </section>
           )}

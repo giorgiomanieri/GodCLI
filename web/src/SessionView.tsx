@@ -1,13 +1,15 @@
 import { createEffect, createMemo, createSignal, lazy, on, onCleanup, onMount, Show } from 'solid-js';
 
 import { hasSessions, loadSessions } from '@/catalog';
+import { CodaPanel } from '@/CodaPanel';
+import { codaPanelOpen, setCodaPanelOpen, useCoda } from '@/codaState';
 import { useConversation } from '@/conversationState';
 import { Conversation } from '@/Conversation';
 import { openTerminalDialog } from '@/dialogs';
 import { t } from '@/i18n';
 import { chatPathHandlers, useLinks } from '@/links';
 import { SessionHeader, type HeaderState } from '@/SessionHeader';
-import { setControls } from '@/store';
+import { narrow, setControls } from '@/store';
 import { SubagentPanel } from '@/SubagentPanel';
 import { useSubagents } from '@/subagents';
 import { clearTabStatus, setTabStatus, tabByKey, updateTab, type Tab, type View } from '@/tabs';
@@ -46,6 +48,19 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
   /** The subagents panel: closed, the list (''), or one subagent. */
   const [panel, setPanel] = createSignal<string>();
   const [terminalUsed, setTerminalUsed] = createSignal(false);
+  // The project's work queue beside the chat: on a wide screen one choice kept for every tab,
+  // on a phone (where it covers the chat) opened for the moment only.
+  const [phoneCoda, setPhoneCoda] = createSignal(false);
+  const codaShown = () => !!session().cwd && pane() === 'chat' && (narrow() ? phoneCoda() : codaPanelOpen());
+  const coda = useCoda(() => session().cwd, codaShown, () => props.active);
+  const toggleCoda = () => {
+    const next = !codaShown();
+    // The panel stands beside the chat: from Files or Tasks the button brings both.
+    if (next && pane() !== 'chat') setPane(props.tabKey, 'chat');
+    if (narrow()) setPhoneCoda(next);
+    else setCodaPanelOpen(next);
+  };
+  const closeCoda = () => (narrow() ? setPhoneCoda(false) : setCodaPanelOpen(false));
 
   onMount(() => !hasSessions(session().cwd) && void loadSessions(session().cwd));
   // The terminal is opened on first use and then kept, hidden, while the session stays.
@@ -99,6 +114,9 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
         subagents={subagents.running().length}
         panelOpen={panel() !== undefined}
         onSubagents={() => setPanel(panel() === undefined ? '' : undefined)}
+        codaCount={coda.waitingCount()}
+        codaOpen={codaShown()}
+        onCoda={session().cwd ? toggleCoda : undefined}
       />
       <div class="session-body">
         <div class="ws-chat-wrap" onMouseOver={chatPaths.onMouseOver} onClick={chatPaths.onClick}>
@@ -137,6 +155,9 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
               />
             </div>
           )}
+        </Show>
+        <Show when={codaShown()}>
+          <CodaPanel snapshot={coda.snapshot()} failed={coda.failed()} onClose={closeCoda} onChanged={() => void coda.refresh()} />
         </Show>
         <Show when={panel() !== undefined && session().id && pane() === 'chat'}>
           <SubagentPanel

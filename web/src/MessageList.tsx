@@ -3,13 +3,19 @@ import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js';
 import { clip, stringify } from '@/format';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
-import { renderMarkdown } from '@/markdown';
+import { EditingNote, MessageActions, useLongPress } from '@/MessageActions';
+import { isEditTool, MessageDiff } from '@/MessageDiff';
+import { MessageMarkdown } from '@/MessageMarkdown';
 import { UsageLine } from '@/SessionMeters';
+import { MessageFiles, type MessageFile } from '@/AttachmentFiles';
 import { MessageImages } from '@/MessageImages';
 import { SubagentThread } from '@/SubagentThread';
 import { toolLabel } from '@/tools';
 import type { Message } from '@/types';
 import { SpeakButton } from '@/ComposerExtras';
+import { isTodoTool, isWorkflowTool } from '@/chatView';
+import { ChatViewLazyRow } from '@/ChatViewRow';
+import { ChatViewCitations, ChatViewTodoBody, ChatViewWorkflow, todoSummary } from '@/ChatViewTools';
 
 /** Where the messages belong: the folder for short paths, the session for its subagents. */
 export type ListContext = { cwd: string; sessionId?: string; onOpenSubagent?: (agentId: string) => void };
@@ -47,12 +53,14 @@ function WorkRow(props: { message: Message; ctx: ListContext; open: Toggle }) {
   const label = () => {
     if (m().kind === 'thinking') return { name: t('work.thinking'), target: clip(m().content ?? '', 90), icon: 'sparkle' as const };
     if (m().kind === 'tool_result') return { name: t('work.result'), target: clip(stringify(m().content), 90), icon: 'check' as const };
-    return toolLabel(m(), props.ctx.cwd);
+    const l = toolLabel(m(), props.ctx.cwd);
+    return isTodoTool(m()) ? { ...l, target: todoSummary(m()) || l.target } : l;
   };
   const agentId = () => (m().kind === 'tool_use' && props.ctx.sessionId ? m().agentId : undefined);
   const threadKey = () => 'sa:' + m().id;
   const result = () => m().toolResult;
   return (
+    <Show when={!isWorkflowTool(m())} fallback={<ChatViewWorkflow message={m()} open={props.open.isOpen(key())} onToggle={() => props.open.toggle(key())} />}>
     <div class="work-row" classList={{ error: hasError(m()) }}>
       <button type="button" class="work-line" aria-expanded={props.open.isOpen(key())} onClick={() => props.open.toggle(key())}>
         <Icon name={hasError(m()) ? 'alert' : label().icon} size={14} />
@@ -72,14 +80,21 @@ function WorkRow(props: { message: Message; ctx: ListContext; open: Toggle }) {
         <div class="work-body">
           <Switch>
             <Match when={m().kind === 'thinking'}>
-              {/* sanitized by DOMPurify in renderMarkdown */}
-              <div class="markdown thinking" innerHTML={renderMarkdown(m().content ?? '')} />
+              <MessageMarkdown class="markdown thinking" text={m().content ?? ''} cwd={props.ctx.cwd} />
             </Match>
             <Match when={m().kind === 'tool_result'}>
               <pre class="code-block" classList={{ error: hasError(m()) }}>{stringify(m().content).slice(0, 4000)}</pre>
             </Match>
             <Match when={m().kind === 'tool_use'}>
-              <pre class="code-block">{stringify(m().toolInput)}</pre>
+              {/* An edit shows its diff (CodeCLI's ToolDiffViewer), its input folded under it; other tools their input. */}
+              {/* A checklist (TodoWrite, a Codex plan) shows its items: pending, in progress, done. */}
+              <Show when={isEditTool(m())} fallback={isTodoTool(m()) ? <ChatViewTodoBody message={m()} /> : <pre class="code-block">{stringify(m().toolInput)}</pre>}>
+                <MessageDiff message={m()} cwd={props.ctx.cwd} />
+                <details class="msg-input">
+                  <summary>{t('msg.input')}</summary>
+                  <pre class="code-block">{stringify(m().toolInput)}</pre>
+                </details>
+              </Show>
               <Show when={agentId()}>
                 {(aid) => (
                   <div class="subagent-actions">
@@ -100,7 +115,7 @@ function WorkRow(props: { message: Message; ctx: ListContext; open: Toggle }) {
               <Show when={agentId() && props.open.isOpen(threadKey())}>
                 <SubagentThread sessionId={props.ctx.sessionId ?? ''} agentId={agentId() ?? ''} cwd={props.ctx.cwd} />
               </Show>
-              <Show when={result()}>
+              <Show when={result() && ((!isEditTool(m()) && !isTodoTool(m())) || result()?.isError)}>
                 <pre class="code-block" classList={{ error: !!result()?.isError }}>{stringify(result()?.content).slice(0, 20000)}</pre>
               </Show>
             </Match>
@@ -108,6 +123,7 @@ function WorkRow(props: { message: Message; ctx: ListContext; open: Toggle }) {
         </div>
       </Show>
     </div>
+    </Show>
   );
 }
 
@@ -153,30 +169,53 @@ function WorkGroup(props: { item: Extract<Item, { kind: 'work' }>; ctx: ListCont
   );
 }
 
-function MessageView(props: { message: Message }) {
+/** A text message with its actions (copy, edit, fork: see MessageActions); a long press on a phone opens them. */
+function MessageView(props: { message: Message; ctx: ListContext }) {
   const m = () => props.message;
+  const [sheet, setSheet] = createSignal(false);
+  const press = useLongPress(() => setSheet(true));
+  const place = {
+    get sessionId() {
+      return props.ctx.sessionId;
+    },
+    get cwd() {
+      return props.ctx.cwd;
+    },
+  };
   return (
     <Switch fallback={<div class="msg note">{m().summary || m().content || m().kind}</div>}>
       <Match when={m().kind === 'text' && m().role === 'user'}>
         <MessageImages images={m().images} align="end" />
+        <MessageFiles files={(m() as Message & { files?: MessageFile[] }).files} align="end" />
         <Show when={m().content}>
-          <div class="msg user">{m().content}</div>
+          <div class="msg-block user">
+            <EditingNote message={m()} sessionId={props.ctx.sessionId} />
+            <div class="msg user" {...press}>
+              {m().content}
+            </div>
+            <MessageActions message={m()} place={place} sheet={sheet} setSheet={setSheet} />
+          </div>
         </Show>
       </Match>
       <Match when={m().kind === 'text'}>
-        {/* sanitized by DOMPurify in renderMarkdown */}
-        <div class="msg assistant markdown" classList={{ error: !!m().isError }} innerHTML={renderMarkdown(m().content ?? '')} />
-        <MessageImages images={m().images} />
-        <div class="msg-tools">
-          <SpeakButton id={m().id} text={m().content ?? ''} />
-          <UsageLine usage={m().responseUsage} />
+        <div class="msg-block assistant" {...press}>
+          <MessageMarkdown class={'msg assistant markdown' + (m().isError ? ' error' : '')} text={m().content ?? ''} cwd={props.ctx.cwd} />
+          <ChatViewCitations message={m()} />
+          <MessageImages images={m().images} />
+          <MessageActions message={m()} place={place} sheet={sheet} setSheet={setSheet}>
+            <SpeakButton id={m().id} text={m().content ?? ''} />
+            <UsageLine usage={m().responseUsage} />
+          </MessageActions>
         </div>
       </Match>
     </Switch>
   );
 }
 
-/** The conversation's messages, with runs of tool calls grouped and folded. */
+/**
+ * The conversation's messages, with runs of tool calls grouped and folded.
+ * Rows far from the visible part keep only their height (ChatViewLazyRow).
+ */
 export function MessageList(props: { messages: Message[]; cwd: string; sessionId?: string; onOpenSubagent?: (agentId: string) => void }) {
   const ctx: ListContext = {
     get cwd() {
@@ -214,7 +253,11 @@ export function MessageList(props: { messages: Message[]; cwd: string; sessionId
   });
   return (
     <For each={items()}>
-      {(it) => (it.kind === 'work' ? <WorkGroup item={it} ctx={ctx} open={open} /> : <MessageView message={it.message} />)}
+      {(it) => (
+        <ChatViewLazyRow timestamp={it.kind === 'work' ? it.messages[0]?.timestamp : it.message.timestamp}>
+          {it.kind === 'work' ? <WorkGroup item={it} ctx={ctx} open={open} /> : <MessageView message={it.message} ctx={ctx} />}
+        </ChatViewLazyRow>
+      )}
     </For>
   );
 }

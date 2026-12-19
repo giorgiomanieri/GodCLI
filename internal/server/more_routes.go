@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/giorgiomanieri/godcli/internal/chat"
-	"github.com/giorgiomanieri/godcli/internal/coda"
 	"github.com/giorgiomanieri/godcli/internal/cursor"
 	"github.com/giorgiomanieri/godcli/internal/mcpsessions"
 	"github.com/giorgiomanieri/godcli/internal/opencode"
@@ -23,8 +22,11 @@ func registerMore(mux *http.ServeMux, a *authRoutes, d Deps) {
 		return
 	}
 	startProviders(d)
-	// Each Claude session learns the work-queue rules of its project (docs/EXTRAS.md).
-	d.Chat.SetSystemPrompt(func(cwd, sessionID string) string { return coda.Rules(cwd, sessionID, "") })
+	registerMessages(mux, a, d.Chat)
+	registerQuestionImages(mux, a, d.Chat, d.Catalog.Path)
+	// Each Claude session learns the work-queue rules of its project (docs/EXTRAS.md)
+	// and to name the image a question is about (question_images_routes.go).
+	d.Chat.SetSystemPrompt(sessionPrompt)
 	if exe, err := os.Executable(); err == nil {
 		if path, err := mcpsessions.WriteClaudeConfig(d.DataDir, exe); err == nil {
 			d.Chat.SetMCP(chat.MCPLaunch{ClaudeConfig: path, CodexConfig: mcpsessions.CodexConfig(exe)})

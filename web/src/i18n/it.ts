@@ -6,6 +6,12 @@ import * as images from './ext/images';
 import * as taskmaster from './ext/taskmaster';
 import * as tailscale from './ext/tailscale';
 import * as importer from './ext/importer';
+import * as usage from './ext/usage';
+import * as worktrees from './ext/worktrees';
+import * as chatview from './ext/chatview';
+import * as chattools from './ext/chattools';
+import * as coda from './ext/coda';
+import * as sidebar from './ext/sidebar';
 import * as workspace from './ext/workspace';
 
 /** Italian: the source of truth. Its keys define the `Key` type every other language must fully provide. */
@@ -520,7 +526,7 @@ const base = {
 } as const;
 
 /** The whole dictionary: the base strings plus those of each block. */
-export const it = { ...base, ...workspace.it, ...agentcfg.it, ...extras.it, ...more.it, ...browser.it, ...images.it, ...taskmaster.it, ...tailscale.it, ...importer.it } as const;
+export const it = { ...base, ...workspace.it, ...agentcfg.it, ...extras.it, ...more.it, ...browser.it, ...images.it, ...taskmaster.it, ...tailscale.it, ...importer.it, ...usage.it, ...coda.it, ...sidebar.it, ...worktrees.it, ...chatview.it, ...chattools.it } as const;
 
 export type BaseDict = Record<keyof typeof base, string>;
 export type Key = keyof typeof it;

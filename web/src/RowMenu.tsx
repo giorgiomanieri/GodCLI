@@ -3,7 +3,8 @@ import { createSignal, For, onMount, Show } from 'solid-js';
 import { Icon, type IconName } from '@/icons';
 import { usePopover } from '@/popover';
 
-export type MenuEntry = { icon: IconName; label: string; run: () => void; danger?: boolean; separator?: boolean };
+/** One line of a row menu; checked (true or false) makes it one choice of a group, ticked when chosen. */
+export type MenuEntry = { icon: IconName; label: string; run: () => void; danger?: boolean; separator?: boolean; checked?: boolean };
 
 const MENU_W = 208;
 
@@ -43,7 +44,8 @@ export function RowMenuList(props: { menu: RowMenu; entries: MenuEntry[]; label:
               </Show>
               <button
                 type="button"
-                role="menuitem"
+                role={e.checked === undefined ? 'menuitem' : 'menuitemradio'}
+                aria-checked={e.checked}
                 data-item
                 class="menu-item"
                 classList={{ danger: !!e.danger }}
@@ -54,6 +56,9 @@ export function RowMenuList(props: { menu: RowMenu; entries: MenuEntry[]; label:
               >
                 <Icon name={e.icon} size={15} />
                 <span class="grow">{e.label}</span>
+                <Show when={e.checked}>
+                  <Icon name="check" size={14} class="menu-check" />
+                </Show>
               </button>
             </>
           )}

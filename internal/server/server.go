@@ -93,6 +93,12 @@ func New(d Deps) http.Handler {
 	registerTaskmaster(mux, a, d)
 	registerTailscale(mux, a, d)
 	registerImporter(mux, a, d)
+	registerUsage(mux, a, d)
+	registerCoda(mux, a, d)
+	registerSidebar(mux, a, d)
+	registerComposer(mux, a, d)
+	registerWorktrees(mux, a, d)
+	registerChatTools(mux, a, d)
 	mux.Handle("/", spa(d.Web))
 	return secure(sameOrigin(mux))
 }

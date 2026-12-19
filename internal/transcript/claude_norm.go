@@ -313,12 +313,13 @@ func claudeUser(raw *cRow, baseID string, content json.RawMessage, mk func(Messa
 				m.Content = toolContentText(p.Content)
 				out = append(out, mk(m))
 			case "text":
-				text, files := parseFilesInput(p.Text)
-				if (text != "" || len(files) > 0) && !isInternalContent(text) {
+				text, files, pathImages := parseAttachments(p.Text)
+				if (text != "" || len(files) > 0 || len(pathImages) > 0) && !isInternalContent(text) {
 					m := Message{ID: baseID + "_text_" + strconv.Itoa(i), Kind: KindText, Role: "user", Content: text}
 					if !imagesAttached && len(images) > 0 {
 						m.Images = images
 					}
+					m.Images = append(m.Images, pathImages...)
 					if !filesAttached && len(files) > 0 {
 						m.Files = files
 					}
@@ -364,9 +365,9 @@ func claudeUser(raw *cRow, baseID string, content json.RawMessage, mk func(Messa
 		}
 		return nil
 	}
-	text, files := parseFilesInput(str)
-	if (text != "" || len(files) > 0) && !isInternalContent(text) {
-		return []Message{mk(Message{ID: baseID, Kind: KindText, Role: "user", Content: text, Files: files})}
+	text, files, images := parseAttachments(str)
+	if (text != "" || len(files) > 0 || len(images) > 0) && !isInternalContent(text) {
+		return []Message{mk(Message{ID: baseID, Kind: KindText, Role: "user", Content: text, Files: files, Images: images})}
 	}
 	return nil
 }

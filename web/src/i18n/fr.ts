@@ -6,6 +6,12 @@ import * as images from './ext/images';
 import * as taskmaster from './ext/taskmaster';
 import * as tailscale from './ext/tailscale';
 import * as importer from './ext/importer';
+import * as usage from './ext/usage';
+import * as worktrees from './ext/worktrees';
+import * as chatview from './ext/chatview';
+import * as chattools from './ext/chattools';
+import * as coda from './ext/coda';
+import * as sidebar from './ext/sidebar';
 import * as workspace from './ext/workspace';
 import type { BaseDict, Dict } from './it';
 
@@ -520,4 +526,4 @@ const base: BaseDict = {
   'about.license': 'Licence AGPL-3.0',
 };
 
-export const fr: Dict = { ...base, ...workspace.fr, ...agentcfg.fr, ...extras.fr, ...more.fr, ...browser.fr, ...images.fr, ...taskmaster.fr, ...tailscale.fr, ...importer.fr };
+export const fr: Dict = { ...base, ...workspace.fr, ...agentcfg.fr, ...extras.fr, ...more.fr, ...browser.fr, ...images.fr, ...taskmaster.fr, ...tailscale.fr, ...importer.fr, ...usage.fr, ...coda.fr, ...sidebar.fr, ...worktrees.fr, ...chatview.fr, ...chattools.fr };

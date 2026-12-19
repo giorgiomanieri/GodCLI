@@ -114,6 +114,12 @@ export const it = {
   'agentcfg.hooks.async': "in background",
   'agentcfg.hooks.timeout': "{seconds} s",
   'agentcfg.models.none': "Nessun modello noto.",
+  'agentcfg.switch.title': "Account {agent}: {who}",
+  'agentcfg.switch.newSessions': "Nuove sessioni {agent} con",
+  'agentcfg.switch.manage': "Gestisci account…",
+  'agentcfg.switch.signedOut': "non connesso",
+  'agentcfg.switch.session': "Account di questa sessione",
+  'agentcfg.switch.busy': "L’agente sta lavorando: cambia account quando ha finito il turno.",
 } as const;
 
 type D = Record<keyof typeof it, string>;
@@ -233,6 +239,12 @@ export const en: D = {
   'agentcfg.hooks.async': "in the background",
   'agentcfg.hooks.timeout': "{seconds} s",
   'agentcfg.models.none': "No known models.",
+  'agentcfg.switch.title': "{agent} account: {who}",
+  'agentcfg.switch.newSessions': "New {agent} sessions use",
+  'agentcfg.switch.manage': "Manage accounts…",
+  'agentcfg.switch.signedOut': "not signed in",
+  'agentcfg.switch.session': "This session’s account",
+  'agentcfg.switch.busy': "The agent is working: change the account when its turn ends.",
 };
 
 export const fr: D = {
@@ -350,6 +362,12 @@ export const fr: D = {
   'agentcfg.hooks.async': "en arrière-plan",
   'agentcfg.hooks.timeout': "{seconds} s",
   'agentcfg.models.none': "Aucun modèle connu.",
+  'agentcfg.switch.title': "Compte {agent} : {who}",
+  'agentcfg.switch.newSessions': "Nouvelles sessions {agent} avec",
+  'agentcfg.switch.manage': "Gérer les comptes…",
+  'agentcfg.switch.signedOut': "non connecté",
+  'agentcfg.switch.session': "Compte de cette session",
+  'agentcfg.switch.busy': "L’agent travaille : changez de compte à la fin de son tour.",
 };
 
 export const es: D = {
@@ -467,6 +485,12 @@ export const es: D = {
   'agentcfg.hooks.async': "en segundo plano",
   'agentcfg.hooks.timeout': "{seconds} s",
   'agentcfg.models.none': "Ningún modelo conocido.",
+  'agentcfg.switch.title': "Cuenta de {agent}: {who}",
+  'agentcfg.switch.newSessions': "Nuevas sesiones de {agent} con",
+  'agentcfg.switch.manage': "Gestionar cuentas…",
+  'agentcfg.switch.signedOut': "sin sesión iniciada",
+  'agentcfg.switch.session': "Cuenta de esta sesión",
+  'agentcfg.switch.busy': "El agente está trabajando: cambia de cuenta cuando termine su turno.",
 };
 
 export const de: D = {
@@ -584,4 +608,10 @@ export const de: D = {
   'agentcfg.hooks.async': "im Hintergrund",
   'agentcfg.hooks.timeout': "{seconds} s",
   'agentcfg.models.none': "Keine bekannten Modelle.",
+  'agentcfg.switch.title': "{agent}-Konto: {who}",
+  'agentcfg.switch.newSessions': "Neue {agent}-Sitzungen mit",
+  'agentcfg.switch.manage': "Konten verwalten…",
+  'agentcfg.switch.signedOut': "nicht angemeldet",
+  'agentcfg.switch.session': "Konto dieser Sitzung",
+  'agentcfg.switch.busy': "Der Agent arbeitet: Wechsle das Konto, wenn sein Zug beendet ist.",
 };

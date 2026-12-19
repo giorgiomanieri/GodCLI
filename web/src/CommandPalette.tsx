@@ -13,6 +13,7 @@ import { Kbd, Modal, ProviderBadge } from '@/ui';
 import { workspaceItems } from '@/workspacePalette';
 import { browserItems } from '@/browserPalette';
 import { taskmasterItems } from '@/taskmasterPalette';
+import { usageItems } from '@/usagePalette';
 import { openDialog } from '@/dialogs';
 import { listPlugins, type Plugin } from '@/plugins';
 
@@ -45,6 +46,7 @@ export function CommandPalette(props: { mode: PaletteMode }) {
       ...workspaceItems(),
       ...browserItems(),
       ...taskmasterItems(),
+      ...usageItems(),
       ...plugins()
         .filter((p) => p.enabled && (p.status === 'ready' || p.status === 'running' || p.status === 'starting'))
         .map((p): PaletteItem => ({ id: 'plg:' + p.name, section: t('palette.plugins'), label: t('palette.openPlugin', { name: p.displayName || p.name }), detail: p.description, icon: 'panel', run: () => openDialog({ kind: 'plugin', name: p.name, title: p.displayName || p.name }) })),

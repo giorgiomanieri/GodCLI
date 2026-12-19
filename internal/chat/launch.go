@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 )
 
 // LaunchRequest is what a Launcher is told about a CLI GodCLI is starting.
@@ -145,6 +146,35 @@ func (s *Service) Restart(provider, sessionID string) bool {
 	return false
 }
 
+// Stop ends the CLI of a session now and waits (a few seconds at most) for it
+// to exit, so its files can be moved. It refuses, returning false, while a
+// turn runs or the CLI waits for an answer; a session not running is stopped.
+func (s *Service) Stop(provider, sessionID string) bool {
+	s.mu.Lock()
+	k := key{provider, sessionID}
+	l := s.running[k]
+	if l == nil {
+		s.mu.Unlock()
+		return true
+	}
+	if l.ready && (l.state == "working" || l.state == "waiting") {
+		s.mu.Unlock()
+		return false
+	}
+	delete(s.running, k)
+	delete(s.byTerminal, l.terminalID)
+	s.mu.Unlock()
+	if t, err := s.terms.Get(l.terminalID); err == nil {
+		_ = s.terms.Kill(l.terminalID)
+		select {
+		case <-t.Hub.Done():
+		case <-time.After(5 * time.Second):
+		}
+	}
+	s.Bus.Broadcast(Event{"type": "activity", "provider": provider, "sessionId": sessionID, "state": "idle", "closed": true})
+	return true
+}
+
 // RestartAll does Restart for every running session of an agent; it returns how many wait.
 func (s *Service) RestartAll(provider string) int {
 	s.mu.Lock()
@@ -207,4 +237,53 @@ func (s *Service) RunningDirs(provider string) []string {
 		}
 	}
 	return out
+}
+
+// PermissionModes decides the permission mode of each Claude and Codex start
+// (the composer's menu keeps them, see internal/composer).
+type PermissionModes interface {
+	// StartMode is the mode a start runs with ("" = the CLI's own settings).
+	StartMode(ctx context.Context, provider, sessionID string, resume bool) string
+	// Started records the mode a new session runs with, so a resume keeps it.
+	Started(ctx context.Context, provider, sessionID, mode string)
+}
+
+// SetPermissionModes installs what decides the permission mode of each start.
+func (s *Service) SetPermissionModes(p PermissionModes) {
+	s.mu.Lock()
+	s.modes = p
+	s.mu.Unlock()
+}
+
+// startMode is the permission mode of a start ("" without a chooser).
+func (s *Service) startMode(ctx context.Context, provider, sessionID string, resume bool) string {
+	s.mu.Lock()
+	p := s.modes
+	s.mu.Unlock()
+	if p == nil || (provider != "claude" && provider != "codex") {
+		return ""
+	}
+	return p.StartMode(ctx, provider, sessionID, resume)
+}
+
+// startedMode records the mode a new session started with.
+func (s *Service) startedMode(provider, sessionID, mode string) {
+	s.mu.Lock()
+	p := s.modes
+	s.mu.Unlock()
+	if p != nil && mode != "" && !strings.HasPrefix(sessionID, pendingPrefix) {
+		p.Started(context.Background(), provider, sessionID, mode)
+	}
+}
+
+// RunningMode is the permission mode the running CLI of a session was started
+// with ("" = its own settings); ok is false when it does not run.
+func (s *Service) RunningMode(provider, sessionID string) (mode string, ok bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	l := s.running[key{provider, sessionID}]
+	if l == nil {
+		return "", false
+	}
+	return l.permissionMode, true
 }

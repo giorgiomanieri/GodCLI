@@ -1,18 +1,22 @@
-import { createEffect, createSignal, For, on, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from 'solid-js';
 
 import { choiceText } from '@/agents';
 import { api } from '@/api';
+import { BackgroundButton, BackgroundStrip, FindBar, QuoteButton } from '@/ChatToolsUI';
+import { backgroundTasks, canBackground, chatToolRequest, exportTranscript, findQuoteSource, flash, quoteAtPoint, quoteBlock, quoteInto, sendToBackground } from '@/chatTools';
+import { holdLazyRows } from '@/chatView';
 import { Composer } from '@/Composer';
 import { LinksAfter, LinksBefore } from '@/ConversationLinks';
 import type { ConversationState } from '@/conversationState';
 import { canClear, requestClear, requestSwitch } from '@/dialogs';
-import { folderName } from '@/format';
+import { errorText, folderName } from '@/format';
 import { HandoffChip } from '@/HandoffChip';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { MessageImages } from '@/MessageImages';
 import { MessageList } from '@/MessageList';
 import { PermissionDock } from '@/PermissionCard';
+import { TaskProgressBar } from '@/TaskProgressBar';
 import { ScreenQuestion } from '@/ScreenQuestion';
 import { tabByKey, updateTab } from '@/tabs';
 import { terminalFor } from '@/terminals';
@@ -34,6 +38,8 @@ export function Conversation(props: {
   onOpenSubagent: (agentId: string) => void;
 }) {
   let scroller!: HTMLDivElement;
+  /** The messages column: what find in chat searches and quotes are taken from. */
+  let column!: HTMLDivElement;
   const [pinned, setPinned] = createSignal(true);
   const c = props.c;
   const [answering, setAnswering] = createSignal(false);
@@ -114,13 +120,90 @@ export function Conversation(props: {
     queueMicrotask(() => (scroller.scrollTop = scroller.scrollHeight - before));
   };
 
+  /* Chat tools: find (Ctrl+F), send to background (Alt+B), export, quotes. */
+  const [finding, setFinding] = createSignal(false);
+  const [findSeq, setFindSeq] = createSignal(0);
+  const toBackground = async () => {
+    try {
+      await sendToBackground(props.session.provider, props.session.id);
+    } catch (e) {
+      c.setError(t('chattools.bg.failed', { error: errorText(e) }));
+    }
+  };
+  const canBg = () => canBackground(props.session.provider, running(), c.activity().state, c.activity().tool);
+  const bgTasks = createMemo(() => (props.session.provider === 'claude' && running() ? backgroundTasks(c.messages()) : []));
+  createEffect(
+    on(
+      chatToolRequest,
+      (r) => {
+        if (!r || r.tab !== props.tabKey) return;
+        if (r.kind === 'find') {
+          setFinding(true);
+          setFindSeq(r.seq);
+        } else if (r.kind === 'background') {
+          if (canBg()) void toBackground();
+        } else if (props.session.id) {
+          exportTranscript(props.session, r.format).catch((e: unknown) => c.setError(t('chattools.export.failed', { error: errorText(e) })));
+        }
+      },
+      { defer: true },
+    ),
+  );
+  // Find reads the messages from the page, so far rows keep their content while it is open.
+  createEffect(() => {
+    if (!finding()) return;
+    const release = holdLazyRows();
+    onCleanup(release);
+  });
+  /** Reads every older page, then lets the page lay them out. */
+  const loadAll = async () => {
+    await c.older(true);
+    await new Promise((r) => requestAnimationFrame(r));
+  };
+  /** A click on a quote in a sent message goes to the reply it was taken from. */
+  const openQuote = async (e: MouseEvent) => {
+    const msg = (e.target as HTMLElement).closest<HTMLElement>('.msg.user');
+    if (!msg || !column.contains(msg) || document.getSelection()?.toString()) return;
+    const quoted = quoteAtPoint(msg, e.clientX, e.clientY);
+    if (!quoted) return;
+    // The source may be a far row with no content: every row gets it back for the search.
+    const release = holdLazyRows();
+    try {
+      await new Promise((r) => requestAnimationFrame(r));
+      let source = findQuoteSource(column, quoted, msg);
+      if (!source && c.hasMore()) {
+        await loadAll();
+        source = findQuoteSource(column, quoted, msg);
+      }
+      if (!source) return c.setError(t('chattools.quote.notFound'));
+      setPinned(false);
+      flash(scroller, source.closest<HTMLElement>('.msg-block') ?? source);
+      // Rows far from the source let their content go again once the scroll settles.
+      await new Promise((r) => setTimeout(r, 800));
+    } finally {
+      release();
+    }
+  };
+
   const sessionKey = () => props.session.provider + ':' + (props.session.id || props.session.cwd + ':new');
   const working = () => c.activity().state !== 'idle';
 
   return (
     <div class="chat" classList={{ hidden: props.hidden }}>
-      <div class="scroller" ref={scroller} onScroll={onScroll}>
-        <div class="column messages">
+      <Show when={finding()}>
+        <FindBar
+          root={() => column}
+          scroller={() => scroller}
+          shown={!props.hidden}
+          focusSeq={findSeq()}
+          hasMore={c.hasMore}
+          loadAll={loadAll}
+          onClose={() => setFinding(false)}
+        />
+      </Show>
+      <QuoteButton root={() => column} onQuote={(text) => quoteInto('composer-' + props.tabKey, quoteBlock(text))} />
+      <div class="scroller" ref={scroller} onScroll={onScroll} onClick={(e) => void openQuote(e)}>
+        <div class="column messages" ref={column}>
           <Show when={c.hasMore()}>
             <button class="btn ghost older" disabled={c.loading()} onClick={older}>
               {t('common.loadMore')}
@@ -157,6 +240,9 @@ export function Conversation(props: {
               <span class="spinner" aria-hidden="true" />
               {t('chat.working', { agent: providerLabel[props.session.provider] })}
               {c.activity().tool ? ' · ' + c.activity().tool : '…'}
+              <Show when={canBg()}>
+                <BackgroundButton onSend={toBackground} />
+              </Show>
             </div>
           </Show>
           <LinksAfter links={props.links} cwd={props.session.cwd} />
@@ -243,10 +329,15 @@ export function Conversation(props: {
               </button>
             </div>
           </Show>
-          <PermissionDock requests={c.permissions()} active={props.active} onRespond={c.answer} />
+          <Show when={props.session.id} keyed>
+            {(_id) => <TaskProgressBar messages={c.messages()} working={working()} />}
+          </Show>
+          <PermissionDock requests={c.permissions()} messages={c.messages()} active={props.active} onRespond={c.answer} />
+          <BackgroundStrip tasks={bgTasks()} />
           <Show when={tab()?.handoff}>{(h) => <HandoffChip handoff={h()} onDiscard={() => updateTab(props.tabKey, { handoff: undefined })} />}</Show>
           <Composer
             sessionId={props.session.id || undefined}
+            cwd={props.session.cwd}
             sessionKey={sessionKey()}
             inputId={'composer-' + props.tabKey}
             provider={props.session.provider}

@@ -61,3 +61,13 @@
   .acfg-grid3 { grid-template-columns: 1fr; }
   .acfg-actions { margin-left: 0; }
 }
+
+/* Account switch: the agents' marks in the sidebar's foot and the session menu (AccountSwitch.tsx). */
+.agent-mark { display: block; flex: none; }
+.account-menu { bottom: calc(100% + 6px); left: 0; min-width: 16rem; }
+.menu-title { margin: 0; padding: 6px 10px 4px; font-size: var(--fs-xs); font-weight: 600; color: var(--text-3); }
+.menu-error { margin: 2px 10px 4px; font-size: var(--fs-xs); color: var(--danger); overflow-wrap: anywhere; }
+.account-item { min-height: 36px; padding-block: 4px; }
+.account-text { display: flex; flex-direction: column; min-width: 0; }
+.account-name, .account-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-detail { font-size: var(--fs-xs); color: var(--text-3); }

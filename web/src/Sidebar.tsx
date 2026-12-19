@@ -1,44 +1,126 @@
-import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 
-import { hasSessions, loadMany, loadSessions, projects, projectsError, sessionsOf } from '@/catalog';
+import { byPinnedRecent, hasSessions, loadMany, loadSessions, projects, projectsError, sessionsOf } from '@/catalog';
 import { ago } from '@/format';
-import { openArchived, openRemote, openSettings, requestDelete } from '@/dialogs';
+import { openArchived, openSettings, requestDelete } from '@/dialogs';
 import { fuzzy } from '@/fuzzy';
 import { t } from '@/i18n';
 import { Icon, Logo } from '@/icons';
-import { LanguageMenu } from '@/LanguageMenu';
 import { createRowMenu, InlineEdit, RowMenuList, type MenuEntry } from '@/RowMenu';
 import { sessionOfHit, useSearch } from '@/search';
-import { archiveProject, archiveSession, copySessionId, pinProject, pinSession, renameProject, renameSession } from '@/sessionActions';
+import { archiveProject, archiveSession, copyProjectPath, copySessionId, pinProject, pinSession, renameProject, renameSession, showNotice } from '@/sessionActions';
+import { errorText } from '@/format';
 import { Snippet } from '@/Snippet';
-import { expandProject, goHome, isExpanded, logout, openPalette, selectSession, session, setHelp, startNew, toggleSidebar } from '@/store';
-import { attentionFor } from '@/terminals';
+import { expandProject, goHome, isExpanded, openPalette, selectSession, session, setView, startNew, toggleSidebar } from '@/store';
 import { UpdateNotice } from '@/UpdateNotice';
+import { WorktreesHost } from '@/WorktreesDialog';
+import { openWorktrees } from '@/worktreesApi';
+import { AccountMenus } from '@/AccountSwitch';
 import { PROVIDERS, providerLabel, type Project, type SearchHit, type Session } from '@/types';
 import { Kbd, ProviderDot } from '@/ui';
+import {
+  buildTree,
+  clearSelection,
+  collapsed,
+  favouriteFolders,
+  isRunning,
+  isSelected,
+  keyOf,
+  mainOf,
+  parentOf,
+  projectColor,
+  projectSort,
+  projectStatus,
+  runningSessions,
+  selectAll,
+  selecting,
+  selectMode,
+  selectRange,
+  sessionStatus,
+  setProjectSort,
+  setSidebarFilter,
+  sidebarFilter,
+  sortProjects,
+  startNested,
+  startSelecting,
+  toggleCollapsed,
+  toggleSelected,
+  unnestSession,
+  useLiveActivity,
+  worktreesOf,
+  type SidebarFilter,
+  type TreeRow,
+} from '@/sidebarState';
+import {
+  canDropOn,
+  ColorPicker,
+  colorValue,
+  dragging,
+  DRAG_TYPE,
+  NestPicker,
+  nestOrNotify,
+  openNestPicker,
+  orderedOnScreen,
+  ProjectStatusDot,
+  registerRow,
+  ResizeHandle,
+  rowSession,
+  SelectionBar,
+  setDragging,
+  StarButton,
+  StatusDot,
+  WorktreeBadge,
+} from '@/sidebarParts';
 
 const LIMIT = 8;
 
-function PinMark() {
-  return (
-    <span class="pin-mark" role="img" aria-label={t('sessions.pinned')} title={t('sessions.pinned')}>
-      <Icon name="pin" size={12} />
-    </span>
-  );
-}
+type Row = { project: Project; matches?: Session[]; worktrees: string[]; only?: (s: Session) => boolean };
+const isFavourite = (s: Session) => !!s.pinned;
 
-function SessionRow(props: { session: Session }) {
+/** Indent of one nesting level, in pixels. */
+const NEST_STEP = 14;
+
+/**
+ * One session: a click opens it (Ctrl/Cmd+click and Shift+click select instead), the star
+ * makes it a favourite, a drop of another row nests that one here.
+ */
+function SessionRow(props: { row: TreeRow; project: string; candidates: () => Session[] }) {
   const menu = createRowMenu();
   const [renaming, setRenaming] = createSignal(false);
-  const s = () => props.session;
+  const [over, setOver] = createSignal(false);
+  const s = () => props.row.session;
+  const key = () => keyOf(s());
+  const update = registerRow(s);
+  createEffect(() => (s(), update()));
   const name = () => s().title || s().id.slice(0, 8);
+  const nested = () => parentOf().has(key());
+  const open = () => !collapsed().has(key());
   const active = () => {
     const cur = session();
     return !!cur && cur.id === s().id && cur.provider === s().provider;
   };
+  const claude = () => s().provider === 'claude';
   const entries = (): MenuEntry[] => [
+    { icon: 'chat', label: t('sidebar.session.open'), run: () => selectSession(s()) },
     { icon: 'edit', label: t('sessions.rename'), run: () => setRenaming(true) },
-    { icon: 'pin', label: s().pinned ? t('sessions.unpin') : t('sessions.pin'), run: () => void pinSession(s(), !s().pinned) },
+    { icon: 'star', label: s().pinned ? t('sidebar.fav.remove') : t('sidebar.fav.add'), run: () => void pinSession(s(), !s().pinned) },
+    // As in CodeCLI, for Claude only: the session opens on its terminal.
+    ...(claude()
+      ? ([
+          {
+            icon: 'terminal',
+            label: t('sidebar.session.terminal'),
+            run: () => {
+              selectSession(s());
+              setView('terminal');
+            },
+          },
+          { icon: 'nest', label: t('sidebar.session.nested'), run: () => startNested(s()) },
+        ] as MenuEntry[])
+      : []),
+    { icon: 'nest', label: t('sidebar.nest.under'), separator: true, run: () => openNestPicker(s(), props.candidates()) },
+    ...(nested() ? [{ icon: 'nest', label: t('sidebar.nest.remove'), run: () => void unnestSession(s()).catch((e) => showNotice(t('sessions.failed', { message: errorText(e) }), 'error')) } as MenuEntry] : []),
+    { icon: 'checkSquare', label: t('sidebar.select.start'), run: () => startSelecting(s()) },
     { icon: 'archive', label: t('sessions.archive'), run: () => void archiveSession(s(), true) },
     { icon: 'copy', label: t('sessions.copyId'), run: () => void copySessionId(s()) },
     { icon: 'trash', label: t('sessions.delete'), danger: true, separator: true, run: () => requestDelete(s()) },
@@ -47,9 +129,50 @@ function SessionRow(props: { session: Session }) {
     setRenaming(false);
     if (value.trim() !== (s().customTitle || s().title).trim()) void renameSession(s(), value);
   };
+  const onClick = (e: MouseEvent) => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      toggleSelected(s());
+    } else if (e.shiftKey) {
+      e.preventDefault();
+      selectRange(s(), orderedOnScreen());
+    } else if (selecting()) toggleSelected(s());
+    else selectSession(s());
+  };
+  const depth = () => props.row.depth;
   return (
     <li>
-      <div class="sess-row" ref={menu.pop.root} onContextMenu={menu.atPointer}>
+      <div
+        class="sess-row"
+        classList={{ selected: isSelected(s()), nested: depth() > 0, fav: !!s().pinned, 'drop-over': over(), checking: selecting(), dragged: dragging() === key() }}
+        style={{ '--depth': depth(), '--indent': depth() * NEST_STEP + 'px' }}
+        data-sess-key={key()}
+        ref={menu.pop.root}
+        onContextMenu={menu.atPointer}
+        draggable={!renaming()}
+        onDragStart={(e) => {
+          e.dataTransfer?.setData(DRAG_TYPE, key());
+          e.dataTransfer?.setData('text/plain', name());
+          if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+          setDragging(key());
+        }}
+        onDragEnd={() => setDragging('')}
+        onDragOver={(e) => {
+          if (!canDropOn(key())) return;
+          e.preventDefault();
+          if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setOver(false);
+          const from = rowSession(e.dataTransfer?.getData(DRAG_TYPE) || dragging());
+          setDragging('');
+          if (from && keyOf(from) !== key()) void nestOrNotify(from, s());
+        }}
+        title={over() ? t('sidebar.nest.dropHere') : undefined}
+      >
         <Show
           when={!renaming()}
           fallback={
@@ -58,23 +181,50 @@ function SessionRow(props: { session: Session }) {
             </div>
           }
         >
+          <Show when={props.row.children}>
+            <button
+              type="button"
+              class="nest-toggle"
+              aria-expanded={open()}
+              aria-label={open() ? t('sidebar.nest.collapse', { count: props.row.children }) : t('sidebar.nest.expand', { count: props.row.children })}
+              title={open() ? t('sidebar.nest.collapse', { count: props.row.children }) : t('sidebar.nest.expand', { count: props.row.children })}
+              onClick={() => toggleCollapsed(key())}
+            >
+              <Icon name="chevron" size={12} />
+            </button>
+          </Show>
+          <Show when={selecting()}>
+            <input type="checkbox" class="sess-check" checked={isSelected(s())} aria-label={t('sidebar.select.aria', { name: name() })} onChange={() => toggleSelected(s())} />
+          </Show>
           <button
             class="tree-session"
             classList={{ active: active() }}
             aria-current={active() ? 'page' : undefined}
-            onClick={() => selectSession(s())}
+            aria-pressed={selecting() ? isSelected(s()) : undefined}
+            onMouseDown={(e) => e.shiftKey && e.preventDefault()}
+            onClick={onClick}
+            onDblClick={(e) => {
+              // A double click renames in place (the first click already opened the session).
+              if (selecting() || e.ctrlKey || e.metaKey || e.shiftKey) return;
+              e.preventDefault();
+              setRenaming(true);
+            }}
             title={s().title}
           >
             <ProviderDot provider={s().provider} />
-            <Show when={s().pinned}>
-              <PinMark />
-            </Show>
             <span class="ts-title">{name()}</span>
-            <Show when={attentionFor(s().provider, s().id)}>
-              <span class="needs" title={t('sidebar.needsReply')} />
+            <Show when={s().cwd !== props.project}>
+              <WorktreeBadge cwd={s().cwd} />
             </Show>
+            <Show when={props.row.children && !open()}>
+              <span class="nest-count" title={t('sidebar.nest.count', { count: props.row.children })}>
+                {props.row.children}
+              </span>
+            </Show>
+            <StatusDot status={sessionStatus(s())} />
             <span class="ts-ago">{ago(s().lastActivity)}</span>
           </button>
+          <StarButton on={!!s().pinned} name={name()} class="sess-fav" onToggle={() => void pinSession(s(), !s().pinned)} />
           <button
             type="button"
             class="icon-btn row-action"
@@ -94,34 +244,96 @@ function SessionRow(props: { session: Session }) {
   );
 }
 
-/** A project and, when open (or matching the filter), its sessions. */
-function ProjectRow(props: { project: Project; matches?: Session[] }) {
+/** A project and, when open (or matching the filter), its sessions, with those of its worktrees, as a tree. */
+/**
+ * only, from the Favourites and Running tabs, keeps the sessions it accepts (undefined: all);
+ * there the project shows open until closed by hand, as in CodeCLI.
+ */
+function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: string[]; filtered?: boolean; only?: (s: Session) => boolean }) {
   const [choosing, setChoosing] = createSignal(false);
+  const [coloring, setColoring] = createSignal(false);
   const [showAll, setShowAll] = createSignal(false);
   const [renaming, setRenaming] = createSignal(false);
+  const [dropTop, setDropTop] = createSignal(false);
+  const [closedHere, setClosedHere] = createSignal(false);
   const menu = createRowMenu();
   const path = () => props.project.path;
-  const open = () => props.matches !== undefined || isExpanded(path());
-  createEffect(() => open() && props.matches === undefined && void loadSessions(path()));
-  const list = () => props.matches ?? sessionsOf(path());
-  const loaded = () => props.matches !== undefined || hasSessions(path());
-  const visible = () => (showAll() || props.matches ? list() : list().slice(0, LIMIT));
+  const folders = () => [path(), ...props.worktrees];
+  const open = () => props.matches !== undefined || (props.filtered ? !closedHere() : isExpanded(path()));
+  const toggle = () => (props.filtered ? setClosedHere(!closedHere()) : expandProject(path(), !isExpanded(path())));
+  createEffect(() => open() && props.matches === undefined && folders().forEach((f) => void loadSessions(f)));
+  const all = createMemo(() => {
+    if (props.matches) return props.matches;
+    const list = !props.worktrees.length
+      ? sessionsOf(path())
+      : folders()
+          .flatMap((f) => sessionsOf(f))
+          .sort(byPinnedRecent);
+    return props.only ? list.filter(props.only) : list;
+  });
+  const status = () => projectStatus(folders(), folders().flatMap((f) => sessionsOf(f)));
+  /** Selection mode with every session of the project ticked (loaded first when needed). */
+  const selectSessions = async () => {
+    await Promise.all(folders().map((f) => loadSessions(f)));
+    if (!props.filtered) expandProject(path(), true);
+    else setClosedHere(false);
+    selectAll(all());
+  };
+  const loaded = () => props.matches !== undefined || folders().every((f) => hasSessions(f));
+  const tree = createMemo(() => buildTree(all(), collapsed()));
+  /** The first LIMIT families; Mostra altre shows the rest. */
+  const visible = createMemo(() => {
+    const rows = tree();
+    if (showAll() || props.matches) return rows;
+    let roots = 0;
+    return rows.filter((r) => (r.depth === 0 ? ++roots <= LIMIT : roots <= LIMIT));
+  });
+  const hiddenRoots = () => tree().filter((r) => r.depth === 0).length - LIMIT;
+  const color = () => projectColor(path());
+  const count = () => props.project.sessionCount + props.worktrees.reduce((n, w) => n + (projects()?.find((p) => p.path === w)?.sessionCount ?? 0), 0);
   const draft = () => {
     const s = session();
-    return s && !s.id && s.cwd === path() ? s : undefined;
+    return s && !s.id && folders().includes(s.cwd) ? s : undefined;
   };
   const entries = (): MenuEntry[] => [
-    { icon: 'edit', label: t('sessions.rename'), run: () => setRenaming(true) },
-    { icon: 'pin', label: props.project.pinned ? t('sessions.unpin') : t('sessions.pin'), run: () => void pinProject(props.project, !props.project.pinned) },
-    { icon: 'archive', label: t('sessions.archive'), run: () => void archiveProject(props.project) },
+    { icon: 'plus', label: t('sidebar.project.newSession'), run: () => setChoosing(true) },
+    { icon: 'star', label: props.project.pinned ? t('sidebar.fav.remove') : t('sidebar.fav.add'), run: () => void pinProject(props.project, !props.project.pinned) },
+    { icon: 'checkSquare', label: t('sidebar.project.select'), run: () => void selectSessions() },
+    { icon: 'copy', label: t('sidebar.project.copyPath'), run: () => void copyProjectPath(props.project) },
+    { icon: 'branch', label: t('wt.menu'), run: () => openWorktrees(path(), props.project.name) },
+    { icon: 'palette', label: t('sidebar.color.menu'), run: () => setColoring(true) },
+    { icon: 'edit', label: t('sessions.rename'), separator: true, run: () => setRenaming(true) },
+    // CodeCLI's "Remove from list" hides the project (its files stay): GodCLI's archive, which the Archive dialog undoes.
+    { icon: 'archive', label: t('sidebar.project.remove'), danger: true, run: () => void archiveProject(props.project) },
   ];
   const commit = (value: string) => {
     setRenaming(false);
     if (value.trim() !== props.project.name.trim()) void renameProject(props.project, value);
   };
+  /** A nested session dropped on the project's row goes back to the top level. */
+  const canUnnest = () => !!dragging() && parentOf().has(dragging()) && all().some((s) => keyOf(s) === dragging());
   return (
-    <li class="tree-project">
-      <div class="tree-row" ref={menu.pop.root} onContextMenu={menu.atPointer}>
+    <li class="tree-project" classList={{ colored: !!color() }} style={{ '--proj-color': colorValue(color()) }}>
+      <div
+        class="tree-row"
+        classList={{ 'drop-over': dropTop() }}
+        ref={menu.pop.root}
+        onContextMenu={menu.atPointer}
+        onDragOver={(e) => {
+          if (!canUnnest()) return;
+          e.preventDefault();
+          setDropTop(true);
+        }}
+        onDragLeave={() => setDropTop(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDropTop(false);
+          const from = rowSession(e.dataTransfer?.getData(DRAG_TYPE) || dragging());
+          setDragging('');
+          if (from) void unnestSession(from).catch((err) => showNotice(t('sessions.failed', { message: errorText(err) }), 'error'));
+        }}
+        title={dropTop() ? t('sidebar.nest.dropTop') : undefined}
+      >
         <Show
           when={!renaming()}
           fallback={
@@ -130,15 +342,16 @@ function ProjectRow(props: { project: Project; matches?: Session[] }) {
             </div>
           }
         >
-          <button class="tree-head" aria-expanded={open()} onClick={() => expandProject(path(), !isExpanded(path()))} title={path()}>
+          <button class="tree-head" aria-expanded={open()} onClick={toggle} title={path()}>
             <Icon name="chevron" size={14} class="chev" />
             <Icon name="folder" size={15} class="folder" />
             <span class="tree-name">{props.project.name}</span>
-            <Show when={props.project.pinned}>
-              <PinMark />
+            <Show when={!open()}>
+              <ProjectStatusDot status={status()} />
             </Show>
-            <span class="count">{props.project.sessionCount}</span>
+            <span class="count">{props.only ? all().length : count()}</span>
           </button>
+          <StarButton on={!!props.project.pinned} name={props.project.name} class="proj-fav" onToggle={() => void pinProject(props.project, !props.project.pinned)} />
           <button
             class="icon-btn row-action"
             aria-label={t('sidebar.newIn', { name: props.project.name })}
@@ -163,6 +376,9 @@ function ProjectRow(props: { project: Project; matches?: Session[] }) {
         </Show>
         <RowMenuList menu={menu} entries={entries()} label={t('sessions.menuAria')} />
       </div>
+      <Show when={coloring()}>
+        <ColorPicker path={path()} name={props.project.name} onDone={() => setColoring(false)} />
+      </Show>
       <Show when={choosing()}>
         <div class="pick-provider" role="group" aria-label={t('sidebar.newInWith', { name: props.project.name })}>
           <For each={PROVIDERS}>
@@ -195,14 +411,14 @@ function ProjectRow(props: { project: Project; matches?: Session[] }) {
           <Show when={!loaded()}>
             <li class="tree-note">{t('common.loading')}</li>
           </Show>
-          <Show when={loaded() && !list().length && !draft()}>
+          <Show when={loaded() && !all().length && !draft()}>
             <li class="tree-note">{t('sidebar.noSessions')}</li>
           </Show>
-          <For each={visible()}>{(s) => <SessionRow session={s} />}</For>
-          <Show when={!props.matches && !showAll() && list().length > LIMIT}>
+          <For each={visible()}>{(r) => <SessionRow row={r} project={path()} candidates={all} />}</For>
+          <Show when={!props.matches && !showAll() && hiddenRoots() > 0}>
             <li>
               <button class="tree-more" onClick={() => setShowAll(true)}>
-                {t('sidebar.showMore', { count: list().length - LIMIT })}
+                {t('sidebar.showMore', { count: hiddenRoots() })}
               </button>
             </li>
           </Show>
@@ -241,20 +457,85 @@ export function Sidebar() {
   const [query, setQuery] = createSignal('');
   createEffect(() => query().trim() && void loadMany(30));
   const search = useSearch(query);
-  const rows = createMemo(() => {
+  useLiveActivity();
+  // The same row object while nothing of it changed, so <For> keeps the project's row (and
+  // what it is doing: a rename, the agent picker) when the activity of a session moves.
+  let lastRows = new Map<string, Row>();
+  const stable = (list: Row[]): Row[] => {
+    const next = new Map<string, Row>();
+    const out = list.map((r) => {
+      const old = lastRows.get(r.project.path);
+      const same = old && old.project === r.project && old.only === r.only && old.matches === r.matches && old.worktrees.join('|') === r.worktrees.join('|');
+      const row = same ? old : r;
+      next.set(r.project.path, row);
+      return row;
+    });
+    lastRows = next;
+    return out;
+  };
+  const rows = createMemo((): Row[] => {
     const q = query().trim();
     const list = projects() ?? [];
-    if (!q) return list.map((project) => ({ project, matches: undefined as Session[] | undefined }));
+    if (!q) {
+      // A worktree of a listed project shows inside that project, not as a project of its own.
+      const listed = new Set(list.map((p) => p.path));
+      const all = sortProjects(list, projectSort())
+        .filter((project) => !mainOf(project.path, listed))
+        .map((project): Row => ({ project, matches: undefined, worktrees: worktreesOf(project.path).filter((w) => listed.has(w)) }));
+      const has = (r: Row, folders: Set<string>) => [r.project.path, ...r.worktrees].some((f) => folders.has(f.toLowerCase()));
+      switch (sidebarFilter()) {
+        case 'favourites': {
+          // A favourite project with all its sessions; another one with only its favourite sessions.
+          const folders = favouriteFolders();
+          return stable(all.filter((r) => r.project.pinned || has(r, folders)).map((r) => (r.project.pinned ? r : { ...r, only: isFavourite })));
+        }
+        case 'running': {
+          const folders = new Set(runningSessions().map((r) => r.cwd.toLowerCase()));
+          return stable(all.filter((r) => has(r, folders)).map((r) => ({ ...r, only: isRunning })));
+        }
+        default:
+          return stable(all);
+      }
+    }
     return list.flatMap((project) => {
       const byName = fuzzy(q, project.name) !== null;
       const found = sessionsOf(project.path).filter((s) => fuzzy(q, s.title || s.id) !== null);
       if (!byName && !found.length) return [];
-      return [{ project, matches: found.length ? found : byName ? undefined : found }];
+      return [{ project, matches: found.length ? found : byName ? undefined : found, worktrees: [] as string[] }];
     });
   });
+  let aside: HTMLElement | undefined;
+  // Esc leaves the selection (when no dialog is over the page).
+  onMount(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || !selecting() || document.querySelector('[data-modal]')) return;
+      e.preventDefault();
+      clearSelection();
+    };
+    window.addEventListener('keydown', onKey);
+    onCleanup(() => window.removeEventListener('keydown', onKey));
+  });
   const nothing = () => !rows().length && !search.results().length && !search.loading() && !search.indexing();
+  const running = () => runningSessions().length;
+  const filtered = () => !query().trim() && sidebarFilter() !== 'all';
+  const sortMenu = createRowMenu();
+  const sortEntries = (): MenuEntry[] => [
+    { icon: 'clock', label: t('sidebar.sort.date'), checked: projectSort() === 'date', run: () => setProjectSort('date') },
+    { icon: 'sortAZ', label: t('sidebar.sort.name'), checked: projectSort() === 'name', run: () => setProjectSort('name') },
+  ];
+  const empty = () => {
+    if (query().trim()) return nothing() ? t('sidebar.noMatch', { query: query().trim() }) : '';
+    if (sidebarFilter() === 'favourites') return t('sidebar.filters.noneFav');
+    if (sidebarFilter() === 'running') return t('sidebar.filters.noneRunning');
+    return t('sidebar.noProjects');
+  };
+  const TABS: { id: SidebarFilter; label: () => string }[] = [
+    { id: 'all', label: () => t('sidebar.filters.all') },
+    { id: 'favourites', label: () => t('sidebar.filters.favourites') },
+    { id: 'running', label: () => t('sidebar.filters.running') },
+  ];
   return (
-    <aside class="sidebar">
+    <aside class="sidebar" ref={aside}>
       <div class="side-top">
         <button class="brand" onClick={goHome} title={t('sidebar.home')}>
           <Logo size={22} />
@@ -281,19 +562,51 @@ export function Sidebar() {
             onKeyDown={(e) => e.key === 'Escape' && query() && (e.preventDefault(), setQuery(''))}
           />
         </label>
+        <div class="side-filters" role="group" aria-label={t('sidebar.filters.aria')}>
+          <For each={TABS}>
+            {(tab) => (
+              <button type="button" class="side-filter" aria-pressed={sidebarFilter() === tab.id} onClick={() => setSidebarFilter(tab.id)}>
+                <span class="side-filter-label">{tab.label()}</span>
+                <Show when={tab.id === 'running' && running() > 0}>
+                  <span class="side-filter-count" aria-label={t('sidebar.filters.runningCount', { count: running() })}>
+                    {running()}
+                  </span>
+                </Show>
+              </button>
+            )}
+          </For>
+        </div>
       </div>
-      <nav class="tree" aria-label={t('sidebar.treeAria')}>
-        <div class="tree-label">{t('common.projects')}</div>
+      <Show when={selecting()}>
+        <SelectionBar />
+      </Show>
+      <nav class="tree" classList={{ selecting: selectMode() }} aria-label={t('sidebar.treeAria')}>
+        <div class="tree-label tree-label-row" ref={sortMenu.pop.root}>
+          <span>{t('common.projects')}</span>
+          <button
+            type="button"
+            class="icon-btn sort-btn"
+            ref={sortMenu.pop.trigger}
+            aria-haspopup="menu"
+            aria-expanded={sortMenu.pop.open()}
+            aria-label={t('sidebar.sort.aria')}
+            title={projectSort() === 'name' ? t('sidebar.sort.byName') : t('sidebar.sort.byDate')}
+            onClick={sortMenu.fromButton}
+          >
+            <Icon name="sort" size={14} />
+          </button>
+          <RowMenuList menu={sortMenu} entries={sortEntries()} label={t('sidebar.sort.aria')} />
+        </div>
         <Show when={projects()} fallback={<p class="tree-note">{t('sidebar.finding')}</p>}>
           <Show when={projectsError()}>
             <p class="tree-note error">{projectsError()}</p>
           </Show>
-          <Show when={rows().length} fallback={<p class="tree-note">{query().trim() ? (nothing() ? t('sidebar.noMatch', { query: query().trim() }) : '') : t('sidebar.noProjects')}</p>}>
+          <Show when={rows().length} fallback={<p class="tree-note">{empty()}</p>}>
             <ul>
-              <For each={rows()}>{(r) => <ProjectRow project={r.project} matches={r.matches} />}</For>
+              <For each={rows()}>{(r) => <ProjectRow project={r.project} matches={r.matches} worktrees={r.worktrees} filtered={filtered()} only={r.only} />}</For>
             </ul>
           </Show>
-          <Show when={!query().trim()}>
+          <Show when={!query().trim() && sidebarFilter() === 'all'}>
             <button type="button" class="tree-archived" onClick={openArchived}>
               <Icon name="archive" size={15} />
               <span>{t('archive.title')}</span>
@@ -321,27 +634,16 @@ export function Sidebar() {
           </ul>
         </Show>
       </nav>
+      <NestPicker />
+      <WorktreesHost />
       <UpdateNotice />
       <div class="side-foot">
-        <button class="foot-btn" onClick={() => openPalette({ mode: 'all' })} title={t('sidebar.commandsTitle')}>
-          <Icon name="command" size={15} />
-          <span class="grow">{t('common.commands')}</span>
-          <Kbd keys="Ctrl+K" />
-        </button>
+        <AccountMenus />
         <button class="icon-btn" onClick={() => openSettings()} aria-label={t('settings.title')} title={t('sidebar.settingsTitle')} aria-keyshortcuts="Control+Comma">
           <Icon name="settings" size={17} />
         </button>
-        <button class="icon-btn" onClick={openRemote} aria-label={t('remote.title')} title={t('sidebar.remoteTitle')}>
-          <Icon name="phone" size={17} />
-        </button>
-        <button class="icon-btn" onClick={() => setHelp(true)} aria-label={t('common.shortcuts')} title={t('sidebar.shortcutsTitle')}>
-          <Icon name="keyboard" size={17} />
-        </button>
-        <LanguageMenu />
-        <button class="icon-btn" onClick={() => void logout()} aria-label={t('sidebar.logout')} title={t('sidebar.logout')}>
-          <Icon name="logout" size={17} />
-        </button>
       </div>
+      <ResizeHandle aside={() => aside} />
     </aside>
   );
 }

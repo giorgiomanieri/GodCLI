@@ -33,3 +33,70 @@
 /* A plugin opened as a window from the palette. */
 .plugin-dialog { width: min(1100px, 100%); height: min(86vh, 900px); padding: 0; display: flex; flex-direction: column; }
 .plugin-dialog > * { flex: 1; min-height: 0; }
+
+/* ---------- Actions on a message (MessageActions.tsx) ---------- */
+.msg-block { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.msg-block.user { align-items: flex-end; }
+.msg-block.user .msg.user { max-width: min(85%, 36rem); }
+.msg-actions { position: relative; display: flex; align-items: center; gap: 2px; flex-wrap: wrap; min-height: 26px; color: var(--text-3); }
+.msg-actions.user { justify-content: flex-end; }
+.msg-act { opacity: 0; transition: opacity .12s, background-color .12s, color .12s; }
+.msg-block:hover .msg-act, .msg-actions:focus-within .msg-act, .msg-actions.phone .msg-act, .msg-format[aria-expanded="true"] { opacity: 1; }
+.msg-act:disabled { opacity: .4; }
+.msg-copy { display: inline-flex; align-items: center; }
+.msg-format { display: inline-flex; align-items: center; gap: 2px; height: 26px; padding: 0 4px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-3); font: 600 10px/1 var(--mono); letter-spacing: .04em; }
+.msg-format:hover { background: var(--surface-3); color: var(--text); }
+.msg-format-menu { top: calc(100% + 4px); left: 0; min-width: 12rem; }
+.msg-act-error { color: var(--danger); font-size: var(--fs-xs); }
+.msg-actions.phone .icon-btn { width: 40px; height: 40px; }
+.msg-editing { display: flex; align-items: center; gap: var(--s2); max-width: min(100%, 36rem); padding: 6px 6px 6px 10px; border: 1px dashed var(--accent); border-radius: var(--r); background: var(--accent-soft); color: var(--accent-soft-text); font-size: var(--fs-xs); line-height: 1.4; }
+.msg-sheet-back { position: fixed; inset: 0; z-index: 80; display: flex; align-items: flex-end; justify-content: center; background: color-mix(in srgb, #000 45%, transparent); animation: fade .12s ease-out; }
+.msg-sheet { display: flex; flex-direction: column; width: min(100%, 30rem); padding: var(--s2) var(--s2) calc(var(--s3) + env(safe-area-inset-bottom)); border: 1px solid var(--border-strong); border-bottom: 0; border-radius: var(--r-lg) var(--r-lg) 0 0; background: var(--surface); box-shadow: var(--shadow-lg); animation: rise .14s ease-out; }
+.msg-sheet-item { display: flex; align-items: center; gap: var(--s3); min-height: 48px; padding: 0 var(--s3); border: 0; border-radius: var(--r); background: none; color: var(--text); font-size: var(--fs-md); text-align: left; }
+.msg-sheet-item:active, .msg-sheet-item:focus-visible { background: var(--accent-soft); outline: none; }
+@media (max-width: 899px) {
+  .msg.user, .msg-block.assistant { -webkit-touch-callout: none; }
+}
+
+/* ---------- Code blocks of a message (MessageMarkdown.tsx) ---------- */
+.markdown .code-wrap { margin: 0 0 .8em; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface-2); overflow: hidden; }
+.markdown .code-wrap pre { margin: 0; border: 0; border-radius: 0; background: none; }
+.code-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 28px; padding: 0 4px 0 var(--s3); border-bottom: 1px solid var(--border); color: var(--text-3); font: 11px/1 var(--mono); }
+.code-copy { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-3); }
+.code-copy:hover { background: var(--surface-3); color: var(--text); }
+.code-copy.done { color: var(--success); }
+.markdown .tok-keyword, .markdown .tok-operatorKeyword, .markdown .tok-modifier { color: var(--ws-tok-keyword); }
+.markdown .tok-string, .markdown .tok-string2, .markdown .tok-regexp, .markdown .tok-character { color: var(--ws-tok-string); }
+.markdown .tok-number, .markdown .tok-bool, .markdown .tok-null, .markdown .tok-atom { color: var(--ws-tok-number); }
+.markdown .tok-comment { color: var(--ws-tok-comment); font-style: italic; }
+.markdown .tok-function { color: var(--ws-tok-function); }
+.markdown .tok-typeName, .markdown .tok-className, .markdown .tok-namespace { color: var(--ws-tok-type); }
+.markdown .tok-propertyName, .markdown .tok-attributeName { color: var(--ws-tok-property); }
+.markdown .tok-tagName, .markdown .tok-angleBracket { color: var(--ws-tok-tag); }
+.markdown .tok-definition { color: var(--ws-tok-def); }
+.markdown .tok-meta { color: var(--text-3); }
+.markdown .tok-heading { color: var(--ws-tok-keyword); font-weight: 600; }
+.markdown .tok-inserted { color: var(--success); }
+.markdown .tok-deleted { color: var(--danger); }
+
+/* ---------- The diff of an edit, in its tool row (MessageDiff.tsx) ---------- */
+.msg-diff { display: flex; flex-direction: column; gap: 4px; }
+.msg-diff .ws-diff { flex: none; max-height: 24rem; padding: 0; }
+.msg-diff .ws-diff-file { margin-bottom: var(--s2); }
+.msg-diff .ws-diff-file:last-child { margin-bottom: 0; }
+.msg-diff.plain .ws-ln { display: none; }
+.msg-diff-badge { align-self: flex-start; padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); font-size: var(--fs-xs); font-weight: 600; }
+.msg-diff-badge.deleted { background: var(--danger-soft); color: var(--danger); }
+.msg-input { font-size: var(--fs-xs); color: var(--text-3); }
+.msg-input summary { cursor: pointer; padding: 2px 0; }
+.msg-input .code-block { margin-top: 4px; }
+.msg-diff, .msg-diff .ws-diff, .msg-diff .ws-diff-file { min-width: 0; max-width: 100%; }
+
+/* Images of a question card: what the question names, or what the person was last shown. */
+.question-images { display: grid; gap: var(--s1); }
+.question-images-label { font-size: var(--fs-xs); color: var(--text-3); }
+.question-images-row { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.question-images .thumb { width: 96px; height: 72px; }
+@media (max-width: 480px) {
+  .question-images .thumb { width: calc((100% - 2 * var(--s2)) / 3); max-width: 96px; height: 64px; }
+}

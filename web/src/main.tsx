@@ -12,5 +12,11 @@ import '@/images.css';
 import '@/taskmaster.css';
 import '@/tailscale.css';
 import '@/importer.css';
+import '@/usage.css';
+import '@/sidebar.css';
+import '@/coda.css';
+import '@/worktrees.css';
+import '@/chatview.css';
+import '@/chattools.css';
 
 render(() => <App />, document.getElementById('root')!);

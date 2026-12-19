@@ -25,12 +25,14 @@ export type ServerEvent =
   /** A click on a Windows notification: show that session. */
   | { type: 'open_session'; provider: Provider; sessionId: string }
   /** The queued or scheduled messages of a session changed. */
-  | { type: 'extras'; topic: 'queue' | 'scheduled'; provider: Provider; sessionId: string; late?: boolean; sent?: boolean; error?: string };
+  | { type: 'extras'; topic: 'queue' | 'scheduled'; provider: Provider; sessionId: string; late?: boolean; sent?: boolean; error?: string }
+  /** The work queue of a project (<project>/.codecli/coda) changed. */
+  | { type: 'coda'; project: string };
 
 export type EventType = ServerEvent['type'];
 export type EventOf<T extends EventType> = Extract<ServerEvent, { type: T }>;
 
-const KNOWN: ReadonlySet<string> = new Set<EventType>(['messages', 'permission', 'permission_resolved', 'activity', 'session_started', 'attention', 'open_session', 'extras']);
+const KNOWN: ReadonlySet<string> = new Set<EventType>(['messages', 'permission', 'permission_resolved', 'activity', 'session_started', 'attention', 'open_session', 'extras', 'coda']);
 
 function parse(data: unknown): ServerEvent | undefined {
   if (typeof data !== 'string') return undefined;

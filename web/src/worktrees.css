@@ -1,0 +1,24 @@
+/* worktrees: styles of this block. */
+.wt-dialog { width: min(100%, 42rem); }
+.wt-path { margin: 0; font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wt-body { gap: var(--s2); }
+.wt-list { display: grid; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
+.wt-row { display: grid; gap: 4px; padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); min-width: 0; }
+.wt-row.main { background: var(--surface-2); }
+.wt-line { display: flex; align-items: center; gap: var(--s2); min-width: 0; color: var(--text-2); }
+.wt-branch { font-family: var(--mono); font-size: var(--fs-sm); font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wt-tag { font-size: var(--fs-xs); padding: 1px 8px; border-radius: var(--r-pill); background: var(--surface-3); color: var(--text-2); white-space: nowrap; }
+.wt-tag.warn { background: var(--warning-soft); color: var(--warning); }
+.wt-meta { display: flex; flex-wrap: wrap; gap: 4px var(--s3); font-size: var(--fs-xs); color: var(--text-3); min-width: 0; }
+.wt-dirty { color: var(--warning); font-weight: 600; }
+.wt-commit { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wt-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.wt-actions .btn { height: 28px; padding: 0 10px; font-size: var(--fs-sm); gap: 6px; }
+.wt-pick { padding: 2px 0 0; flex-wrap: wrap; }
+.wt-error { margin: 0; padding: var(--s2) var(--s3); border-radius: var(--r-sm); background: var(--danger-soft); color: var(--danger); font-size: var(--fs-sm); }
+.wt-files { margin: 4px 0 0; padding-left: 1.2em; font-family: var(--mono); font-size: var(--fs-xs); }
+.wt-sub { margin: 0; font-size: var(--fs-md); font-weight: 600; overflow-wrap: anywhere; }
+.wt-check { display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-sm); color: var(--text-2); cursor: pointer; }
+@media (max-width: 640px) {
+  .wt-actions .btn { flex: 1 1 auto; }
+}

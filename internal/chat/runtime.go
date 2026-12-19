@@ -12,7 +12,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -46,6 +45,8 @@ type live struct {
 	codexHome, accountDir string
 	// restart closes the terminal at the end of the turn (new settings).
 	restart bool
+	// permissionMode is the mode the CLI was started with ("" = its own settings).
+	permissionMode string
 }
 
 // Service is the chat runtime.
@@ -79,6 +80,8 @@ type Service struct {
 	providers map[string]TurnProvider
 	// mcp adds GodCLI's sessions MCP server to each Claude and Codex start.
 	mcp MCPLaunch
+	// modes gives each Claude and Codex start its permission mode (nil: the CLI's own).
+	modes PermissionModes
 }
 
 // Config is what New needs.
@@ -91,7 +94,7 @@ type Config struct {
 	ClaudeSettings string
 	// DB keeps the links between sessions (after /clear, after an agent switch).
 	DB *sql.DB
-	// CodexHome is where Codex writes its sessions; AssetsDir where uploaded images are.
+	// CodexHome is where Codex writes its sessions; AssetsDir where uploaded attachments are.
 	CodexHome, AssetsDir string
 }
 
@@ -114,7 +117,7 @@ func (s *Service) HookToken() string { return s.hookToken }
 // SendRequest is a message for a session.
 type SendRequest struct {
 	Provider, SessionID, Cwd, Text string
-	// Images are paths of uploaded images (inside the assets folder).
+	// Images are paths of uploaded attachments, images or other files (inside the assets folder).
 	Images []string
 	// Model and Effort apply when this send starts the CLI.
 	Model, Effort string
@@ -135,17 +138,11 @@ func (s *Service) Send(ctx context.Context, r SendRequest) (string, string, erro
 	if r.Provider != "claude" && r.Provider != "codex" && tp == nil {
 		return "", "", fmt.Errorf("unknown provider %q", r.Provider)
 	}
-	images, err := s.imagePaths(r.Images)
+	paths, err := s.imagePaths(r.Images)
 	if err != nil {
 		return "", "", err
 	}
-	if len(images) > 0 {
-		text += "\n\nImmagini allegate (aprile con lo strumento di lettura dei file):"
-		for _, p := range images {
-			text += "\n- " + p
-		}
-		text = strings.TrimSpace(text)
-	}
+	text = withAttachments(text, paths)
 	var ho *handoff
 	if r.HandoffID != "" {
 		s.mu.Lock()
@@ -216,6 +213,7 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 	}
 	launch := s.launchFor(ctx, lr)
 	req.Env = append(req.Env, launch.Env...)
+	req.PermissionMode = s.startMode(ctx, provider, sessionID, lr.Resume)
 	mcp := s.mcpLaunch()
 	if provider == "claude" {
 		req.Settings = s.settingsWith(launch.SettingsEnv)
@@ -230,7 +228,8 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 	}
 	k := key{provider, sessionID}
 	// Registered before the start: Claude's first hook can come before Start returns.
-	l := &live{terminalID: terminalID, queue: []string{text}, cwd: r.Cwd, started: time.Now(), codexHome: codexHome, accountDir: accountDir(launch.Env)}
+	l := &live{terminalID: terminalID, queue: []string{text}, cwd: r.Cwd, started: time.Now(), codexHome: codexHome, accountDir: accountDir(launch.Env),
+		permissionMode: req.PermissionMode}
 	s.mu.Lock()
 	s.running[k] = l
 	s.byTerminal[terminalID] = k
@@ -276,11 +275,15 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 				return "", term.ID, err
 			}
 			sessionID = id
+			s.startedMode(provider, sessionID, req.PermissionMode)
 		}
 		s.Bus.Broadcast(Event{"type": "session_started", "provider": provider, "sessionId": sessionID, "terminalId": term.ID})
 		return sessionID, term.ID, nil
 	}
 
+	if !lr.Resume {
+		s.startedMode(provider, sessionID, req.PermissionMode)
+	}
 	s.Bus.Broadcast(Event{"type": "session_started", "provider": provider, "sessionId": sessionID, "terminalId": term.ID})
 	// Claude is ready at its SessionStart hook; until then it may be asking
 	// something only the terminal can answer (trusting a new folder, a login),
@@ -292,29 +295,6 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 		return l == nil || l.ready
 	})
 	return sessionID, term.ID, nil
-}
-
-// imagePaths keeps only images inside the assets folder.
-func (s *Service) imagePaths(paths []string) ([]string, error) {
-	if len(paths) > 10 {
-		return nil, errors.New("at most 10 images per message")
-	}
-	var out []string
-	for _, p := range paths {
-		abs, err := filepath.Abs(p)
-		if err != nil || s.assetsDir == "" {
-			return nil, errors.New("unknown image")
-		}
-		rel, err := filepath.Rel(s.assetsDir, abs)
-		if err != nil || rel == "." || strings.HasPrefix(rel, "..") || strings.ContainsAny(rel, `/\`) {
-			return nil, errors.New("unknown image")
-		}
-		if _, err := os.Stat(abs); err != nil {
-			return nil, errors.New("unknown image")
-		}
-		out = append(out, filepath.ToSlash(abs))
-	}
-	return out, nil
 }
 
 // Interrupt stops the current turn (Esc in the CLI).
@@ -398,7 +378,13 @@ func (s *Service) HandleHook(ctx context.Context, event string, input map[string
 			delete(s.turnEnd, old)
 			s.turnEnd[k] = w
 		}
+		mode := ""
+		if l != nil {
+			mode = l.permissionMode
+		}
 		go func() {
+			// The new id goes on in the mode the terminal runs with.
+			s.startedMode(k.provider, k.session, mode)
 			s.link(old, k, "clear")
 			s.Bus.Broadcast(Event{"type": "session_started", "provider": k.provider, "sessionId": k.session, "terminalId": terminalID,
 				"previousSessionId": old.session, "reason": "clear"})
