@@ -41,6 +41,8 @@ type Subagent struct {
 	ToolUseID     string `json:"toolUseId"`
 	Total         int    `json:"total"`
 	LastTimestamp string `json:"lastTimestamp"`
+	// Running: its transcript does not say it ended (see agentRunning).
+	Running bool `json:"running"`
 }
 
 type agentMeta struct {
@@ -60,6 +62,7 @@ type agentSummary struct {
 	size, mtime int64
 	total       int
 	last        string
+	running     bool
 	meta        agentMeta
 }
 
@@ -119,7 +122,7 @@ func (c *Catalog) Subagents(ctx context.Context, sessionID string) ([]Subagent, 
 		if err != nil {
 			continue
 		}
-		s := Subagent{AgentID: m[1], Description: sum.meta.Description, ToolUseID: sum.meta.ToolUseID, Total: sum.total, LastTimestamp: sum.last}
+		s := Subagent{AgentID: m[1], Description: sum.meta.Description, ToolUseID: sum.meta.ToolUseID, Total: sum.total, LastTimestamp: sum.last, Running: sum.running}
 		needLaunch = needLaunch || s.Description == "" || s.ToolUseID == ""
 		out = append(out, s)
 	}
@@ -244,7 +247,7 @@ func (s *subagentState) summary(path, sessionID string) (agentSummary, error) {
 		return agentSummary{}, err
 	}
 	meta, _ := transcript.ReadMeta(path)
-	sum := agentSummary{size: size, mtime: mtime, total: idx.Total(), last: meta.LastTimestamp, meta: readAgentMeta(path)}
+	sum := agentSummary{size: size, mtime: mtime, total: idx.Total(), last: meta.LastTimestamp, running: agentRunning(path), meta: readAgentMeta(path)}
 	s.mu.Lock()
 	if len(s.summaries) >= maxSummaries {
 		for k := range s.summaries {

@@ -151,4 +151,12 @@ export type SwitchMode = 'handoff' | 'transcript';
 export type SwitchResult = { handoffId: string; handoff: string };
 
 /** A subagent of a Claude session. */
-export type SubagentInfo = { agentId: string; description: string; toolUseId: string; total: number; lastTimestamp: string };
+export type SubagentInfo = {
+  agentId: string;
+  description: string;
+  toolUseId: string;
+  total: number;
+  lastTimestamp: string;
+  /** Its transcript does not say it ended (an older server does not say). */
+  running?: boolean;
+};

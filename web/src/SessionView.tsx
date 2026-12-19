@@ -45,7 +45,7 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
 
   const c = useConversation(session, () => props.active, props.tabKey);
   const links = useLinks(session);
-  const subagents = useSubagents(session);
+  const subagents = useSubagents(session, () => c.activity().state !== 'idle');
   /** The subagents panel: closed, the list (''), or one subagent. */
   const [panel, setPanel] = createSignal<string>();
   const [terminalUsed, setTerminalUsed] = createSignal(false);
@@ -99,7 +99,7 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
         onPane={(p) => setPane(props.tabKey, p)}
         meta={c.meta()}
         active={props.active}
-        subagents={subagents().length}
+        subagents={subagents.running().length}
         panelOpen={panel() !== undefined}
         onSubagents={() => setPanel(panel() === undefined ? '' : undefined)}
       />
@@ -152,7 +152,8 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
           <SubagentPanel
             sessionId={session().id}
             cwd={session().cwd}
-            list={subagents()}
+            list={subagents.running()}
+            finished={subagents.finished()}
             selected={panel() || undefined}
             onSelect={(id) => setPanel(id ?? '')}
             onClose={() => setPanel(undefined)}

@@ -10,12 +10,29 @@ import type { SubagentInfo } from '@/types';
 export function SubagentPanel(props: {
   sessionId: string;
   cwd: string;
+  /** The subagents at work now. */
   list: SubagentInfo[];
+  /** The others: kept out of the way, still openable. */
+  finished: SubagentInfo[];
   selected?: string;
   onSelect: (agentId: string | undefined) => void;
   onClose: () => void;
 }) {
-  const current = () => props.list.find((a) => a.agentId === props.selected);
+  const current = () => props.list.find((a) => a.agentId === props.selected) ?? props.finished.find((a) => a.agentId === props.selected);
+  const item = (a: SubagentInfo, running: boolean) => (
+    <li>
+      <button type="button" class="subagent-item" onClick={() => props.onSelect(a.agentId)}>
+        <Show when={running} fallback={<Icon name="bot" size={15} />}>
+          <span class="spinner" aria-hidden="true" />
+        </Show>
+        <span class="subagent-desc">{a.description || a.agentId}</span>
+        <span class="subagent-meta">
+          <Show when={running}>{t('sub.running')} · </Show>
+          {t('sub.messages', { count: formatNumber(a.total) })} · {ago(a.lastTimestamp)}
+        </span>
+      </button>
+    </li>
+  );
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
     e.preventDefault();
@@ -48,23 +65,24 @@ export function SubagentPanel(props: {
           when={props.selected}
           keyed
           fallback={
-            <Show when={props.list.length} fallback={<p class="subagent-note">{t('sub.none')}</p>}>
-              <ul class="subagent-list">
-                <For each={props.list}>
-                  {(a) => (
-                    <li>
-                      <button type="button" class="subagent-item" onClick={() => props.onSelect(a.agentId)}>
-                        <Icon name="bot" size={15} />
-                        <span class="subagent-desc">{a.description || a.agentId}</span>
-                        <span class="subagent-meta">
-                          {t('sub.messages', { count: formatNumber(a.total) })} · {ago(a.lastTimestamp)}
-                        </span>
-                      </button>
-                    </li>
-                  )}
-                </For>
-              </ul>
-            </Show>
+            <>
+              <Show
+                when={props.list.length}
+                fallback={<p class="subagent-note">{props.finished.length ? t('sub.noneRunning') : t('sub.none')}</p>}
+              >
+                <ul class="subagent-list">
+                  <For each={props.list}>{(a) => item(a, true)}</For>
+                </ul>
+              </Show>
+              <Show when={props.finished.length}>
+                <details class="subagent-done">
+                  <summary>{t('sub.finished', { count: props.finished.length })}</summary>
+                  <ul class="subagent-list">
+                    <For each={props.finished}>{(a) => item(a, false)}</For>
+                  </ul>
+                </details>
+              </Show>
+            </>
           }
         >
           {(agentId) => <SubagentThread sessionId={props.sessionId} agentId={agentId} cwd={props.cwd} />}
