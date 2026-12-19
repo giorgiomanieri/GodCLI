@@ -1,19 +1,18 @@
-import { createSignal, For, Index, Match, Show, Switch } from 'solid-js';
+import { createSignal, For, Index, Match, onCleanup, Show, Switch } from 'solid-js';
 
+import { isEditable } from '@/format';
+import { Icon } from '@/icons';
 import { renderMarkdown } from '@/markdown';
-import { providerLabel, type PermissionRequest } from '@/types';
+import { toolIcon } from '@/tools';
+import { providerLabel, type PermissionAnswer, type PermissionRequest } from '@/types';
+import { Kbd } from '@/ui';
 
-/** The body of POST /chat/permissions/{id}. */
-export type PermissionAnswer = {
-  allow: boolean;
-  updatedInput?: Record<string, unknown>;
-  alwaysAllow?: boolean;
-  message?: string;
-};
+export type { PermissionAnswer };
 
 type Respond = (answer: PermissionAnswer) => void;
 type Option = { label: string; description: string };
 type Question = { question: string; header: string; options: Option[]; multiSelect: boolean };
+type Keys = { enter?: () => void; escape?: () => void; digit?: (n: number) => void };
 
 const asRecord = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const asString = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -34,43 +33,85 @@ function parseQuestions(input: Record<string, unknown>): Question[] {
 export function inputSummary(input: Record<string, unknown>): string {
   for (const key of ['command', 'file_path', 'path', 'pattern', 'url', 'query', 'description', 'prompt']) {
     const v = input[key];
-    if (typeof v === 'string' && v.trim()) return v.length > 300 ? `${v.slice(0, 300)}…` : v;
+    if (typeof v === 'string' && v.trim()) return v.length > 300 ? v.slice(0, 300) + '…' : v;
   }
   return '';
+}
+
+/** Whether a key press belongs to the card: not in a dialog or the terminal, not typed into a field (the empty composer excepted for Enter and Esc). */
+function forCard(e: KeyboardEvent, kind: 'enter' | 'escape' | 'digit'): boolean {
+  if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return false;
+  if (document.querySelector('[data-modal]')) return false;
+  const t = e.target;
+  if (t instanceof HTMLElement && t.closest('.xterm')) return false;
+  if (kind === 'enter' && (e.shiftKey || (t instanceof HTMLElement && /^(BUTTON|A|SUMMARY)$/.test(t.tagName)))) return false;
+  if (isEditable(t)) {
+    if (kind === 'digit') return false;
+    return t instanceof HTMLTextAreaElement && t.id === 'composer-input' && t.value.trim() === '';
+  }
+  return true;
+}
+
+function useCardKeys(keys: Keys) {
+  const listener = (e: KeyboardEvent) => {
+    if (e.key === 'Enter' && keys.enter && forCard(e, 'enter')) {
+      e.preventDefault();
+      keys.enter();
+    } else if (e.key === 'Escape' && keys.escape && forCard(e, 'escape')) {
+      e.preventDefault();
+      keys.escape();
+    } else if (/^[1-9]$/.test(e.key) && keys.digit && forCard(e, 'digit')) {
+      e.preventDefault();
+      keys.digit(Number(e.key));
+    }
+  };
+  document.addEventListener('keydown', listener);
+  onCleanup(() => document.removeEventListener('keydown', listener));
 }
 
 function GenericPermission(props: { request: PermissionRequest; busy: boolean; respond: Respond }) {
   const [message, setMessage] = createSignal('');
   const summary = () => inputSummary(props.request.input);
+  const allow = () => !props.busy && props.respond({ allow: true });
+  const deny = () => !props.busy && props.respond({ allow: false, message: message().trim() || undefined });
+  useCardKeys({ enter: allow, escape: deny });
   return (
     <>
-      <p class="permission-title">
-        {providerLabel[props.request.provider]} chiede di usare <strong>{props.request.toolName}</strong>
-      </p>
+      <header class="card-head">
+        <span class="card-icon">
+          <Icon name={toolIcon(props.request.toolName)} />
+        </span>
+        <div class="card-heading">
+          <span class="card-kicker">Permesso richiesto</span>
+          <span class="card-title">
+            {providerLabel[props.request.provider]} vuole usare <strong>{props.request.toolName}</strong>
+          </span>
+        </div>
+      </header>
       <Show when={summary()}>
-        <pre class="permission-summary">{summary()}</pre>
+        <pre class="code-block">{summary()}</pre>
       </Show>
-      <details>
-        <summary class="muted small">Dettagli</summary>
-        <pre class="permission-summary">{JSON.stringify(props.request.input, null, 2)}</pre>
+      <details class="card-details">
+        <summary>Tutti i dettagli</summary>
+        <pre class="code-block">{JSON.stringify(props.request.input, null, 2)}</pre>
       </details>
-      <label class="field small">
-        Messaggio se neghi (facoltativo)
-        <input type="text" value={message()} onInput={(e) => setMessage(e.currentTarget.value)} />
-      </label>
-      <div class="actions">
-        <button class="primary" disabled={props.busy} onClick={() => props.respond({ allow: true })}>
-          Consenti
+      <div class="card-actions">
+        <button class="btn primary" disabled={props.busy} onClick={allow}>
+          Consenti <Kbd keys="Invio" />
         </button>
-        <button disabled={props.busy} onClick={() => props.respond({ allow: true, alwaysAllow: true })}>
+        <button class="btn" disabled={props.busy} onClick={() => props.respond({ allow: true, alwaysAllow: true })} title="Non chiedere più per questo strumento">
           Consenti sempre
         </button>
-        <button
-          class="danger"
-          disabled={props.busy}
-          onClick={() => props.respond({ allow: false, message: message().trim() || undefined })}
-        >
-          Nega
+        <input
+          class="input grow"
+          type="text"
+          placeholder="Motivo se neghi (facoltativo)"
+          aria-label="Motivo se neghi"
+          value={message()}
+          onInput={(e) => setMessage(e.currentTarget.value)}
+        />
+        <button class="btn danger" disabled={props.busy} onClick={deny}>
+          Nega <Kbd keys="Esc" />
         </button>
       </div>
     </>
@@ -80,59 +121,60 @@ function GenericPermission(props: { request: PermissionRequest; busy: boolean; r
 function QuestionBlock(props: {
   question: Question;
   index: number;
+  current: boolean;
   chosen: string[];
   other: string | undefined;
-  onChosen: (labels: string[]) => void;
-  onOther: (text: string | undefined) => void;
+  onToggle: (label: string) => void;
+  onToggleOther: () => void;
+  onOther: (text: string) => void;
 }) {
-  const multi = () => props.question.multiSelect;
-  const toggle = (label: string) => {
-    const on = props.chosen.includes(label);
-    if (multi()) props.onChosen(on ? props.chosen.filter((l) => l !== label) : [...props.chosen, label]);
-    else {
-      props.onChosen(on ? [] : [label]);
-      props.onOther(undefined);
-    }
-  };
-  const toggleOther = () => {
-    if (props.other !== undefined) props.onOther(undefined);
-    else {
-      props.onOther('');
-      if (!multi()) props.onChosen([]);
-    }
-  };
-  const headingId = () => `q-${props.index}`;
+  const headingId = () => 'q-' + props.index;
   return (
-    <fieldset class="question" aria-labelledby={headingId()}>
+    <fieldset class="question" classList={{ current: props.current }} aria-labelledby={headingId()}>
       <legend id={headingId()}>
         <Show when={props.question.header}>
           <span class="chip">{props.question.header}</span>{' '}
         </Show>
         {props.question.question}
-        <Show when={multi()}>
-          <span class="muted small"> (scelta multipla)</span>
+        <Show when={props.question.multiSelect}>
+          <span class="muted"> · scelta multipla</span>
         </Show>
       </legend>
       <div class="options">
         <For each={props.question.options}>
-          {(o) => (
-            <button type="button" class="option" aria-pressed={props.chosen.includes(o.label)} onClick={() => toggle(o.label)}>
-              <span class="option-label">{o.label}</span>
-              <Show when={o.description}>
-                <span class="muted small">{o.description}</span>
+          {(o, i) => (
+            <button type="button" class="option" aria-pressed={props.chosen.includes(o.label)} onClick={() => props.onToggle(o.label)}>
+              <Show when={props.current}>
+                <kbd class="option-num">{i() + 1}</kbd>
               </Show>
+              <span class="option-text">
+                <span class="option-label">{o.label}</span>
+                <Show when={o.description}>
+                  <span class="option-desc">{o.description}</span>
+                </Show>
+              </span>
             </button>
           )}
         </For>
-        <button type="button" class="option" aria-pressed={props.other !== undefined} onClick={toggleOther}>
-          <span class="option-label">Altro…</span>
+        <button type="button" class="option" aria-pressed={props.other !== undefined} onClick={() => props.onToggleOther()}>
+          <Show when={props.current}>
+            <kbd class="option-num">{props.question.options.length + 1}</kbd>
+          </Show>
+          <span class="option-text">
+            <span class="option-label">Altro…</span>
+          </span>
         </button>
       </div>
       <Show when={props.other !== undefined}>
-        <label class="field small">
-          La tua risposta
-          <input type="text" value={props.other ?? ''} onInput={(e) => props.onOther(e.currentTarget.value)} />
-        </label>
+        <input
+          class="input"
+          type="text"
+          placeholder="La tua risposta"
+          aria-label="La tua risposta"
+          ref={(el) => queueMicrotask(() => el.focus())}
+          value={props.other ?? ''}
+          onInput={(e) => props.onOther(e.currentTarget.value)}
+        />
       </Show>
     </fieldset>
   );
@@ -150,35 +192,84 @@ function QuestionPermission(props: { request: PermissionRequest; busy: boolean; 
     return [...picked, ...(other ? [other] : [])].join(', ');
   };
   const ready = () => questions().length > 0 && questions().every((_, i) => answerOf(i) !== '');
+  /** The question that number keys answer: the first without an answer, else the last. */
+  const current = () => {
+    const i = questions().findIndex((_, n) => answerOf(n) === '');
+    return i >= 0 ? i : questions().length - 1;
+  };
+
+  const toggle = (i: number, label: string) => {
+    const list = chosen()[i] ?? [];
+    const on = list.includes(label);
+    if (questions()[i].multiSelect) setChosen({ ...chosen(), [i]: on ? list.filter((l) => l !== label) : [...list, label] });
+    else {
+      setChosen({ ...chosen(), [i]: on ? [] : [label] });
+      setOthers({ ...others(), [i]: undefined });
+    }
+  };
+  const toggleOther = (i: number) => {
+    if (others()[i] !== undefined) setOthers({ ...others(), [i]: undefined });
+    else {
+      setOthers({ ...others(), [i]: '' });
+      if (!questions()[i].multiSelect) setChosen({ ...chosen(), [i]: [] });
+    }
+  };
 
   const submit = () => {
+    if (props.busy || !ready()) return;
     const answers: Record<string, string> = {};
     questions().forEach((q, i) => (answers[q.question] = answerOf(i)));
     props.respond({ allow: true, updatedInput: { ...props.request.input, answers } });
   };
+  const cancel = () => !props.busy && props.respond({ allow: false, message: "L'utente non ha voluto rispondere." });
+
+  useCardKeys({
+    enter: submit,
+    escape: cancel,
+    digit: (n) => {
+      const i = current();
+      const q = questions()[i];
+      if (!q) return;
+      if (n <= q.options.length) toggle(i, q.options[n - 1].label);
+      else if (n === q.options.length + 1) toggleOther(i);
+    },
+  });
 
   return (
     <>
-      <p class="permission-title">{providerLabel[props.request.provider]} ti fa una domanda</p>
+      <header class="card-head">
+        <span class="card-icon">
+          <Icon name="chat" />
+        </span>
+        <div class="card-heading">
+          <span class="card-kicker">Domanda</span>
+          <span class="card-title">{providerLabel[props.request.provider]} ti chiede di scegliere</span>
+        </div>
+      </header>
       <Index each={questions()}>
         {(q, i) => (
           <QuestionBlock
             question={q()}
             index={i}
+            current={questions().length > 0 && current() === i}
             chosen={chosen()[i] ?? []}
             other={others()[i]}
-            onChosen={(labels) => setChosen({ ...chosen(), [i]: labels })}
+            onToggle={(label) => toggle(i, label)}
+            onToggleOther={() => toggleOther(i)}
             onOther={(text) => setOthers({ ...others(), [i]: text })}
           />
         )}
       </Index>
-      <div class="actions">
-        <button class="primary" disabled={props.busy || !ready()} onClick={submit}>
-          Invia risposte
+      <div class="card-actions">
+        <button class="btn primary" disabled={props.busy || !ready()} onClick={submit}>
+          Invia risposte <Kbd keys="Invio" />
         </button>
-        <button disabled={props.busy} onClick={() => props.respond({ allow: false, message: "L'utente non ha voluto rispondere." })}>
-          Annulla
+        <button class="btn" disabled={props.busy} onClick={cancel}>
+          Annulla <Kbd keys="Esc" />
         </button>
+        <span class="card-hint">
+          <Kbd keys="1-9" /> sceglie un’opzione
+        </span>
       </div>
     </>
   );
@@ -186,32 +277,43 @@ function QuestionPermission(props: { request: PermissionRequest; busy: boolean; 
 
 function PlanPermission(props: { request: PermissionRequest; busy: boolean; respond: Respond }) {
   const [feedback, setFeedback] = createSignal('');
+  const approve = () => !props.busy && props.respond({ allow: true });
+  const reject = () => !props.busy && props.respond({ allow: false, message: feedback().trim() || "L'utente ha rifiutato il piano." });
+  useCardKeys({ enter: approve, escape: reject });
   return (
     <>
-      <p class="permission-title">Piano proposto</p>
+      <header class="card-head">
+        <span class="card-icon">
+          <Icon name="list" />
+        </span>
+        <div class="card-heading">
+          <span class="card-kicker">Piano proposto</span>
+          <span class="card-title">Approvi questo piano?</span>
+        </div>
+      </header>
       {/* sanitized by DOMPurify in renderMarkdown */}
       <div class="markdown plan" innerHTML={renderMarkdown(asString(props.request.input.plan))} />
-      <label class="field small">
-        Commento (per rifiutare)
-        <textarea rows={2} value={feedback()} onInput={(e) => setFeedback(e.currentTarget.value)} />
-      </label>
-      <div class="actions">
-        <button class="primary" disabled={props.busy} onClick={() => props.respond({ allow: true })}>
-          Approva
+      <textarea
+        class="input"
+        rows={2}
+        placeholder="Commento per chiedere modifiche (facoltativo)"
+        aria-label="Commento sul piano"
+        value={feedback()}
+        onInput={(e) => setFeedback(e.currentTarget.value)}
+      />
+      <div class="card-actions">
+        <button class="btn primary" disabled={props.busy} onClick={approve}>
+          Approva <Kbd keys="Invio" />
         </button>
-        <button
-          class="danger"
-          disabled={props.busy || !feedback().trim()}
-          onClick={() => props.respond({ allow: false, message: feedback().trim() })}
-        >
-          Rifiuta con commento
+        <button class="btn danger" disabled={props.busy} onClick={reject}>
+          {feedback().trim() ? 'Rifiuta con commento' : 'Rifiuta'} <Kbd keys="Esc" />
         </button>
       </div>
     </>
   );
 }
 
-/** One open permission request, answered with the buttons that fit its tool. */
+/** One open permission request, answered with the buttons (and keys) that fit its tool. */
 export function PermissionCard(props: { request: PermissionRequest; onRespond: (answer: PermissionAnswer) => Promise<void> }) {
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal('');
@@ -227,7 +329,7 @@ export function PermissionCard(props: { request: PermissionRequest; onRespond: (
     }
   };
   return (
-    <section class="permission" aria-label={`Richiesta: ${props.request.toolName}`}>
+    <section class="card" aria-label={'Richiesta: ' + props.request.toolName}>
       <Switch fallback={<GenericPermission request={props.request} busy={busy()} respond={respond} />}>
         <Match when={props.request.toolName === 'AskUserQuestion'}>
           <QuestionPermission request={props.request} busy={busy()} respond={respond} />
@@ -237,10 +339,28 @@ export function PermissionCard(props: { request: PermissionRequest; onRespond: (
         </Match>
       </Switch>
       <Show when={error()}>
-        <p class="error small" role="alert">
+        <p class="card-error" role="alert">
           {error()}
         </p>
       </Show>
     </section>
+  );
+}
+
+/** The oldest open request, pinned above the composer; the others wait their turn. */
+export function PermissionDock(props: { requests: PermissionRequest[]; onRespond: (request: PermissionRequest, answer: PermissionAnswer) => Promise<void> }) {
+  return (
+    <Show when={props.requests[0]} keyed>
+      {(first) => (
+        <div class="dock-card">
+          <PermissionCard request={first} onRespond={(a) => props.onRespond(first, a)} />
+          <Show when={props.requests.length > 1}>
+            <p class="dock-more">
+              {props.requests.length - 1 === 1 ? 'Un’altra richiesta in coda' : 'Altre ' + (props.requests.length - 1) + ' richieste in coda'}
+            </p>
+          </Show>
+        </div>
+      )}
+    </Show>
   );
 }

@@ -2,6 +2,8 @@ export type Project = { path: string; name: string; sessionCount: number; lastAc
 
 export type Provider = 'claude' | 'codex';
 
+export const PROVIDERS: Provider[] = ['claude', 'codex'];
+
 export type Session = {
   provider: Provider;
   id: string;
@@ -43,9 +45,20 @@ export type PermissionRequest = {
   createdAt: string;
 };
 
+/** The body of POST /chat/permissions/{id}. */
+export type PermissionAnswer = {
+  allow: boolean;
+  updatedInput?: Record<string, unknown>;
+  alwaysAllow?: boolean;
+  message?: string;
+};
+
 export type ActivityState = 'working' | 'idle' | 'waiting';
 
 /** What POST /chat/send answers. */
 export type SendResult = { provider: Provider; sessionId: string; terminalId: string };
+
+/** One terminal of the server, as GET and POST /api/terminals give it. */
+export type TerminalInfo = { id: string; kind: string; dir: string; exited: boolean };
 
 export const providerLabel: Record<Provider, string> = { claude: 'Claude', codex: 'Codex' };

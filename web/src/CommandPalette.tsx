@@ -1,0 +1,176 @@
+import { createEffect, createMemo, createSignal, For, on, onMount, Show } from 'solid-js';
+
+import { allSessions, loadMany, loadSessions, projects, recentSessions, sessionsOf } from '@/catalog';
+import { folderName } from '@/format';
+import { Icon } from '@/icons';
+import { actionItems, projectItems, rank, sessionItems, type PaletteItem } from '@/paletteItems';
+import { closePalette, lastProvider, openPalette, selectSession, startNew, type PaletteMode } from '@/store';
+import { PROVIDERS, providerLabel, type Provider } from '@/types';
+import { Kbd, Modal, ProviderBadge } from '@/ui';
+
+/** Ctrl+K: one box to find any session, project or command; also the "new session" chooser. */
+export function CommandPalette(props: { mode: PaletteMode }) {
+  const [query, setQuery] = createSignal('');
+  const [active, setActive] = createSignal(0);
+  const [provider, setProvider] = createSignal<Provider>(props.mode.mode === 'new' && props.mode.provider ? props.mode.provider : lastProvider());
+  let list!: HTMLUListElement;
+
+  onMount(() => {
+    void loadMany(25);
+    if (props.mode.mode === 'project') void loadSessions(props.mode.path);
+  });
+
+  const items = createMemo((): PaletteItem[] => {
+    const m = props.mode;
+    if (m.mode === 'new') {
+      return (projects() ?? []).map((p) => ({ id: 'n:' + p.path, section: 'Cartelle recenti', label: p.name, detail: p.path, icon: 'folder', run: () => startNew(p.path, provider()) }));
+    }
+    if (m.mode === 'project') {
+      const actions: PaletteItem[] = PROVIDERS.map((p) => ({ id: 'pn:' + p, section: 'Azioni', label: 'Nuova sessione ' + providerLabel[p], icon: 'plus', provider: p, run: () => startNew(m.path, p) }));
+      return [...actions, ...sessionItems(sessionsOf(m.path), 'Sessioni', selectSession)];
+    }
+    const searching = !!query().trim();
+    return [
+      ...actionItems(),
+      ...sessionItems(searching ? allSessions() : recentSessions(6), searching ? 'Sessioni' : 'Sessioni recenti', selectSession),
+      ...projectItems(projects() ?? []),
+    ];
+  });
+  const shown = createMemo(() => rank(items(), query()));
+
+  createEffect(on(query, () => setActive(0), { defer: true }));
+  createEffect(() => list.querySelector<HTMLElement>('[data-index="' + active() + '"]')?.scrollIntoView({ block: 'nearest' }));
+
+  const run = (item: PaletteItem) => {
+    closePalette();
+    item.run();
+  };
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    const n = shown().length;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActive((i) => (n ? (i + 1) % n : 0));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActive((i) => (n ? (i - 1 + n) % n : 0));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const item = shown()[active()];
+      if (item) run(item);
+    } else if (e.key === 'Tab' && props.mode.mode === 'new') {
+      e.preventDefault();
+      setProvider((p) => (p === 'claude' ? 'codex' : 'claude'));
+    } else if (e.key === 'Backspace' && !query() && props.mode.mode !== 'all') {
+      e.preventDefault();
+      openPalette({ mode: 'all' });
+    }
+  };
+
+  const placeholder = () => {
+    const m = props.mode;
+    if (m.mode === 'new') return 'In quale cartella? Scrivi per filtrare…';
+    if (m.mode === 'project') return 'Sessioni e azioni del progetto…';
+    return 'Cerca sessioni, progetti e comandi…';
+  };
+  const scope = () => {
+    const m = props.mode;
+    if (m.mode === 'new') return 'Nuova sessione';
+    if (m.mode === 'project') return folderName(m.path);
+    return '';
+  };
+  const showSections = () => !query().trim();
+
+  return (
+    <Modal label="Comandi" class="palette" onClose={closePalette}>
+      <div class="palette-head">
+        <Show when={scope()} fallback={<Icon name="search" size={18} />}>
+          <span class="palette-scope">{scope()}</span>
+        </Show>
+        <input
+          class="palette-input"
+          placeholder={placeholder()}
+          value={query()}
+          onInput={(e) => setQuery(e.currentTarget.value)}
+          onKeyDown={onKeyDown}
+          role="combobox"
+          aria-expanded="true"
+          aria-controls="palette-list"
+          aria-activedescendant={shown().length ? 'pi-' + active() : undefined}
+          aria-label={placeholder()}
+          spellcheck={false}
+          autocomplete="off"
+        />
+        <Show when={props.mode.mode === 'new'}>
+          <div class="seg" role="group" aria-label="Agente">
+            <For each={PROVIDERS}>
+              {(p) => (
+                <button aria-pressed={provider() === p} onClick={() => setProvider(p)} tabIndex={-1}>
+                  <span class={'dot ' + p} aria-hidden="true" />
+                  {providerLabel[p]}
+                </button>
+              )}
+            </For>
+          </div>
+        </Show>
+      </div>
+      <ul class="palette-list" id="palette-list" role="listbox" aria-label="Risultati" ref={list}>
+        <For each={shown()} fallback={<li class="palette-empty">Nessun risultato</li>}>
+          {(item, i) => (
+            <>
+              <Show when={showSections() && (i() === 0 || shown()[i() - 1]?.section !== item.section)}>
+                <li class="palette-section" role="presentation">
+                  {item.section}
+                </li>
+              </Show>
+              <li
+                id={'pi-' + i()}
+                data-index={i()}
+                role="option"
+                aria-selected={active() === i()}
+                class="palette-item"
+                classList={{ active: active() === i() }}
+                onMouseMove={() => active() !== i() && setActive(i())}
+                onClick={() => run(item)}
+              >
+                <span class="pi-icon">
+                  <Icon name={item.icon} />
+                </span>
+                <span class="pi-text">
+                  <span class="pi-label">{item.label}</span>
+                  <Show when={item.detail}>
+                    <span class="pi-detail">{item.detail}</span>
+                  </Show>
+                </span>
+                <Show when={item.provider}>{(p) => <ProviderBadge provider={p()} />}</Show>
+                <Show when={item.shortcut}>{(k) => <Kbd keys={k()} />}</Show>
+              </li>
+            </>
+          )}
+        </For>
+      </ul>
+      <footer class="palette-foot">
+        <span>
+          <Kbd keys="↑" />
+          <Kbd keys="↓" /> scegli
+        </span>
+        <span>
+          <Kbd keys="Invio" /> apri
+        </span>
+        <Show when={props.mode.mode === 'new'}>
+          <span>
+            <Kbd keys="Tab" /> cambia agente
+          </span>
+        </Show>
+        <Show when={props.mode.mode !== 'all'}>
+          <span>
+            <Kbd keys="⌫" /> indietro
+          </span>
+        </Show>
+        <span>
+          <Kbd keys="Esc" /> chiudi
+        </span>
+      </footer>
+    </Modal>
+  );
+}

@@ -1,15 +1,32 @@
 import { createResource, Match, Switch } from 'solid-js';
 
 import { api, type AuthStatus } from '@/api';
+import { Icon, Logo } from '@/icons';
 import { Login } from '@/Login';
 import { Workspace } from '@/Workspace';
 
 export function App() {
   const [status, { refetch }] = createResource(() => api<AuthStatus>('/auth/status'));
   return (
-    <Switch fallback={<main class="app">…</main>}>
+    <Switch
+      fallback={
+        <main class="splash" aria-busy="true">
+          <Logo size={40} />
+          <span class="spinner" aria-label="Caricamento" />
+        </main>
+      }
+    >
       <Match when={status.error}>
-        <main class="app">Server non raggiungibile.</main>
+        <main class="splash">
+          <div class="splash-card" role="alert">
+            <Icon name="alert" size={24} />
+            <h1>Server non raggiungibile</h1>
+            <p>GodCLI non risponde. Controlla che il programma sia aperto, poi riprova.</p>
+            <button class="btn primary" onClick={() => void refetch()}>
+              Riprova
+            </button>
+          </div>
+        </main>
       </Match>
       <Match when={status() && !status()!.signedIn}>
         <Login setup={status()!.needsSetup} onDone={refetch} />

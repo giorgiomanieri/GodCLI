@@ -1,0 +1,107 @@
+import type { JSX } from 'solid-js';
+
+export type IconName =
+  | 'plus' | 'search' | 'folder' | 'chevron' | 'terminal' | 'chat' | 'edit' | 'file' | 'globe' | 'list' | 'bot'
+  | 'tool' | 'stop' | 'send' | 'menu' | 'close' | 'keyboard' | 'logout' | 'sparkle' | 'alert' | 'command'
+  | 'sidebar' | 'arrowDown' | 'refresh' | 'home' | 'check';
+
+const shapes: Record<IconName, () => JSX.Element> = {
+  plus: () => <path d="M12 5v14M5 12h14" />,
+  search: () => (
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m20 20-4.2-4.2" />
+    </>
+  ),
+  folder: () => <path d="M3.5 7.5a2 2 0 0 1 2-2h3.6l2 2h7.4a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />,
+  chevron: () => <path d="m9 6 6 6-6 6" />,
+  terminal: () => (
+    <>
+      <rect x="3" y="4.5" width="18" height="15" rx="2.5" />
+      <path d="m7.5 9.5 3 2.5-3 2.5M13 15h4" />
+    </>
+  ),
+  chat: () => <path d="M5 5.5h14A1.5 1.5 0 0 1 20.5 7v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z" />,
+  edit: () => <path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17zM14.5 7.5l3 3" />,
+  file: () => (
+    <>
+      <path d="M7 3.5h6.5l5 5V19a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z" />
+      <path d="M13 3.5V9h5.5" />
+    </>
+  ),
+  globe: () => (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M3.5 12h17M12 3.5c2.4 2.6 3.5 5.4 3.5 8.5s-1.1 5.9-3.5 8.5c-2.4-2.6-3.5-5.4-3.5-8.5s1.1-5.9 3.5-8.5z" />
+    </>
+  ),
+  list: () => <path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" />,
+  bot: () => (
+    <>
+      <rect x="4.5" y="8" width="15" height="11" rx="3" />
+      <path d="M12 4.5V8M9.5 13h.01M14.5 13h.01" />
+    </>
+  ),
+  tool: () => <path d="M14.7 6.3a4 4 0 0 0 5 5l-8.9 8.9a2.1 2.1 0 0 1-3-3zM14.7 6.3 17.5 3.5" />,
+  stop: () => <rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" stroke="none" />,
+  send: () => <path d="M12 19V5M6 11l6-6 6 6" />,
+  menu: () => <path d="M4 7h16M4 12h16M4 17h16" />,
+  close: () => <path d="M6 6l12 12M18 6 6 18" />,
+  keyboard: () => (
+    <>
+      <rect x="3" y="6" width="18" height="12" rx="2" />
+      <path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10" />
+    </>
+  ),
+  logout: () => <path d="M14 4.5h3.5A1.5 1.5 0 0 1 19 6v12a1.5 1.5 0 0 1-1.5 1.5H14M10 16l-4-4 4-4M6 12h9" />,
+  sparkle: () => <path d="M12 4l1.8 4.7 4.7 1.8-4.7 1.8L12 17l-1.8-4.7-4.7-1.8 4.7-1.8z" />,
+  alert: () => (
+    <>
+      <path d="M12 4 21 19.5H3z" />
+      <path d="M12 10v4M12 17h.01" />
+    </>
+  ),
+  command: () => (
+    <path d="M9 9V6.5A2.5 2.5 0 1 0 6.5 9H9zm0 0h6m-6 0v6m6-6V6.5A2.5 2.5 0 1 1 17.5 9H15zm0 0v6m0 0H9m6 0v2.5a2.5 2.5 0 1 0 2.5-2.5H15zm-6 0v2.5A2.5 2.5 0 1 1 6.5 15H9z" />
+  ),
+  sidebar: () => (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <path d="M9.5 4.5v15" />
+    </>
+  ),
+  arrowDown: () => <path d="M12 5v14M6 13l6 6 6-6" />,
+  refresh: () => <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4" />,
+  home: () => <path d="M4 11 12 4.5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z" />,
+  check: () => <path d="m5 12.5 4.5 4.5L19 7.5" />,
+};
+
+/** A 24-unit line icon drawn in the current text colour. */
+export function Icon(props: { name: IconName; size?: number; class?: string }) {
+  return (
+    <svg
+      class={'icon ' + (props.class ?? '')}
+      width={props.size ?? 16}
+      height={props.size ?? 16}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      {shapes[props.name]()}
+    </svg>
+  );
+}
+
+/** The GodCLI mark: a prompt in an accent tile. */
+export function Logo(props: { size?: number }) {
+  return (
+    <svg class="logo" width={props.size ?? 24} height={props.size ?? 24} viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="8" fill="var(--accent)" />
+      <path d="m9.5 11 5 5-5 5M17 21h6" fill="none" stroke="var(--accent-text)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
+  );
+}

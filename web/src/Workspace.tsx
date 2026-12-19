@@ -1,75 +1,69 @@
-import { createSignal, Match, Show, Switch } from 'solid-js';
+import { onCleanup, onMount, Show } from 'solid-js';
 
-import { api, ApiError } from '@/api';
-import { Conversation } from '@/Conversation';
+import { loadProjects, refreshCatalog } from '@/catalog';
+import { CommandPalette } from '@/CommandPalette';
+import { EmptyState } from '@/EmptyState';
+import { useEvent } from '@/events';
+import { isEditable } from '@/format';
+import { SessionView } from '@/SessionView';
+import { ShortcutSheet } from '@/ShortcutSheet';
 import { Sidebar } from '@/Sidebar';
-import { TerminalView } from '@/TerminalView';
-import type { Provider, Session } from '@/types';
+import { closePalette, drawerOpen, help, narrow, openPalette, palette, session, setDrawerOpen, setHelp, sidebarOpen, toggleSidebar, toggleView } from '@/store';
+import { useTerminalEvents } from '@/terminals';
 
-type TerminalInfo = { id: string; kind: string; dir: string; exited: boolean };
-
-/** The signed-in screen: projects and sessions on the left, the conversation or its terminal on the right. */
+/** The signed-in screen: where (projects and sessions) on the left, the session in the centre. */
 export function Workspace() {
-  const [session, setSession] = createSignal<Session>();
-  const [terminal, setTerminal] = createSignal<TerminalInfo>();
-  const [error, setError] = createSignal('');
+  useTerminalEvents();
+  useEvent('session_started', refreshCatalog);
+  onMount(() => void loadProjects());
 
-  const select = (s: Session) => {
-    setTerminal(undefined);
-    setSession(s);
-  };
-
-  /** An empty conversation for a folder: its first message creates the session. */
-  const startNew = (cwd: string, provider: Provider) => {
-    setTerminal(undefined);
-    // Unmount any conversation first, so nothing of it (a message still being sent) carries over.
-    setSession(undefined);
-    setSession({ provider, id: '', title: '', cwd, model: '', firstTimestamp: '', lastActivity: '' });
-  };
-
-  const created = (id: string) => {
-    const s = session();
-    if (s) setSession({ ...s, id, lastActivity: new Date().toISOString() });
-  };
-
-  const resume = async () => {
-    const s = session();
-    if (!s) return;
-    setError('');
-    try {
-      setTerminal(await api<TerminalInfo>('/terminals', { method: 'POST', json: { kind: s.provider, dir: s.cwd, resume: s.id } }));
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Errore');
+  const onKey = (e: KeyboardEvent) => {
+    const mod = e.ctrlKey || e.metaKey;
+    const key = e.key.toLowerCase();
+    if (mod && !e.altKey && (e.code === 'Backquote' || e.key === '`')) {
+      e.preventDefault();
+      toggleView();
+      return;
+    }
+    // Inside the terminal every other key belongs to the CLI.
+    if (e.target instanceof HTMLElement && e.target.closest('.xterm')) return;
+    if (mod && !e.shiftKey && !e.altKey && key === 'k') {
+      e.preventDefault();
+      if (palette()) closePalette();
+      else openPalette({ mode: 'all' });
+    } else if (mod && !e.shiftKey && !e.altKey && key === 'n') {
+      e.preventDefault();
+      openPalette({ mode: 'new' });
+    } else if (mod && !e.shiftKey && !e.altKey && key === 'b') {
+      e.preventDefault();
+      toggleSidebar();
+    } else if (e.key === '?' && !mod && !palette() && !isEditable(e.target)) {
+      e.preventDefault();
+      setHelp(!help());
+    } else if (e.key === 'Escape' && narrow() && drawerOpen() && !e.defaultPrevented) {
+      setDrawerOpen(false);
     }
   };
+  document.addEventListener('keydown', onKey);
+  onCleanup(() => document.removeEventListener('keydown', onKey));
 
   return (
-    <div class="workspace">
-      <aside class="sidebar">
-        <h1>GodCLI</h1>
-        <Sidebar selected={session()} onSelect={select} onNew={startNew} />
-      </aside>
+    <div class="workspace" classList={{ 'side-collapsed': !narrow() && !sidebarOpen(), 'drawer-open': narrow() && drawerOpen() }}>
+      <Sidebar />
+      <Show when={narrow() && drawerOpen()}>
+        <div class="backdrop" onClick={() => setDrawerOpen(false)} />
+      </Show>
       <main class="main">
-        <Show when={error()}>
-          <p class="error banner">{error()}</p>
+        <Show when={session()} fallback={<EmptyState />}>
+          <SessionView session={session()!} />
         </Show>
-        <Switch fallback={<p class="hint">Scegli una sessione.</p>}>
-          <Match when={terminal()} keyed>
-            {(t) => (
-              <div class="terminal-pane">
-                <header class="conversation-head">
-                  <strong>{session()?.title}</strong>
-                  <button onClick={() => setTerminal(undefined)}>Torna alla conversazione</button>
-                </header>
-                <TerminalView id={t.id} />
-              </div>
-            )}
-          </Match>
-          <Match when={session()}>
-            <Conversation session={session()!} onResume={resume} onCreated={created} />
-          </Match>
-        </Switch>
       </main>
+      <Show when={palette()} keyed>
+        {(m) => <CommandPalette mode={m} />}
+      </Show>
+      <Show when={help()}>
+        <ShortcutSheet />
+      </Show>
     </div>
   );
 }

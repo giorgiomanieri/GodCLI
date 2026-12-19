@@ -1,0 +1,166 @@
+import { createEffect, createSignal, on, onCleanup } from 'solid-js';
+
+import { api, ApiError } from '@/api';
+import { unwatch, useEvent, useReconnect, watch } from '@/events';
+import { errorText } from '@/format';
+import { sessionCreated } from '@/store';
+import { attentionFor, clearAttention, rememberTerminal } from '@/terminals';
+import type { ActivityState, Message, Page, PermissionAnswer, PermissionRequest, SendResult, Session } from '@/types';
+
+const PAGE = 50;
+
+export type Activity = { state: ActivityState; tool?: string };
+
+/** Merges messages by id: a known id replaces its old copy in place, new ones go after (or before, for older pages). */
+function mergeMessages(current: Message[], incoming: Message[], where: 'append' | 'prepend'): Message[] {
+  const index = new Map(current.map((m, i) => [m.id, i]));
+  const next = current.slice();
+  const fresh: Message[] = [];
+  for (const m of incoming) {
+    const at = index.get(m.id);
+    if (at !== undefined) next[at] = m;
+    else {
+      index.set(m.id, -1);
+      fresh.push(m);
+    }
+  }
+  return where === 'append' ? [...next, ...fresh] : [...fresh, ...next];
+}
+
+/**
+ * A session's conversation, older pages on request, kept live through
+ * /api/events. A session with an empty id is a new one for session.cwd: its
+ * first message creates it, and the store gets the new id.
+ */
+export function useConversation(session: () => Session) {
+  const [messages, setMessages] = createSignal<Message[]>([]);
+  const [pending, setPending] = createSignal<Message[]>([]);
+  const [permissions, setPermissions] = createSignal<PermissionRequest[]>([]);
+  const [activity, setActivity] = createSignal<Activity>({ state: 'idle' });
+  const [hasMore, setHasMore] = createSignal(false);
+  const [loading, setLoading] = createSignal(false);
+  const [error, setError] = createSignal('');
+
+  const id = () => session().id;
+  const provider = () => session().provider;
+  const isMine = (p: string | undefined, sessionId: string) => !!id() && sessionId === id() && (p === undefined || p === provider());
+
+  const loadPage = (sessionId: string, offset: number) =>
+    api<Page>('/sessions/' + provider() + '/' + sessionId + '/messages?limit=' + PAGE + '&offset=' + offset);
+
+  /** Received messages: replace their old copies, and drop the local echo of a user message the server now has. */
+  const receive = (incoming: Message[], where: 'append' | 'prepend') => {
+    setMessages((current) => mergeMessages(current, incoming, where));
+    const sent = new Set(incoming.filter((m) => m.role === 'user' && m.kind === 'text').map((m) => (m.content ?? '').trim()));
+    if (sent.size) setPending((list) => list.filter((m) => !sent.has((m.content ?? '').trim())));
+  };
+
+  /** The newest page and the open permission requests, merged with what is already shown. */
+  const refresh = async (sessionId: string) => {
+    setLoading(true);
+    try {
+      const [page, open] = await Promise.all([
+        loadPage(sessionId, 0).catch((e: unknown) => {
+          // A session just started may have no transcript yet.
+          if (e instanceof ApiError && e.status === 404) return undefined;
+          throw e;
+        }),
+        api<PermissionRequest[]>('/chat/permissions?provider=' + provider() + '&sessionId=' + encodeURIComponent(sessionId)),
+      ]);
+      if (id() !== sessionId) return;
+      if (page) {
+        receive(page.messages, 'prepend');
+        setHasMore(page.hasMore);
+      }
+      setPermissions(open ?? []);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  createEffect(
+    on(id, (current, previous) => {
+      // A new session that just got its id keeps what it shows; any other change starts over.
+      if (previous !== '') {
+        setMessages([]);
+        setPending([]);
+        setPermissions([]);
+        setActivity({ state: 'idle' });
+        setHasMore(false);
+        setError('');
+      }
+      // Watch first, then load: whatever arrives in between is merged by id.
+      watch(provider(), current || undefined);
+      if (current) void refresh(current);
+    }),
+  );
+  onCleanup(() => id() && unwatch(provider(), id()));
+
+  useEvent('messages', (e) => isMine(e.provider, e.sessionId) && receive(e.messages, 'append'));
+  useEvent('permission', (e) => {
+    if (!isMine(e.request.provider, e.request.sessionId)) return;
+    setPermissions((list) => [...list.filter((p) => p.id !== e.request.id), e.request]);
+  });
+  useEvent('permission_resolved', (e) => setPermissions((list) => list.filter((p) => p.id !== e.id)));
+  useEvent('activity', (e) => isMine(e.provider, e.sessionId) && setActivity({ state: e.state, tool: e.tool }));
+  useReconnect(() => id() && void refresh(id()));
+
+  const older = async () => {
+    setLoading(true);
+    try {
+      const page = await loadPage(id(), messages().length);
+      receive(page.messages, 'prepend');
+      setHasMore(page.hasMore);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  let localCount = 0;
+  const send = async (text: string): Promise<boolean> => {
+    setError('');
+    const echo: Message = { id: 'local:' + ++localCount, timestamp: new Date().toISOString(), provider: provider(), kind: 'text', role: 'user', content: text };
+    setPending((list) => [...list, echo]);
+    setActivity({ state: 'working' });
+    try {
+      const res = await api<SendResult>('/chat/send', {
+        method: 'POST',
+        json: { provider: provider(), sessionId: id() || undefined, cwd: session().cwd, text },
+      });
+      rememberTerminal(res.provider, res.sessionId, res.terminalId);
+      if (!id()) sessionCreated(res.sessionId);
+      return true;
+    } catch (e) {
+      setPending((list) => list.filter((m) => m.id !== echo.id));
+      setActivity({ state: 'idle' });
+      setError(errorText(e));
+      return false;
+    }
+  };
+
+  const stop = async () => {
+    try {
+      await api('/chat/interrupt', { method: 'POST', json: { provider: provider(), sessionId: id() } });
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+
+  const answer = async (request: PermissionRequest, body: PermissionAnswer) => {
+    await api('/chat/permissions/' + encodeURIComponent(request.id), { method: 'POST', json: body });
+    setPermissions((list) => list.filter((p) => p.id !== request.id));
+  };
+
+  const attention = () => (id() ? attentionFor(provider(), id()) : undefined);
+  const dismissAttention = () => id() && clearAttention(provider(), id());
+  /** The user has something to answer: a request, a question in the terminal, or the CLI says it waits. */
+  const needsYou = () => permissions().length > 0 || !!attention() || activity().state === 'waiting';
+
+  return { messages, pending, permissions, activity, hasMore, loading, error, setError, attention, dismissAttention, needsYou, send, stop, answer, older };
+}
+
+export type ConversationState = ReturnType<typeof useConversation>;

@@ -8,12 +8,13 @@ export type ServerEvent =
   | { type: 'permission'; request: PermissionRequest }
   | { type: 'permission_resolved'; id: string; sessionId: string }
   | { type: 'activity'; provider: Provider; sessionId: string; state: ActivityState; tool?: string }
-  | { type: 'session_started'; provider: Provider; sessionId: string; terminalId: string };
+  | { type: 'session_started'; provider: Provider; sessionId: string; terminalId: string }
+  | { type: 'attention'; provider: Provider; sessionId: string; terminalId: string; reason: string };
 
 export type EventType = ServerEvent['type'];
 export type EventOf<T extends EventType> = Extract<ServerEvent, { type: T }>;
 
-const KNOWN: ReadonlySet<string> = new Set<EventType>(['messages', 'permission', 'permission_resolved', 'activity', 'session_started']);
+const KNOWN: ReadonlySet<string> = new Set<EventType>(['messages', 'permission', 'permission_resolved', 'activity', 'session_started', 'attention']);
 
 function parse(data: unknown): ServerEvent | undefined {
   if (typeof data !== 'string') return undefined;
