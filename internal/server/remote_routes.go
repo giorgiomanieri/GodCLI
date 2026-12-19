@@ -60,10 +60,16 @@ func (rr *remoteRoutes) register(mux *http.ServeMux) {
 }
 
 // local keeps the settings to the computer: through the tunnel they do not exist.
+// writeLocalOnly refuses a setting of this computer asked through the remote
+// gate: changing remote access from a phone could cut the link it uses.
+func writeLocalOnly(w http.ResponseWriter) {
+	writeCoded(w, http.StatusForbidden, "REMOTE_LOCAL_ONLY", "remote access is set up on the computer")
+}
+
 func (rr *remoteRoutes) local(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if fromTunnel(r) {
-			w.WriteHeader(http.StatusNotFound)
+			writeLocalOnly(w)
 			return
 		}
 		h(w, r)

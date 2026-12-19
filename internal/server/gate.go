@@ -48,6 +48,25 @@ var internalPaths = []string{"/api/hooks", "/api/open", "/api/auth/launch", "/ap
 
 func init() { internalPaths = append(internalPaths, WorkspaceLocalOnly...) }
 
+// phoneAccountPath reports whether a path is about an agent's saved accounts,
+// the one part of /api/agents a phone uses: it sees the computer's accounts,
+// switches, adds, signs in (in a terminal on the computer) and removes them,
+// and moves a session to another account. Permissions, MCP servers, skills,
+// mods, hooks and the CLI update stay on the computer.
+func phoneAccountPath(path string) bool {
+	segs := strings.Split(strings.TrimPrefix(path, "/api/agents/"), "/")
+	if !strings.HasPrefix(path, "/api/agents/") || (segs[0] != "claude" && segs[0] != "codex") {
+		return false
+	}
+	switch {
+	case len(segs) >= 2 && len(segs) <= 4 && segs[1] == "accounts":
+		return true
+	case len(segs) == 4 && segs[1] == "sessions" && segs[3] == "account":
+		return true
+	}
+	return false
+}
+
 // Changed only from the computer: a phone may read them, not change them.
 var managedPaths = []string{"/api/remote", "/api/phones", "/api/update", "/api/browser/settings", "/api/browser/profiles"}
 
@@ -118,7 +137,7 @@ func Gate(ph *phones.Service, next http.Handler) http.Handler {
 			key = c.Value
 		}
 		phone, ok := ph.FindByKey(r.Context(), key)
-		if !ok || isUnder(path, internalPaths) {
+		if !ok || (isUnder(path, internalPaths) && !phoneAccountPath(path)) {
 			notFound(w)
 			return
 		}

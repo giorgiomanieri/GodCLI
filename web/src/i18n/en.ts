@@ -321,6 +321,7 @@ const base: BaseDict = {
   'remote.subtitle': 'Use GodCLI from your phone, wherever you are.',
   'remote.refresh': 'Refresh the status',
   'remote.unavailable': 'This version of GodCLI does not offer remote access yet. Update GodCLI and try again.',
+  'remote.localOnly': 'Remote access is turned on and managed on the computer: open GodCLI there, in Settings › Remote access.',
   'remote.checking': 'Checking the status…',
   'remote.stepsAria': 'Steps to turn on remote access',
   'remote.stepInstall': 'Install',

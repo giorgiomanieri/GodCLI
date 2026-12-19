@@ -321,6 +321,7 @@ const base: BaseDict = {
   'remote.subtitle': 'Nutze GodCLI vom Handy aus, wo immer du bist.',
   'remote.refresh': 'Status aktualisieren',
   'remote.unavailable': 'Diese GodCLI-Version bietet noch keinen Fernzugriff. Aktualisiere GodCLI und versuche es erneut.',
+  'remote.localOnly': 'Der Fernzugriff wird am Computer eingeschaltet und verwaltet: öffne GodCLI dort, unter Einstellungen › Fernzugriff.',
   'remote.checking': 'Status wird geprüft…',
   'remote.stepsAria': 'Schritte zum Einschalten des Fernzugriffs',
   'remote.stepInstall': 'Installieren',

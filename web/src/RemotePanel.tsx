@@ -4,7 +4,7 @@ import { closeDialog } from '@/dialogs';
 import { t, type Key } from '@/i18n';
 import { Icon } from '@/icons';
 import { PhonesSection } from '@/PhonesSection';
-import { cleanAddress, hasAddress, isMissing, isTransient, openExternal, remoteApi, remoteError, saveMethod, savedMethod, type RemoteMethod, type TunnelState, type TunnelStatus } from '@/remote';
+import { cleanAddress, hasAddress, isTransient, openExternal, remoteApi, remoteError, saveMethod, savedMethod, type RemoteMethod, type TunnelState, type TunnelStatus, unavailableText } from '@/remote';
 import { TailscalePanel } from '@/TailscalePanel';
 import { CopyLink, PanelFrame } from '@/ui';
 
@@ -247,7 +247,7 @@ export function RemotePanel(props: { embedded?: boolean }) {
   let refreshTailscale: (() => void) | undefined;
   const [status, setStatus] = createSignal<TunnelStatus>();
   const [error, setError] = createSignal('');
-  const [missing, setMissing] = createSignal(false);
+  const [missing, setMissing] = createSignal<string | false>(false);
   const [busy, setBusy] = createSignal('');
   const [loading, setLoading] = createSignal(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -266,7 +266,7 @@ export function RemotePanel(props: { embedded?: boolean }) {
       setMissing(false);
       if (!quiet) setError('');
     } catch (e) {
-      if (isMissing(e)) setMissing(true);
+      if (unavailableText(e)) setMissing(unavailableText(e));
       else setError(remoteError(e));
     } finally {
       setLoading(false);
@@ -281,7 +281,7 @@ export function RemotePanel(props: { embedded?: boolean }) {
     try {
       setStatus(await run());
     } catch (e) {
-      if (isMissing(e)) setMissing(true);
+      if (unavailableText(e)) setMissing(unavailableText(e));
       onError(remoteError(e));
     } finally {
       setBusy('');
@@ -342,7 +342,7 @@ export function RemotePanel(props: { embedded?: boolean }) {
             fallback={
               <div class="banner attention" role="status">
                 <Icon name="alert" size={18} />
-                <span class="banner-text">{t('remote.unavailable')}</span>
+                <span class="banner-text">{missing() || ''}</span>
               </div>
             }
           >

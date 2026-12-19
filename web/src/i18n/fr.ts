@@ -321,6 +321,7 @@ const base: BaseDict = {
   'remote.subtitle': 'Utilisez GodCLI depuis votre téléphone, où que vous soyez.',
   'remote.refresh': 'Actualiser l’état',
   'remote.unavailable': 'Cette version de GodCLI ne propose pas encore l’accès à distance. Mettez GodCLI à jour et réessayez.',
+  'remote.localOnly': 'L’accès à distance s’active et se gère sur l’ordinateur : ouvre GodCLI là-bas, dans Réglages › Accès à distance.',
   'remote.checking': 'Vérification de l’état…',
   'remote.stepsAria': 'Étapes pour activer l’accès à distance',
   'remote.stepInstall': 'Installer',

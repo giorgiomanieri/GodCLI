@@ -3,7 +3,7 @@ import { createSignal, For, Match, onCleanup, onMount, Show, Switch } from 'soli
 import { t, type Key } from '@/i18n';
 import { Icon } from '@/icons';
 import { PhonesSection } from '@/PhonesSection';
-import { isMissing, isTailscaleTransient, openExternal, remoteError, tailscaleApi, type TailscaleState, type TailscaleStatus } from '@/remote';
+import { isTailscaleTransient, openExternal, remoteError, tailscaleApi, type TailscaleState, type TailscaleStatus, unavailableText } from '@/remote';
 import { CopyLink } from '@/ui';
 
 const DNS_PAGE = 'https://login.tailscale.com/admin/dns';
@@ -157,7 +157,7 @@ function ShareCard(props: { status: TailscaleStatus; busy: string; onEnable: () 
 export function TailscalePanel(props: { bindRefresh?: (refresh: () => void) => void }) {
   const [status, setStatus] = createSignal<TailscaleStatus>();
   const [error, setError] = createSignal('');
-  const [missing, setMissing] = createSignal(false);
+  const [missing, setMissing] = createSignal<string | false>(false);
   const [busy, setBusy] = createSignal('');
   let timer: ReturnType<typeof setTimeout> | undefined;
   let alive = true;
@@ -173,7 +173,7 @@ export function TailscalePanel(props: { bindRefresh?: (refresh: () => void) => v
       setMissing(false);
       if (!quiet) setError('');
     } catch (e) {
-      if (isMissing(e)) setMissing(true);
+      if (unavailableText(e)) setMissing(unavailableText(e));
       else if (!quiet) setError(remoteError(e));
     } finally {
       schedule();
@@ -187,7 +187,7 @@ export function TailscalePanel(props: { bindRefresh?: (refresh: () => void) => v
     try {
       setStatus(await run());
     } catch (e) {
-      if (isMissing(e)) setMissing(true);
+      if (unavailableText(e)) setMissing(unavailableText(e));
       setError(remoteError(e));
       void load(true);
     } finally {
@@ -222,7 +222,7 @@ export function TailscalePanel(props: { bindRefresh?: (refresh: () => void) => v
         fallback={
           <div class="banner attention" role="status">
             <Icon name="alert" size={18} />
-            <span class="banner-text">{t('remote.unavailable')}</span>
+            <span class="banner-text">{missing() || ''}</span>
           </div>
         }
       >

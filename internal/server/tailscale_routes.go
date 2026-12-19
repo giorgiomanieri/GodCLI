@@ -43,7 +43,7 @@ func (tr *tailscaleRoutes) register(mux *http.ServeMux) {
 	user := func(h http.HandlerFunc) http.Handler {
 		return tr.auth.RequireUser(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if fromTunnel(r) {
-				w.WriteHeader(http.StatusNotFound)
+				writeLocalOnly(w)
 				return
 			}
 			h(w, r)

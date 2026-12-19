@@ -98,6 +98,12 @@ export const isTailscaleTransient = (s: TailscaleStatus | undefined) =>
 /** True when the server does not have this route yet (an older GodCLI). */
 export const isMissing = (e: unknown) => e instanceof ApiError && e.status === 404;
 
+/** True when remote access is asked about from a phone: it is set up on the computer only. */
+export const isLocalOnly = (e: unknown) => e instanceof ApiError && e.code === 'REMOTE_LOCAL_ONLY';
+
+/** Why the panel cannot be used at all, or '' when it can. */
+export const unavailableText = (e: unknown) => (isLocalOnly(e) ? t('remote.localOnly') : isMissing(e) ? t('remote.unavailable') : '');
+
 const CODES: Record<string, Key> = {
   CLOUDFLARE_INVALID_NAME: 'remote.err.invalidName',
   CLOUDFLARE_NAME_TAKEN: 'remote.err.nameTaken',
@@ -114,7 +120,8 @@ const CODES: Record<string, Key> = {
 
 /** A failure told in plain words: by its code when known, else the server's message. */
 export function remoteError(e: unknown): string {
-  if (isMissing(e)) return t('remote.unavailable');
+  const u = unavailableText(e);
+  if (u) return u;
   if (e instanceof ApiError && CODES[e.code]) return t(CODES[e.code], { message: e.message });
   return errorText(e);
 }

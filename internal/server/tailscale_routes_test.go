@@ -212,7 +212,10 @@ func TestTailscaleGate(t *testing.T) {
 		{method: "GET", path: "/api/auth/launch"},
 	} {
 		q.phone, q.login = key, login
-		if rec := e.do(e.ts, q); rec.Code != 404 {
+		// Remote settings are refused with a code; anything else does not exist there.
+		rec := e.do(e.ts, q)
+		localOnly := rec.Code == 403 && strings.Contains(rec.Body.String(), "REMOTE_LOCAL_ONLY")
+		if rec.Code != 404 && !(localOnly && strings.HasPrefix(q.path, "/api/remote/")) {
 			t.Fatalf("%s %s from a phone: %d %s", q.method, q.path, rec.Code, rec.Body.String())
 		}
 	}
@@ -220,7 +223,7 @@ func TestTailscaleGate(t *testing.T) {
 		t.Fatalf("a phone changed Tailscale: %v", e.fake.calls)
 	}
 	// The Cloudflare gate refuses them too.
-	if rec := e.do(e.cf, tsReq{method: "GET", path: "/api/remote/tailscale", phone: key}); rec.Code != 404 {
+	if rec := e.do(e.cf, tsReq{method: "GET", path: "/api/remote/tailscale", phone: key}); rec.Code != 403 {
 		t.Fatalf("through the tunnel: %d", rec.Code)
 	}
 }

@@ -320,6 +320,7 @@ const base = {
   'remote.subtitle': 'Usa GodCLI dal telefono, ovunque tu sia.',
   'remote.refresh': 'Aggiorna lo stato',
   'remote.unavailable': 'Questa versione di GodCLI non offre ancora l’accesso remoto. Aggiorna GodCLI e riprova.',
+  'remote.localOnly': 'L’accesso remoto si attiva e si gestisce dal computer: apri GodCLI lì, in Impostazioni › Accesso remoto.',
   'remote.checking': 'Controllo lo stato…',
   'remote.stepsAria': 'Passi per attivare l’accesso remoto',
   'remote.stepInstall': 'Installa',

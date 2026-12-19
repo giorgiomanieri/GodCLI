@@ -140,8 +140,8 @@ func TestTunnelGate(t *testing.T) {
 	if rec := do(gate, "GET", "/api/settings", "", key); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"theme":"light"`) {
 		t.Fatalf("settings read from the phone: %d", rec.Code)
 	}
-	// Reading the settings through the tunnel finds nothing either.
-	if rec := do(gate, "GET", "/api/remote/tunnel", "", key); rec.Code != 404 {
+	// Reading the remote settings through the tunnel is refused, with a code the phone explains.
+	if rec := do(gate, "GET", "/api/remote/tunnel", "", key); rec.Code != 403 || !strings.Contains(rec.Body.String(), "REMOTE_LOCAL_ONLY") {
 		t.Fatalf("tunnel status from the phone: %d", rec.Code)
 	}
 	// The phone saves where its notifications go: only Google's push service.
@@ -184,6 +184,28 @@ func TestCleanPath(t *testing.T) {
 	} {
 		if got := cleanPath(in); got != want {
 			t.Errorf("%q → %q, want %q", in, got, want)
+		}
+	}
+}
+
+// A phone reaches the agents' accounts and nothing else of /api/agents.
+func TestPhoneAccountPath(t *testing.T) {
+	for path, want := range map[string]bool{
+		"/api/agents/claude/accounts":                   true,
+		"/api/agents/codex/accounts/active":             true,
+		"/api/agents/claude/accounts/lavoro":            true,
+		"/api/agents/claude/accounts/lavoro/login":      true,
+		"/api/agents/codex/sessions/abc/account":        true,
+		"/api/agents":                                   false,
+		"/api/agents/claude/permissions":                false,
+		"/api/agents/claude/mcp":                        false,
+		"/api/agents/claude/update":                     false,
+		"/api/agents/claude/accounts/a/login/x":         false,
+		"/api/agents/cursor/accounts":                   false,
+		"/api/agents/claude/sessions/abc/account/extra": false,
+	} {
+		if got := phoneAccountPath(path); got != want {
+			t.Errorf("%s: %v", path, got)
 		}
 	}
 }
