@@ -40,3 +40,42 @@ button { font: inherit; cursor: pointer; }
 .older { align-self: center; }
 .terminal-pane .terminal { flex: 1; }
 .banner { padding: 0.5rem 1rem; }
+
+/* Live chat */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.project-row { display: flex; align-items: center; gap: 0.2rem; }
+.icon-button { background: none; border: 0; color: inherit; border-radius: 6px; padding: 0.15rem 0.5rem; opacity: 0.6; }
+.icon-button:hover, .icon-button[aria-expanded="true"] { opacity: 1; background: color-mix(in srgb, currentColor 8%, transparent); }
+.new-session { display: flex; gap: 0.4rem; padding: 0.3rem 0.4rem 0.3rem 1.4rem; }
+.new-session button { display: flex; align-items: center; gap: 0.3rem; font-size: 0.85rem; background: none; color: inherit; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); border-radius: 6px; padding: 0.2rem 0.6rem; }
+.new-session button:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.msg.user.pending { opacity: 0.6; }
+.activity { min-height: 1.4rem; padding: 0.2rem 1rem; display: flex; align-items: center; gap: 0.5rem; opacity: 0.75; }
+.spinner { width: 0.7rem; height: 0.7rem; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent) 30%, transparent); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
+.spinner.paused { animation: none; border-color: var(--accent); }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+.composer { display: flex; gap: 0.5rem; align-items: flex-end; padding: 0.6rem 1rem 1rem; border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
+.composer textarea { flex: 1; resize: none; font: inherit; line-height: 1.4; padding: 0.5rem 0.7rem; border-radius: 8px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); background: transparent; color: inherit; max-height: 240px; }
+.composer textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.composer button { padding: 0.45rem 0.9rem; border-radius: 6px; }
+.primary:disabled { opacity: 0.5; cursor: default; }
+.stop, .danger { background: none; color: #c0392b; border: 1px solid currentColor; border-radius: 6px; padding: 0.4rem 0.8rem; }
+.permission { max-width: 52rem; border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 6%, transparent); border-radius: 8px; padding: 0.7rem 0.9rem; display: grid; gap: 0.5rem; }
+.permission-title { margin: 0; }
+.permission-summary { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 14rem; overflow: auto; font: 0.8rem Cascadia Mono, Consolas, monospace; padding: 0.4rem 0.6rem; border-radius: 6px; background: color-mix(in srgb, currentColor 8%, transparent); }
+.permission .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.permission button:not(.primary):not(.danger):not(.option) { background: none; color: inherit; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 6px; padding: 0.4rem 0.8rem; }
+.permission button:disabled { opacity: 0.5; cursor: default; }
+.field { display: grid; gap: 0.25rem; }
+.field input, .field textarea { font: inherit; padding: 0.35rem 0.5rem; border-radius: 6px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); background: transparent; color: inherit; resize: vertical; }
+.question { border: 0; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.question legend { padding: 0; margin-bottom: 0.4rem; font-weight: 600; }
+.chip { font-size: 0.75rem; font-weight: 500; padding: 0.05rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.options { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.option { display: grid; gap: 0.1rem; text-align: left; max-width: 22rem; background: none; color: inherit; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 8px; padding: 0.4rem 0.7rem; }
+.option:hover { background: color-mix(in srgb, currentColor 6%, transparent); }
+.option[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.option-label { font-weight: 500; }
+.plan { max-height: 24rem; overflow: auto; padding: 0 0.4rem; border-radius: 6px; background: color-mix(in srgb, currentColor 4%, transparent); }
+.conversation .hint { margin: auto; }

@@ -1,0 +1,183 @@
+package server
+
+import (
+	"context"
+	"crypto/subtle"
+	"encoding/json"
+	"io"
+	"net/http"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"github.com/giorgiomanieri/godcli/internal/chat"
+	"github.com/giorgiomanieri/godcli/internal/hookcli"
+)
+
+type chatRoutes struct {
+	auth *authRoutes
+	svc  *chat.Service
+}
+
+func (c *chatRoutes) register(mux *http.ServeMux) {
+	mux.Handle("POST /api/chat/send", c.auth.RequireUser(http.HandlerFunc(c.send)))
+	mux.Handle("POST /api/chat/interrupt", c.auth.RequireUser(http.HandlerFunc(c.interrupt)))
+	mux.Handle("GET /api/chat/permissions", c.auth.RequireUser(http.HandlerFunc(c.permissions)))
+	mux.Handle("POST /api/chat/permissions/{id}", c.auth.RequireUser(http.HandlerFunc(c.answer)))
+	mux.Handle("GET /api/events", c.auth.RequireUser(http.HandlerFunc(c.events)))
+	// Claude's hooks: only from this computer, only with the token GodCLI gave its terminals.
+	mux.HandleFunc("POST /api/hooks/{event}", c.hook)
+}
+
+func (c *chatRoutes) send(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Provider  string `json:"provider"`
+		SessionID string `json:"sessionId"`
+		Cwd       string `json:"cwd"`
+		Text      string `json:"text"`
+	}
+	if !readJSON(w, r, &body, 1<<20) {
+		return
+	}
+	id, term, err := c.svc.Send(r.Context(), body.Provider, body.SessionID, body.Cwd, body.Text)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"provider": body.Provider, "sessionId": id, "terminalId": term})
+}
+
+func (c *chatRoutes) interrupt(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Provider  string `json:"provider"`
+		SessionID string `json:"sessionId"`
+	}
+	if !readJSON(w, r, &body, 4096) {
+		return
+	}
+	if err := c.svc.Interrupt(body.Provider, body.SessionID); err != nil {
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (c *chatRoutes) permissions(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	writeJSON(w, http.StatusOK, c.svc.Permissions.ForSession(q.Get("provider"), q.Get("sessionId")))
+}
+
+func (c *chatRoutes) answer(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Allow        bool            `json:"allow"`
+		UpdatedInput json.RawMessage `json:"updatedInput"`
+		AlwaysAllow  bool            `json:"alwaysAllow"`
+		Message      string          `json:"message"`
+	}
+	if !readJSON(w, r, &body, 1<<20) {
+		return
+	}
+	id := r.PathValue("id")
+	req, ok := c.svc.Permissions.Get(id)
+	if !ok {
+		writeError(w, http.StatusNotFound, "the request is no longer open")
+		return
+	}
+	d := &chat.Decision{Behavior: "deny", Message: body.Message}
+	if body.Allow {
+		d = &chat.Decision{Behavior: "allow"}
+		if len(body.UpdatedInput) > 0 && string(body.UpdatedInput) != "null" {
+			d.UpdatedInput = body.UpdatedInput
+		}
+		if body.AlwaysAllow {
+			d.UpdatedPermissions = chat.AlwaysAllowRules(req)
+		}
+	} else if d.Message == "" {
+		d.Message = "Negato dall'utente da GodCLI"
+	}
+	c.svc.Permissions.Answer(id, d)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// events is the live channel of one interface: it says which session it shows,
+// and receives that session's new messages, every permission card and activity.
+func (c *chatRoutes) events(w http.ResponseWriter, r *http.Request) {
+	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true, CompressionMode: websocket.CompressionContextTakeover})
+	if err != nil {
+		return
+	}
+	conn.SetReadLimit(64 << 10)
+	defer conn.CloseNow()
+	client, disconnect := c.svc.Bus.Connect()
+	defer disconnect()
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+
+	go func() {
+		defer cancel()
+		for {
+			_, data, err := conn.Read(ctx)
+			if err != nil {
+				return
+			}
+			var msg struct {
+				Type      string `json:"type"`
+				Provider  string `json:"provider"`
+				SessionID string `json:"sessionId"`
+			}
+			if json.Unmarshal(data, &msg) == nil && msg.Type == "watch" {
+				client.Watch(msg.Provider, msg.SessionID)
+			}
+		}
+	}()
+	ping := time.NewTicker(30 * time.Second)
+	defer ping.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case data, ok := <-client.Out:
+			if !ok {
+				conn.Close(websocket.StatusPolicyViolation, "too slow")
+				return
+			}
+			wctx, wcancel := context.WithTimeout(ctx, 10*time.Second)
+			err := conn.Write(wctx, websocket.MessageText, data)
+			wcancel()
+			if err != nil {
+				return
+			}
+		case <-ping.C:
+			pctx, pcancel := context.WithTimeout(ctx, 10*time.Second)
+			err := conn.Ping(pctx)
+			pcancel()
+			if err != nil {
+				return
+			}
+		}
+	}
+}
+
+func (c *chatRoutes) hook(w http.ResponseWriter, r *http.Request) {
+	token := r.Header.Get(hookcli.TokenHeader)
+	if !isLoopback(r) || subtle.ConstantTimeCompare([]byte(token), []byte(c.svc.HookToken())) != 1 {
+		writeError(w, http.StatusForbidden, "forbidden")
+		return
+	}
+	raw, err := io.ReadAll(io.LimitReader(r.Body, 8<<20))
+	if err != nil {
+		return
+	}
+	var input map[string]any
+	if json.Unmarshal(raw, &input) != nil {
+		writeError(w, http.StatusBadRequest, "invalid hook input")
+		return
+	}
+	out := c.svc.HandleHook(r.Context(), r.PathValue("event"), input)
+	if len(out) == 0 {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Write(out)
+}

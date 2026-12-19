@@ -1,7 +1,9 @@
 export type Project = { path: string; name: string; sessionCount: number; lastActivity: string };
 
+export type Provider = 'claude' | 'codex';
+
 export type Session = {
-  provider: 'claude' | 'codex';
+  provider: Provider;
   id: string;
   title: string;
   cwd: string;
@@ -29,3 +31,21 @@ export type Message = {
 };
 
 export type Page = { messages: Message[]; total: number; hasMore: boolean; offset: number; limit: number };
+
+/** A tool call waiting for the user's decision. */
+export type PermissionRequest = {
+  id: string;
+  provider: Provider;
+  sessionId: string;
+  toolName: string;
+  input: Record<string, unknown>;
+  suggestions?: unknown[];
+  createdAt: string;
+};
+
+export type ActivityState = 'working' | 'idle' | 'waiting';
+
+/** What POST /chat/send answers. */
+export type SendResult = { provider: Provider; sessionId: string; terminalId: string };
+
+export const providerLabel: Record<Provider, string> = { claude: 'Claude', codex: 'Codex' };

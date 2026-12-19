@@ -32,10 +32,18 @@ var ErrNotFound = errors.New("terminal not found")
 
 // Request is what a new terminal runs and where.
 type Request struct {
+	// ID is the terminal's id; one is made up when empty. Letters and digits only.
+	ID   string
 	Kind Kind
 	Dir  string
 	// Resume is a provider session id to continue (claude --resume / codex resume).
-	Resume     string
+	Resume string
+	// NewSessionID starts Claude on this id (claude --session-id), so its transcript is known at once.
+	NewSessionID string
+	// Settings is a settings file for this launch only (claude --settings): GodCLI's hooks.
+	Settings string
+	// Env is added to the program's environment.
+	Env        []string
 	Cols, Rows uint16
 }
 
@@ -83,6 +91,9 @@ func NewManager() *Manager {
 
 // Start runs a new terminal.
 func (m *Manager) Start(req Request) (*Terminal, error) {
+	if req.ID != "" && !validSessionID(req.ID) {
+		return nil, fmt.Errorf("invalid terminal id")
+	}
 	info, err := os.Stat(req.Dir)
 	if err != nil || !info.IsDir() {
 		return nil, fmt.Errorf("%q is not a folder", req.Dir)
@@ -98,11 +109,19 @@ func (m *Manager) Start(req Request) (*Terminal, error) {
 	}
 	m.mu.Unlock()
 
-	term, err := pty.Start(pty.Options{Command: command, Args: args, Dir: req.Dir, Cols: req.Cols, Rows: req.Rows})
+	var env []string
+	if len(req.Env) > 0 {
+		env = append(os.Environ(), req.Env...)
+	}
+	term, err := pty.Start(pty.Options{Command: command, Args: args, Dir: req.Dir, Env: env, Cols: req.Cols, Rows: req.Rows})
 	if err != nil {
 		return nil, err
 	}
-	t := &Terminal{ID: newID(), Kind: req.Kind, Dir: req.Dir, Started: time.Now(), term: term, Hub: pty.NewHub(term, pty.HubOptions{})}
+	id := req.ID
+	if id == "" {
+		id = newID()
+	}
+	t := &Terminal{ID: id, Kind: req.Kind, Dir: req.Dir, Started: time.Now(), term: term, Hub: pty.NewHub(term, pty.HubOptions{})}
 	m.mu.Lock()
 	m.terms[t.ID] = t
 	m.mu.Unlock()
@@ -167,7 +186,7 @@ func (m *Manager) remove(id string) {
 }
 
 func (m *Manager) commandFor(req Request) (string, []string, error) {
-	if req.Resume != "" && !validSessionID(req.Resume) {
+	if (req.Resume != "" && !validSessionID(req.Resume)) || (req.NewSessionID != "" && !validSessionID(req.NewSessionID)) {
 		return "", nil, fmt.Errorf("invalid session id")
 	}
 	switch req.Kind {
@@ -176,10 +195,17 @@ func (m *Manager) commandFor(req Request) (string, []string, error) {
 		if err != nil {
 			return "", nil, fmt.Errorf("Claude Code is not installed or not on the PATH")
 		}
-		if req.Resume != "" {
-			return path, []string{"--resume", req.Resume}, nil
+		var args []string
+		switch {
+		case req.Resume != "":
+			args = []string{"--resume", req.Resume}
+		case req.NewSessionID != "":
+			args = []string{"--session-id", req.NewSessionID}
 		}
-		return path, nil, nil
+		if req.Settings != "" {
+			args = append(args, "--settings", req.Settings)
+		}
+		return path, args, nil
 	case Codex:
 		path, err := m.lookPath("codex")
 		if err != nil {
@@ -222,3 +248,6 @@ func newID() string {
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
 }
+
+// NewID returns a fresh terminal id, for a caller that needs it before Start.
+func NewID() string { return newID() }

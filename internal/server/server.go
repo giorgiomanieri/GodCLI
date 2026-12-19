@@ -10,6 +10,7 @@ import (
 
 	"github.com/giorgiomanieri/godcli/internal/auth"
 	"github.com/giorgiomanieri/godcli/internal/catalog"
+	"github.com/giorgiomanieri/godcli/internal/chat"
 	"github.com/giorgiomanieri/godcli/internal/terminals"
 )
 
@@ -19,6 +20,7 @@ type Deps struct {
 	Auth      *auth.Service
 	Terminals *terminals.Manager
 	Catalog   *catalog.Catalog
+	Chat      *chat.Service
 }
 
 // New builds the HTTP handler: the API under /api and the interface everywhere else.
@@ -31,6 +33,9 @@ func New(d Deps) http.Handler {
 	a.register(mux)
 	if d.Catalog != nil {
 		(&catalogRoutes{auth: a, cat: d.Catalog}).register(mux)
+	}
+	if d.Chat != nil {
+		(&chatRoutes{auth: a, svc: d.Chat}).register(mux)
 	}
 	if d.Terminals != nil {
 		(&terminalRoutes{auth: a, mgr: d.Terminals}).register(mux)

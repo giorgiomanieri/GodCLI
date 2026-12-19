@@ -4,7 +4,7 @@ import { api, ApiError } from '@/api';
 import { Conversation } from '@/Conversation';
 import { Sidebar } from '@/Sidebar';
 import { TerminalView } from '@/TerminalView';
-import type { Session } from '@/types';
+import type { Provider, Session } from '@/types';
 
 type TerminalInfo = { id: string; kind: string; dir: string; exited: boolean };
 
@@ -17,6 +17,19 @@ export function Workspace() {
   const select = (s: Session) => {
     setTerminal(undefined);
     setSession(s);
+  };
+
+  /** An empty conversation for a folder: its first message creates the session. */
+  const startNew = (cwd: string, provider: Provider) => {
+    setTerminal(undefined);
+    // Unmount any conversation first, so nothing of it (a message still being sent) carries over.
+    setSession(undefined);
+    setSession({ provider, id: '', title: '', cwd, model: '', firstTimestamp: '', lastActivity: '' });
+  };
+
+  const created = (id: string) => {
+    const s = session();
+    if (s) setSession({ ...s, id, lastActivity: new Date().toISOString() });
   };
 
   const resume = async () => {
@@ -34,7 +47,7 @@ export function Workspace() {
     <div class="workspace">
       <aside class="sidebar">
         <h1>GodCLI</h1>
-        <Sidebar selected={session()} onSelect={select} />
+        <Sidebar selected={session()} onSelect={select} onNew={startNew} />
       </aside>
       <main class="main">
         <Show when={error()}>
@@ -52,8 +65,8 @@ export function Workspace() {
               </div>
             )}
           </Match>
-          <Match when={session()} keyed>
-            {(s) => <Conversation session={s} onResume={resume} />}
+          <Match when={session()}>
+            <Conversation session={session()!} onResume={resume} onCreated={created} />
           </Match>
         </Switch>
       </main>

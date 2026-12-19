@@ -242,6 +242,54 @@ func (c *Catalog) Sessions(ctx context.Context, project string, limit int) ([]Se
 	return out, rows.Err()
 }
 
+// IndexFile reads one transcript into the catalog now, without waiting for the
+// next scan: a session just started by GodCLI has to be readable at once.
+func (c *Catalog) IndexFile(ctx context.Context, path string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	meta, err := transcript.ReadMeta(path)
+	if err != nil {
+		return err
+	}
+	if meta.SessionID == "" {
+		return nil
+	}
+	_, err = c.db.ExecContext(ctx, `INSERT INTO transcripts (path, provider, session_id, cwd, title, first_ts, last_ts, model, subagent, mtime_ns, size)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(path) DO UPDATE SET provider=excluded.provider, session_id=excluded.session_id, cwd=excluded.cwd, title=excluded.title,
+		first_ts=excluded.first_ts, last_ts=excluded.last_ts, model=excluded.model, subagent=excluded.subagent, mtime_ns=excluded.mtime_ns, size=excluded.size`,
+		path, string(meta.Provider), meta.SessionID, meta.Cwd, meta.Title, meta.FirstTimestamp, meta.LastTimestamp, meta.Model, boolInt(meta.Subagent), info.ModTime().UnixNano(), info.Size())
+	return err
+}
+
+// Path returns the transcript file of a session, or "" when it is not known yet.
+func (c *Catalog) Path(ctx context.Context, provider, sessionID string) string {
+	var path string
+	_ = c.db.QueryRowContext(ctx, "SELECT path FROM transcripts WHERE provider = ? AND session_id = ? ORDER BY last_ts DESC LIMIT 1", provider, sessionID).Scan(&path)
+	return path
+}
+
+// Tail returns the newest messages of a transcript and the conversation's total,
+// reading only what was appended since the last call.
+func (c *Catalog) Tail(path, provider, sessionID string, limit int) (transcript.Page, error) {
+	idx, err := c.index(path, transcript.Provider(provider), sessionID)
+	if err != nil {
+		return transcript.Page{}, err
+	}
+	return idx.ReadPage(limit, 0)
+}
+
+// Total returns the message count of a transcript, extending its index first.
+func (c *Catalog) Total(path, provider, sessionID string) (int, error) {
+	idx, err := c.index(path, transcript.Provider(provider), sessionID)
+	if err != nil {
+		return 0, err
+	}
+	return idx.Total(), nil
+}
+
 // Messages returns a page of a session's conversation; offset counts from the newest message.
 func (c *Catalog) Messages(ctx context.Context, provider, sessionID string, limit, offset int) (transcript.Page, error) {
 	var path string

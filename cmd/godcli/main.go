@@ -3,6 +3,8 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"log/slog"
@@ -10,11 +12,14 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"time"
 
 	"github.com/giorgiomanieri/godcli/internal/auth"
 	"github.com/giorgiomanieri/godcli/internal/catalog"
+	"github.com/giorgiomanieri/godcli/internal/chat"
 	"github.com/giorgiomanieri/godcli/internal/config"
+	"github.com/giorgiomanieri/godcli/internal/hookcli"
 	"github.com/giorgiomanieri/godcli/internal/server"
 	"github.com/giorgiomanieri/godcli/internal/store"
 	"github.com/giorgiomanieri/godcli/internal/terminals"
@@ -22,6 +27,11 @@ import (
 )
 
 func main() {
+	// "godcli hook" is what Claude Code runs for GodCLI's hooks: nothing else starts.
+	if len(os.Args) > 1 && os.Args[1] == "hook" {
+		hookcli.Main()
+		return
+	}
 	serverOnly := flag.Bool("server", false, "run the server without opening the window")
 	flag.Parse()
 
@@ -53,14 +63,32 @@ func run(serverOnly bool) error {
 		return err
 	}
 	srv := &http.Server{
-		Handler:           server.New(server.Deps{Web: web.Files(), Auth: authSvc, Terminals: terms, Catalog: cat}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	settingsPath := filepath.Join(cfg.DataDir, "claude-hooks-settings.json")
+	if err := os.WriteFile(settingsPath, chat.HookSettings(exe), 0o600); err != nil {
+		return err
+	}
+	hookToken := make([]byte, 32)
+	if _, err := rand.Read(hookToken); err != nil {
+		return err
+	}
+	chatSvc := chat.New(chat.Config{
+		Catalog: cat, Terminals: terms,
+		HookURL: "http://127.0.0.1:" + portOf(listener.Addr()), HookToken: hex.EncodeToString(hookToken),
+		ClaudeSettings: settingsPath,
+	})
+	srv.Handler = server.New(server.Deps{Web: web.Files(), Auth: authSvc, Terminals: terms, Catalog: cat, Chat: chatSvc})
 	slog.Info("godcli listening", "addr", listener.Addr().String(), "data", cfg.DataDir)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	go cat.Run(ctx, 30*time.Second)
+	go chatSvc.Run(ctx)
 	errs := make(chan error, 1)
 	go func() { errs <- srv.Serve(listener) }()
 
