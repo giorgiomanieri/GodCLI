@@ -3,8 +3,8 @@ import { createSignal } from 'solid-js';
 import { wsApi } from '@/workspaceApi';
 import { activeTab, tabs } from '@/tabs';
 
-/** What a session's tab shows: the conversation (chat or terminal), its files, git, or its tasks (task-master). */
-export type Pane = 'chat' | 'files' | 'git' | 'tasks';
+/** What a session's tab shows: the conversation (chat or terminal), its files, or its tasks (task-master). */
+export type Pane = 'chat' | 'files' | 'tasks';
 
 const KEY = 'godcli.panes';
 
@@ -13,7 +13,7 @@ function load(): Record<string, Pane> {
     const raw: unknown = JSON.parse(localStorage.getItem(KEY) ?? '{}');
     if (!raw || typeof raw !== 'object') return {};
     const out: Record<string, Pane> = {};
-    for (const [k, v] of Object.entries(raw)) if (v === 'files' || v === 'git' || v === 'tasks') out[k] = v;
+    for (const [k, v] of Object.entries(raw)) if (v === 'files' || v === 'tasks') out[k] = v;
     return out;
   } catch {
     return {};
@@ -38,21 +38,20 @@ export function setPane(tabKey: string | undefined, pane: Pane) {
   }
 }
 
-/** Something another part asks a tab's Files or Git view to do. */
+/** Something another part asks a tab's Files view to do. */
 export type WsRequest =
   | { kind: 'open'; path: string; line?: number; col?: number }
   | { kind: 'quickOpen' }
-  | { kind: 'search' }
-  | { kind: 'git'; action: 'commit' | 'fetch' | 'pull' | 'push' | 'history' | 'branches' | 'newBranch' };
+  | { kind: 'search' };
 
 const [request, setRequest] = createSignal<{ tabKey: string; req: WsRequest; n: number }>();
 let counter = 0;
 export { request };
 
-/** Asks a tab to show its files or git and do something there. */
+/** Asks a tab to show its files and do something there. */
 export function sendRequest(tabKey: string | undefined, req: WsRequest) {
   if (!tabKey) return;
-  setPane(tabKey, req.kind === 'git' ? 'git' : 'files');
+  setPane(tabKey, 'files');
   setRequest({ tabKey, req, n: ++counter });
 }
 

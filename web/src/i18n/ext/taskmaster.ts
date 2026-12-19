@@ -1,7 +1,7 @@
 /** Strings of the TaskMaster block (tasks board of a project). Every language has exactly the keys of `it`. */
 export const it = {
   'taskmaster.tab': 'Compiti',
-  'taskmaster.tabTitle': 'Compiti del progetto con task-master (Alt+4)',
+  'taskmaster.tabTitle': 'Compiti del progetto con task-master (Alt+3)',
   'taskmaster.palette.show': 'Mostra i compiti',
   'taskmaster.palette.detail': 'Bacheca task-master del progetto',
   'taskmaster.title': 'Compiti',
@@ -118,7 +118,7 @@ type D = Record<keyof typeof it, string>;
 
 export const en: D = {
   'taskmaster.tab': 'Tasks',
-  'taskmaster.tabTitle': 'Project tasks with task-master (Alt+4)',
+  'taskmaster.tabTitle': 'Project tasks with task-master (Alt+3)',
   'taskmaster.palette.show': 'Show the tasks',
   'taskmaster.palette.detail': 'task-master board of the project',
   'taskmaster.title': 'Tasks',
@@ -233,7 +233,7 @@ export const en: D = {
 
 export const fr: D = {
   'taskmaster.tab': 'Tâches',
-  'taskmaster.tabTitle': 'Tâches du projet avec task-master (Alt+4)',
+  'taskmaster.tabTitle': 'Tâches du projet avec task-master (Alt+3)',
   'taskmaster.palette.show': 'Afficher les tâches',
   'taskmaster.palette.detail': 'Tableau task-master du projet',
   'taskmaster.title': 'Tâches',
@@ -348,7 +348,7 @@ export const fr: D = {
 
 export const es: D = {
   'taskmaster.tab': 'Tareas',
-  'taskmaster.tabTitle': 'Tareas del proyecto con task-master (Alt+4)',
+  'taskmaster.tabTitle': 'Tareas del proyecto con task-master (Alt+3)',
   'taskmaster.palette.show': 'Mostrar las tareas',
   'taskmaster.palette.detail': 'Tablero task-master del proyecto',
   'taskmaster.title': 'Tareas',
@@ -463,7 +463,7 @@ export const es: D = {
 
 export const de: D = {
   'taskmaster.tab': 'Aufgaben',
-  'taskmaster.tabTitle': 'Projektaufgaben mit task-master (Alt+4)',
+  'taskmaster.tabTitle': 'Projektaufgaben mit task-master (Alt+3)',
   'taskmaster.palette.show': 'Aufgaben anzeigen',
   'taskmaster.palette.detail': 'task-master-Board des Projekts',
   'taskmaster.title': 'Aufgaben',
