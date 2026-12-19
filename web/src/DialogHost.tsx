@@ -5,6 +5,7 @@ import { closeDialog, dialog } from '@/dialogs';
 import { errorText } from '@/format';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
+import { ImageViewer } from '@/ImageViewer';
 import { ArchivedPanel, DeleteSessionDialog } from '@/SessionDialogs';
 import { dismissNotice, notice } from '@/sessionActions';
 import { SettingsDialog } from '@/SettingsDialog';
@@ -17,6 +18,7 @@ import { sessionTitle } from '@/titles';
 import { Modal } from '@/ui';
 
 const TerminalView = lazy(() => import('@/TerminalView').then((m) => ({ default: m.TerminalView })));
+const BrowserPanel = lazy(() => import('@/BrowserPanel').then((m) => ({ default: m.BrowserPanel })));
 
 /** "Azzera contesto": Claude goes on in the same terminal with a new, empty session. */
 function ClearDialog(props: { tabKey: string }) {
@@ -70,18 +72,6 @@ function ClearDialog(props: { tabKey: string }) {
   );
 }
 
-/** A picture, large: Esc, the button or a click outside closes it. */
-function Lightbox(props: { src: string; alt: string }) {
-  return (
-    <Modal label={props.alt} class="lightbox" onClose={closeDialog}>
-      <button type="button" class="icon-btn lightbox-close" onClick={closeDialog} aria-label={t('common.closeEsc')}>
-        <Icon name="close" size={18} />
-      </button>
-      <img src={props.src} alt={props.alt} />
-    </Modal>
-  );
-}
-
 /** A terminal on its own, e.g. a new session's CLI asking whether to trust the folder. */
 function TerminalDialog(props: { terminalId: string; title: string }) {
   const [closed, setClosed] = createSignal('');
@@ -130,6 +120,9 @@ export function DialogHost() {
           </Modal>
         )}
       </Match>
+      <Match when={dialog()?.kind === 'browser'}>
+        <BrowserPanel onClose={closeDialog} />
+      </Match>
       <Match when={dialog()?.kind === 'workQueue'}>
         <QueuePanel onClose={closeDialog} />
       </Match>
@@ -144,7 +137,7 @@ export function DialogHost() {
         {(d) => d.kind === 'settings' && <SettingsDialog tab={d.tab} />}
       </Match>
       <Match when={dialog()?.kind === 'image' && dialog()} keyed>
-        {(d) => d.kind === 'image' && <Lightbox src={d.src} alt={d.alt} />}
+        {(d) => d.kind === 'image' && <ImageViewer src={d.src} alt={d.alt} list={d.list} index={d.index} onClose={closeDialog} />}
       </Match>
       <Match when={dialog()?.kind === 'terminal' && dialog()} keyed>
         {(d) => d.kind === 'terminal' && <TerminalDialog terminalId={d.terminalId} title={d.title} />}

@@ -14,12 +14,13 @@ export function imageSrc(img: MessageImage): string {
 /** A message's images as thumbnails; a click shows one large. */
 export function MessageImages(props: { images: MessageImage[] | undefined; align?: 'end' }) {
   const list = () => (props.images ?? []).filter((img) => imageSrc(img));
+  const all = () => list().map((img, i) => ({ src: imageSrc(img), alt: t('img.alt', { n: i + 1 }) }));
   return (
     <Show when={list().length}>
       <div class="msg-images" classList={{ end: props.align === 'end' }}>
         <For each={list()}>
           {(img, i) => (
-            <button type="button" class="thumb" onClick={() => openImage(imageSrc(img), t('img.alt', { n: i() + 1 }))} aria-label={t('img.enlarge', { n: i() + 1 })}>
+            <button type="button" class="thumb" onClick={() => openImage(imageSrc(img), t('img.alt', { n: i() + 1 }), all(), i())} aria-label={t('img.enlarge', { n: i() + 1 })}>
               <img src={imageSrc(img)} alt="" loading="lazy" />
             </button>
           )}

@@ -1,1 +1,36 @@
 /* Styles of the browser block (the browser MCP server and its panel). */
+
+.dialog.browser-panel { width: min(100%, 76rem); max-height: min(92vh, 60rem); }
+.browser-body { display: grid; grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr); gap: var(--s4); min-height: 0; }
+.browser-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); align-content: start; overflow-y: auto; }
+.browser-list li { display: grid; gap: var(--s2); padding: var(--s2); border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); }
+.browser-list li.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.browser-list li > .btn { justify-self: start; }
+.browser-item { all: unset; display: grid; gap: 2px; cursor: pointer; min-width: 0; }
+.browser-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.browser-item-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.browser-item-url { font-size: var(--fs-xs); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.browser-item-meta { font-size: var(--fs-xs); line-height: 1.6; }
+
+.browser-view { display: grid; gap: var(--s2); min-width: 0; align-content: start; }
+.browser-bar, .browser-type { display: flex; gap: var(--s2); }
+.browser-bar .input, .browser-type .input { flex: 1; min-width: 0; }
+.browser-address { margin: 0; font-size: var(--fs-sm); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.browser-screen { position: relative; border: 1px solid var(--border-strong); border-radius: var(--r); overflow: hidden; background: var(--surface-2, var(--surface)); min-height: 12rem; display: grid; place-items: center; }
+.browser-screen img { display: block; width: 100%; height: auto; cursor: crosshair; user-select: none; }
+.browser-screen.readonly img { cursor: default; }
+.browser-screen.busy img { opacity: .85; }
+.browser-busy { position: absolute; top: var(--s2); right: var(--s2); display: inline-flex; align-items: center; gap: 6px; }
+.browser-wait { margin: var(--s4); }
+.browser-keys { display: flex; flex-wrap: wrap; gap: var(--s1, 4px); }
+.browser-new { display: grid; gap: var(--s3); padding: var(--s3); border: 1px solid var(--border); border-radius: var(--r); }
+.browser-new h3 { margin: 0; font-size: var(--fs-md); }
+
+.browser-settings .browser-idle { width: auto; min-width: 9rem; }
+.browser-profiles { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.browser-profiles .set-row { flex-wrap: wrap; }
+
+@media (max-width: 720px) {
+  .browser-body { grid-template-columns: 1fr; }
+  .browser-list { max-height: 14rem; }
+}

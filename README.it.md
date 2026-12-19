@@ -147,6 +147,13 @@ CLI stesse.
   una sessione e leggerne la risposta. I **webhook** inviano le notifiche, firmate con
   HMAC-SHA256.
 - **Plugin** installati da un indirizzo git, mostrati in un riquadro isolato, con un loro server.
+- **Browser per gli agenti**: Claude e Codex possono aprire e guidare il Chrome o l'Edge già
+  installati (navigare, leggere la pagina, cliccare, scrivere, compilare moduli, caricare file,
+  catture), ogni sessione con un profilo separato dal tuo. Il pannello Browser mostra la pagina
+  dal vivo; puoi cliccare e scrivere, per esempio per accedere tu stesso, e fermare ogni sessione.
+- **Editor di immagini prima dell'invio**: ritaglia, ruota, disegna, frecce, rettangoli,
+  evidenziatore, testo, sfoca o pixela ciò che deve restare privato, con annulla. Il
+  visualizzatore ingrandisce, sposta, copia e scarica, e passa tra le immagini di un messaggio.
 
 ### Telefono, notifiche e aggiornamenti
 - **Accesso remoto** tramite un tunnel Cloudflare sul tuo dominio, configurato da un pannello

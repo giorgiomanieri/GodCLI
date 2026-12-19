@@ -138,6 +138,13 @@ the CLIs themselves.
 - **API keys and agent API**: programs on this computer can start a message in a session and
   read its answer. **Webhooks** send notifications, signed with HMAC-SHA256.
 - **Plugins** installed from a git address, shown in a sandboxed frame, with their own server.
+- **Browser for the agents**: Claude and Codex can open and drive the Chrome or Edge already
+  installed (navigate, read the page, click, type, fill forms, upload, screenshots), each
+  session with a profile apart from yours. The Browser panel shows the page live; you can
+  click and type in it, for instance to sign in yourself, and stop any session.
+- **Image editor before sending**: crop, rotate, draw, arrows, boxes, highlighter, text, blur
+  or pixelate what should stay private, with undo. The viewer zooms, pans, copies and
+  downloads, and moves between the pictures of a message.
 
 ### Phone, notifications and updates
 - **Remote access** through a Cloudflare tunnel on your own domain, set up from a panel in

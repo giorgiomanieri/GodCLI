@@ -21,11 +21,13 @@ import (
 
 	"github.com/giorgiomanieri/godcli/internal/agents"
 	"github.com/giorgiomanieri/godcli/internal/auth"
+	"github.com/giorgiomanieri/godcli/internal/browser"
 	"github.com/giorgiomanieri/godcli/internal/catalog"
 	"github.com/giorgiomanieri/godcli/internal/chat"
 	"github.com/giorgiomanieri/godcli/internal/config"
 	"github.com/giorgiomanieri/godcli/internal/desktop"
 	"github.com/giorgiomanieri/godcli/internal/hookcli"
+	"github.com/giorgiomanieri/godcli/internal/mcpbrowser"
 	"github.com/giorgiomanieri/godcli/internal/mcpsessions"
 	"github.com/giorgiomanieri/godcli/internal/phones"
 	"github.com/giorgiomanieri/godcli/internal/remote"
@@ -49,6 +51,10 @@ func main() {
 	}
 	if len(os.Args) > 1 && os.Args[1] == mcpsessions.Subcommand {
 		mcpsessions.Main()
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == mcpbrowser.Subcommand {
+		mcpbrowser.Main()
 		return
 	}
 	serverOnly := flag.Bool("server", false, "run the server without opening the window")
@@ -155,6 +161,7 @@ func run(serverOnly, hidden bool) error {
 	cat := catalog.New(db, catalog.DefaultRoots())
 	terms := terminals.NewManager()
 	defer terms.CloseAll()
+	defer browser.StopAll()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()

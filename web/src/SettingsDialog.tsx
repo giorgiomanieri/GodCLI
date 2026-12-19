@@ -1,6 +1,7 @@
 import { createMemo, createSignal, For, Match, onCleanup, onMount, Show, Switch, type JSX } from 'solid-js';
 
 import { AgentsPanel } from '@/AgentsPanel';
+import { BrowserSettings } from '@/BrowserSettings';
 import { api, ApiError } from '@/api';
 import { closeDialog, type SettingsTab } from '@/dialogs';
 import { ApiKeysSettings, VoiceSettings, WebhookSettings } from '@/ExtrasSettings';
@@ -46,6 +47,7 @@ const TABS: { id: SettingsTab; icon: IconName; key: Key }[] = [
   { id: 'integrations', icon: 'link', key: 'settings.tab.integrations' },
   { id: 'plugins', icon: 'panel', key: 'settings.tab.plugins' },
   { id: 'desktop', icon: 'monitor', key: 'settings.tab.desktop' },
+  { id: 'browser', icon: 'globe', key: 'browser.tab' },
   { id: 'about', icon: 'info', key: 'settings.tab.about' },
 ];
 
@@ -624,6 +626,9 @@ export function SettingsDialog(props: { tab?: SettingsTab }) {
             </Match>
             <Match when={current() === 'desktop'}>
               <DesktopPane />
+            </Match>
+            <Match when={current() === 'browser'}>
+              <BrowserSettings />
             </Match>
             <Match when={current() === 'about'}>
               <AboutPane />

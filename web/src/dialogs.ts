@@ -5,7 +5,7 @@ import { activeTab, tabByKey } from '@/tabs';
 import { otherProvider, type ModelChoice, type Provider, type Session } from '@/types';
 
 /** The sections of the settings window, in order. */
-export type SettingsTab = 'appearance' | 'notifications' | 'agents' | 'remote' | 'language' | 'voice' | 'integrations' | 'plugins' | 'desktop' | 'about';
+export type SettingsTab = 'appearance' | 'notifications' | 'agents' | 'remote' | 'language' | 'voice' | 'integrations' | 'plugins' | 'desktop' | 'browser' | 'about';
 
 /** The dialog over the workspace, at most one at a time. */
 export type DialogState =
@@ -15,10 +15,11 @@ export type DialogState =
   | { kind: 'deleteSession'; session: Session; back?: boolean }
   | { kind: 'archived' }
   | { kind: 'terminal'; terminalId: string; title: string }
-  | { kind: 'image'; src: string; alt: string }
+  | { kind: 'image'; src: string; alt: string; list?: { src: string; alt: string }[]; index?: number }
   | { kind: 'sideQuestion'; provider: Provider; sessionId: string }
   | { kind: 'workQueue' }
-  | { kind: 'plugin'; name: string; title: string };
+  | { kind: 'plugin'; name: string; title: string }
+  | { kind: 'browser' };
 
 const [dialog, setDialog] = createSignal<DialogState>();
 
@@ -56,4 +57,5 @@ export const openRemote = () => openSettings('remote');
 /** Asks to confirm deleting a session for good; back reopens the archive afterwards. */
 export const requestDelete = (session: Session, back = false) => openDialog({ kind: 'deleteSession', session, back });
 export const openArchived = () => openDialog({ kind: 'archived' });
-export const openImage = (src: string, alt: string) => openDialog({ kind: 'image', src, alt });
+/** A picture large; with list (the pictures of one message) and index the arrows move between them. */
+export const openImage = (src: string, alt: string, list?: { src: string; alt: string }[], index?: number) => openDialog({ kind: 'image', src, alt, list, index });

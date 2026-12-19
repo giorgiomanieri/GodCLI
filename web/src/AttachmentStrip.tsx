@@ -1,43 +1,83 @@
-import { For, Show } from 'solid-js';
+import { createSignal, For, lazy, Show, untrack } from 'solid-js';
+import { Portal } from 'solid-js/web';
 
 import type { Attachments } from '@/attachments';
 import { openImage } from '@/dialogs';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
 
-/** The images picked for the next message, each with its state and a remove button. */
+/** The editor is loaded when first opened: it is large and most messages never use it. */
+const ImageEditor = lazy(() => import('@/ImageEditor').then((m) => ({ default: m.ImageEditor })));
+
+/** The images picked for the next message, each with its state and a remove button; a click edits one. */
 export function AttachmentStrip(props: { a: Attachments }) {
+  const [editing, setEditing] = createSignal(0);
+  const open = (id: number) => {
+    const item = props.a.items().find((a) => a.id === id);
+    if (!item) return;
+    // An animated GIF would lose its frames in the editor: it is only shown.
+    if (item.type === 'image/gif') openImage(item.preview, item.name);
+    else setEditing(id);
+  };
   return (
-    <Show when={props.a.items().length || props.a.notice()}>
-      <div class="attachments">
-        <For each={props.a.items()}>
-          {(item) => (
-            <div class="attachment" classList={{ failed: !!item.error, busy: !item.asset && !item.error }} title={item.error ? item.name + ': ' + item.error : item.name}>
-              <button type="button" class="attachment-img" onClick={() => openImage(item.preview, item.name)} aria-label={t('att.enlarge', { name: item.name })}>
-                <img src={item.preview} alt="" />
-              </button>
-              <Show when={!item.asset && !item.error}>
-                <span class="attachment-state" aria-label={t('common.loadingAria')}>
-                  <span class="spinner" aria-hidden="true" />
-                </span>
-              </Show>
-              <Show when={item.error}>
-                <span class="attachment-state" aria-label={t('att.errorAria', { error: item.error ?? '' })}>
-                  <Icon name="alert" size={16} />
-                </span>
-              </Show>
-              <button type="button" class="attachment-remove" onClick={() => props.a.remove(item.id)} aria-label={t('att.removeAria', { name: item.name })} title={t('att.remove')}>
-                <Icon name="close" size={12} />
-              </button>
-            </div>
-          )}
-        </For>
-        <Show when={props.a.notice()}>
-          <span class="attachment-notice" role="alert">
-            {props.a.notice()}
-          </span>
-        </Show>
-      </div>
-    </Show>
+    <>
+      <Show when={props.a.items().length || props.a.notice()}>
+        <div class="attachments">
+          <For each={props.a.items()}>
+            {(item) => (
+              <div class="attachment" classList={{ failed: !!item.error, busy: !item.asset && !item.error }} title={item.error ? item.name + ': ' + item.error : item.name}>
+                <button type="button" class="attachment-img" onClick={() => open(item.id)} aria-label={t(item.type === 'image/gif' ? 'att.enlarge' : 'images.edit', { name: item.name })}>
+                  <img src={item.preview} alt="" />
+                </button>
+                <Show when={item.type !== 'image/gif' && item.asset}>
+                  <span class="attachment-edit" aria-hidden="true">
+                    <Icon name="edit" size={11} />
+                  </span>
+                </Show>
+                <Show when={!item.asset && !item.error}>
+                  <span class="attachment-state" aria-label={t('common.loadingAria')}>
+                    <span class="spinner" aria-hidden="true" />
+                  </span>
+                </Show>
+                <Show when={item.error}>
+                  <span class="attachment-state" aria-label={t('att.errorAria', { error: item.error ?? '' })}>
+                    <Icon name="alert" size={16} />
+                  </span>
+                </Show>
+                <button type="button" class="attachment-remove" onClick={() => props.a.remove(item.id)} aria-label={t('att.removeAria', { name: item.name })} title={t('att.remove')}>
+                  <Icon name="close" size={12} />
+                </button>
+              </div>
+            )}
+          </For>
+          <Show when={props.a.notice()}>
+            <span class="attachment-notice" role="alert">
+              {props.a.notice()}
+            </span>
+          </Show>
+        </div>
+      </Show>
+      {/* Keyed by the attachment's number, so an upload finishing in the background does not restart the editor. */}
+      <Show when={editing()} keyed>
+        {(id) => {
+          const item = untrack(() => props.a.items().find((a) => a.id === id));
+          return (
+            item && (
+              <Portal>
+                <ImageEditor
+                  src={item.preview}
+                  name={item.name}
+                  onClose={() => setEditing(0)}
+                  onSave={(file) => {
+                    props.a.replace(id, file);
+                    setEditing(0);
+                  }}
+                />
+              </Portal>
+            )
+          );
+        }}
+      </Show>
+    </>
   );
 }

@@ -5,8 +5,10 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 
 	"github.com/giorgiomanieri/godcli/internal/hookcli"
+	"github.com/giorgiomanieri/godcli/internal/mcpbrowser"
 )
 
 // ServerName is the name the CLIs know the server by (Codex's keys take no hyphen).
@@ -17,12 +19,23 @@ const (
 	Subcommand = "mcp-sessions"
 )
 
+// browserOn adds GodCLI's browser MCP server (package mcpbrowser) to the configs.
+var browserOn atomic.Bool
+
+// SetBrowser adds or removes the browser MCP server ("godcli mcp-browser") in the
+// configs made from now on (the browser block calls it when its setting changes).
+func SetBrowser(on bool) { browserOn.Store(on) }
+
 // ClaudeConfig is the file passed to claude --mcp-config. Claude Code gives its
 // stdio servers its own environment, so the GODCLI_ variables reach the server.
 func ClaudeConfig(exe string) []byte {
-	out, _ := json.MarshalIndent(map[string]any{"mcpServers": map[string]any{
+	servers := map[string]any{
 		ServerName: map[string]any{"type": "stdio", "command": exe, "args": []string{Subcommand}},
-	}}, "", "  ")
+	}
+	if browserOn.Load() {
+		servers[mcpbrowser.ServerName] = map[string]any{"type": "stdio", "command": exe, "args": []string{mcpbrowser.Subcommand}}
+	}
+	out, _ := json.MarshalIndent(map[string]any{"mcpServers": servers}, "", "  ")
 	return out
 }
 
@@ -44,13 +57,25 @@ func WriteClaudeConfig(dir, exe string) (string, error) {
 // a stdio server only the variables named in env_vars.
 func CodexConfig(exe string) []string {
 	p := "mcp_servers." + codexServerName + "."
-	return []string{
+	env := tomlArray([]string{hookcli.EnvURL, hookcli.EnvToken, hookcli.EnvTerminalID})
+	out := []string{
 		p + "command=" + tomlString(exe),
 		p + "args=" + tomlArray([]string{Subcommand}),
-		p + "env_vars=" + tomlArray([]string{hookcli.EnvURL, hookcli.EnvToken, hookcli.EnvTerminalID}),
+		p + "env_vars=" + env,
 		// open_session may wait up to a minute for the other session to start.
 		p + "tool_timeout_sec=90",
 	}
+	if browserOn.Load() {
+		b := "mcp_servers." + mcpbrowser.CodexName + "."
+		out = append(out,
+			b+"command="+tomlString(exe),
+			b+"args="+tomlArray([]string{mcpbrowser.Subcommand}),
+			b+"env_vars="+env,
+			// A page may take its time to load, then to show what is awaited.
+			b+"tool_timeout_sec=120",
+		)
+	}
+	return out
 }
 
 // tomlString is s as a TOML basic string.

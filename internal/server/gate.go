@@ -36,7 +36,7 @@ var internalPaths = []string{"/api/hooks", "/api/open", "/api/auth/launch", "/ap
 func init() { internalPaths = append(internalPaths, WorkspaceLocalOnly...) }
 
 // Changed only from the computer: a phone may read them, not change them.
-var managedPaths = []string{"/api/remote", "/api/phones", "/api/update"}
+var managedPaths = []string{"/api/remote", "/api/phones", "/api/update", "/api/browser/settings", "/api/browser/profiles"}
 
 // Deleted only from the computer.
 var deleteOnlyLocal = []string{"/api/sessions"}

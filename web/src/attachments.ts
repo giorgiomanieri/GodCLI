@@ -6,10 +6,10 @@ import { t } from '@/i18n';
 import type { Asset } from '@/types';
 
 export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
-const MAX_BYTES = 10 * 1024 * 1024;
+export const MAX_BYTES = 10 * 1024 * 1024;
 
 /** An image picked for the next message: uploading, uploaded (asset) or failed (error). */
-export type Attachment = { id: number; name: string; preview: string; asset?: Asset; error?: string };
+export type Attachment = { id: number; name: string; type: string; preview: string; asset?: Asset; error?: string };
 
 let nextId = 0;
 
@@ -31,12 +31,27 @@ export function useAttachments() {
         setNotice(t('att.tooBig', { name: f.name }));
         continue;
       }
-      const item: Attachment = { id: ++nextId, name: f.name || t('att.image'), preview: URL.createObjectURL(f) };
+      const item = make(f);
       setItems((list) => [...list, item]);
-      upload<Asset>('/assets', f)
-        .then((asset) => patch(item.id, { asset }))
-        .catch((e: unknown) => patch(item.id, { error: errorText(e) }));
+      send(item.id, f);
     }
+  };
+
+  const make = (f: File): Attachment => ({ id: ++nextId, name: f.name || t('att.image'), type: f.type, preview: URL.createObjectURL(f) });
+  const send = (id: number, f: File) => {
+    upload<Asset>('/assets', f)
+      .then((asset) => patch(id, { asset }))
+      .catch((e: unknown) => patch(id, { error: errorText(e) }));
+  };
+
+  /** Puts an edited file where an attachment was: it is uploaded anew and the old one is dropped. */
+  const replace = (id: number, f: File) => {
+    const old = items().find((a) => a.id === id);
+    if (!old) return;
+    const item = make(f);
+    URL.revokeObjectURL(old.preview);
+    setItems((list) => list.map((a) => (a.id === id ? item : a)));
+    send(item.id, f);
   };
 
   const remove = (id: number) => {
@@ -57,6 +72,7 @@ export function useAttachments() {
     notice,
     setNotice,
     add,
+    replace,
     remove,
     clear,
     /** The uploaded images, ready to send. */
