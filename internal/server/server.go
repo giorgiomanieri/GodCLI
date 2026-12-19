@@ -9,12 +9,14 @@ import (
 	"time"
 
 	"github.com/giorgiomanieri/godcli/internal/auth"
+	"github.com/giorgiomanieri/godcli/internal/terminals"
 )
 
 // Deps are the services the handlers use.
 type Deps struct {
-	Web  fs.FS
-	Auth *auth.Service
+	Web       fs.FS
+	Auth      *auth.Service
+	Terminals *terminals.Manager
 }
 
 // New builds the HTTP handler: the API under /api and the interface everywhere else.
@@ -25,6 +27,9 @@ func New(d Deps) http.Handler {
 	})
 	a := &authRoutes{svc: d.Auth}
 	a.register(mux)
+	if d.Terminals != nil {
+		(&terminalRoutes{auth: a, mgr: d.Terminals}).register(mux)
+	}
 	mux.Handle("/", spa(d.Web))
 	return secure(sameOrigin(mux))
 }

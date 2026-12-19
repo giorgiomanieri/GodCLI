@@ -1,0 +1,224 @@
+// Package terminals keeps the terminals GodCLI started, one per key, shared by every viewer.
+package terminals
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"sync"
+	"time"
+
+	"github.com/giorgiomanieri/godcli/internal/pty"
+)
+
+// Kind is what a terminal runs. Only these can be started: the API never runs
+// a command line it was sent.
+type Kind string
+
+const (
+	// Claude runs the interactive Claude Code CLI.
+	Claude Kind = "claude"
+	// Codex runs the interactive Codex CLI.
+	Codex Kind = "codex"
+	// Shell runs the user's shell (PowerShell on Windows).
+	Shell Kind = "shell"
+)
+
+// ErrNotFound is returned for a terminal id that does not exist (or has exited and been reaped).
+var ErrNotFound = errors.New("terminal not found")
+
+// Request is what a new terminal runs and where.
+type Request struct {
+	Kind Kind
+	Dir  string
+	// Resume is a provider session id to continue (claude --resume / codex resume).
+	Resume     string
+	Cols, Rows uint16
+}
+
+// Terminal is one running program and the hub its viewers subscribe to.
+type Terminal struct {
+	ID      string
+	Kind    Kind
+	Dir     string
+	Started time.Time
+	term    *pty.Terminal
+	Hub     *pty.Hub
+
+	mu       sync.Mutex
+	exited   bool
+	exitCode int
+}
+
+// Write sends input to the program.
+func (t *Terminal) Write(p []byte) (int, error) { return t.term.Write(p) }
+
+// Resize changes the terminal size.
+func (t *Terminal) Resize(cols, rows uint16) error { return t.term.Resize(cols, rows) }
+
+// Exited reports whether the program ended, and its exit code.
+func (t *Terminal) Exited() (bool, int) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.exited, t.exitCode
+}
+
+// Manager starts and finds terminals.
+type Manager struct {
+	mu    sync.Mutex
+	terms map[string]*Terminal
+	// Max is how many terminals may run at once.
+	Max int
+	// lookPath resolves a program name; replaced in tests.
+	lookPath func(string) (string, error)
+}
+
+// NewManager returns an empty Manager allowing up to 32 terminals.
+func NewManager() *Manager {
+	return &Manager{terms: map[string]*Terminal{}, Max: 32, lookPath: exec.LookPath}
+}
+
+// Start runs a new terminal.
+func (m *Manager) Start(req Request) (*Terminal, error) {
+	info, err := os.Stat(req.Dir)
+	if err != nil || !info.IsDir() {
+		return nil, fmt.Errorf("%q is not a folder", req.Dir)
+	}
+	command, args, err := m.commandFor(req)
+	if err != nil {
+		return nil, err
+	}
+	m.mu.Lock()
+	if len(m.terms) >= m.Max {
+		m.mu.Unlock()
+		return nil, fmt.Errorf("too many terminals open (%d)", m.Max)
+	}
+	m.mu.Unlock()
+
+	term, err := pty.Start(pty.Options{Command: command, Args: args, Dir: req.Dir, Cols: req.Cols, Rows: req.Rows})
+	if err != nil {
+		return nil, err
+	}
+	t := &Terminal{ID: newID(), Kind: req.Kind, Dir: req.Dir, Started: time.Now(), term: term, Hub: pty.NewHub(term, pty.HubOptions{})}
+	m.mu.Lock()
+	m.terms[t.ID] = t
+	m.mu.Unlock()
+	go func() {
+		code, _ := term.Wait()
+		t.mu.Lock()
+		t.exited, t.exitCode = true, code
+		t.mu.Unlock()
+		<-t.Hub.Done()
+		// Kept a minute so a viewer can still read how it ended.
+		time.AfterFunc(time.Minute, func() { m.remove(t.ID) })
+	}()
+	return t, nil
+}
+
+// Get returns a terminal by id.
+func (m *Manager) Get(id string) (*Terminal, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	t, ok := m.terms[id]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	return t, nil
+}
+
+// List returns the terminals, in no particular order.
+func (m *Manager) List() []*Terminal {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]*Terminal, 0, len(m.terms))
+	for _, t := range m.terms {
+		out = append(out, t)
+	}
+	return out
+}
+
+// Kill ends a terminal's program.
+func (m *Manager) Kill(id string) error {
+	t, err := m.Get(id)
+	if err != nil {
+		return err
+	}
+	return t.term.Kill()
+}
+
+// CloseAll ends every terminal; used at shutdown.
+func (m *Manager) CloseAll() {
+	for _, t := range m.List() {
+		_ = t.term.Close()
+	}
+}
+
+func (m *Manager) remove(id string) {
+	m.mu.Lock()
+	t := m.terms[id]
+	delete(m.terms, id)
+	m.mu.Unlock()
+	if t != nil {
+		_ = t.term.Close()
+	}
+}
+
+func (m *Manager) commandFor(req Request) (string, []string, error) {
+	if req.Resume != "" && !validSessionID(req.Resume) {
+		return "", nil, fmt.Errorf("invalid session id")
+	}
+	switch req.Kind {
+	case Claude:
+		path, err := m.lookPath("claude")
+		if err != nil {
+			return "", nil, fmt.Errorf("Claude Code is not installed or not on the PATH")
+		}
+		if req.Resume != "" {
+			return path, []string{"--resume", req.Resume}, nil
+		}
+		return path, nil, nil
+	case Codex:
+		path, err := m.lookPath("codex")
+		if err != nil {
+			return "", nil, fmt.Errorf("Codex is not installed or not on the PATH")
+		}
+		if req.Resume != "" {
+			return path, []string{"resume", req.Resume}, nil
+		}
+		return path, nil, nil
+	case Shell:
+		if path, err := m.lookPath("pwsh"); err == nil {
+			return path, []string{"-NoLogo"}, nil
+		}
+		if path, err := m.lookPath("powershell"); err == nil {
+			return path, []string{"-NoLogo"}, nil
+		}
+		if sh := os.Getenv("SHELL"); sh != "" {
+			return sh, nil, nil
+		}
+		return "", nil, fmt.Errorf("no shell found")
+	}
+	return "", nil, fmt.Errorf("unknown terminal kind %q", req.Kind)
+}
+
+// validSessionID accepts the ids Claude and Codex use: letters, digits and dashes.
+func validSessionID(id string) bool {
+	if len(id) == 0 || len(id) > 80 {
+		return false
+	}
+	for _, r := range id {
+		if !(r == '-' || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z') {
+			return false
+		}
+	}
+	return true
+}
+
+func newID() string {
+	b := make([]byte, 12)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}

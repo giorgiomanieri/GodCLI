@@ -16,6 +16,7 @@ import (
 	"github.com/giorgiomanieri/godcli/internal/config"
 	"github.com/giorgiomanieri/godcli/internal/server"
 	"github.com/giorgiomanieri/godcli/internal/store"
+	"github.com/giorgiomanieri/godcli/internal/terminals"
 	"github.com/giorgiomanieri/godcli/web"
 )
 
@@ -42,12 +43,15 @@ func run(serverOnly bool) error {
 	authSvc := auth.New(db)
 	_ = authSvc.PruneExpired(context.Background())
 
+	terms := terminals.NewManager()
+	defer terms.CloseAll()
+
 	listener, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {
 		return err
 	}
 	srv := &http.Server{
-		Handler:           server.New(server.Deps{Web: web.Files(), Auth: authSvc}),
+		Handler:           server.New(server.Deps{Web: web.Files(), Auth: authSvc, Terminals: terms}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	slog.Info("godcli listening", "addr", listener.Addr().String(), "data", cfg.DataDir)
