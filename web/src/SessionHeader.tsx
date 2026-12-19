@@ -110,7 +110,6 @@ export function SessionHeader(props: {
       pick: () => (props.onPane('chat'), setView('terminal')),
     },
     { id: 'files', label: t('ws.files'), icon: 'folder', title: t('ws.filesTitle'), disabled: !canFiles(), pressed: props.pane === 'files', pick: () => props.onPane('files') },
-    { id: 'git', label: 'Git', icon: 'list', title: t('ws.gitTitle'), disabled: !canFiles(), pressed: props.pane === 'git', pick: () => props.onPane('git') },
     { id: 'tasks', label: t('taskmaster.tab'), icon: 'check', title: t('taskmaster.tabTitle'), disabled: !canFiles(), pressed: props.pane === 'tasks', pick: () => props.onPane('tasks') },
   ];
   const [editing, setEditing] = createSignal(false);
