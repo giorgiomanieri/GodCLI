@@ -717,6 +717,9 @@ textarea.input { resize: vertical; line-height: 1.45; }
 .dialog-text { margin: 0; color: var(--text-2); }
 .dialog-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
 .dialog-body { display: grid; gap: var(--s3); min-height: 0; }
+/* The scroll bar's room is kept when there is none: content that changes height
+   (an update terminal, a list refreshing) never changes the width it is laid out in. */
+.dialog, .settings-panel { scrollbar-gutter: stable; }
 .dialog-foot { display: flex; justify-content: flex-end; gap: var(--s2); }
 .choices { display: grid; gap: var(--s2); }
 .choice { display: flex; align-items: flex-start; gap: var(--s3); padding: var(--s3) var(--s4); border: 1px solid var(--border-strong); border-radius: var(--r-lg); background: var(--surface); text-align: left; color: var(--text); transition: border-color .12s, box-shadow .12s; }

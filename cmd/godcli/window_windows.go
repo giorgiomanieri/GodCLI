@@ -206,6 +206,7 @@ func (a *desktopApp) run() {
 	defer runtime.UnlockOSThread()
 	defer close(a.done)
 	ui.app = a
+	dpi := enableDPIAwareness()
 
 	var hinst windows.Handle
 	_ = windows.GetModuleHandleEx(0, nil, &hinst)
@@ -232,12 +233,14 @@ func (a *desktopApp) run() {
 	// can then hide it, and --hidden keeps it from ever showing.
 	ui.startHidden.Store(a.hidden)
 	hook, _, _ := pSetWindowsHookExW.Call(whCBT, cbtHookCb, 0, uintptr(windows.GetCurrentThreadId()))
+	screenW, _, _ := pGetSystemMetrics.Call(smCxScreen)
+	screenH, _, _ := pGetSystemMetrics.Call(smCyScreen)
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		AutoFocus: true,
 		WindowOptions: webview2.WindowOptions{
 			Title:  "GodCLI",
-			Width:  1400,
-			Height: 900,
+			Width:  scaled(1400, dpi, screenW, 0.92),
+			Height: scaled(900, dpi, screenH, 0.9),
 			Center: true,
 			IconId: 1,
 		},
@@ -318,6 +321,11 @@ func mainProc(hwnd, msg, wp, lp uintptr) uintptr {
 			p.X, p.Y = offScreen, offScreen
 			p.Flags = p.Flags&^swpNoMove | swpNoActivate
 		}
+	case wmDpiChanged:
+		// Moved to a screen with another scale: take the size Windows suggests.
+		r := (*rect)(ptrFrom(lp))
+		pSetWindowPos.Call(hwnd, 0, uintptr(r.Left), uintptr(r.Top), uintptr(r.Right-r.Left), uintptr(r.Bottom-r.Top), swpNoZOrder|swpNoActivate)
+		return 0
 	case wmClose:
 		if ui.app.closeToTray() {
 			pShowWindow.Call(hwnd, swHide)

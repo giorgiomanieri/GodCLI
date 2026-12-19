@@ -32,13 +32,25 @@ export function TerminalView(props: { id: string; visible: boolean; onClosed?: (
     const ws = new WebSocket(scheme + '://' + location.host + '/api/terminals/' + props.id + '/ws');
     ws.binaryType = 'arraybuffer';
     const send = (msg: object) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify(msg));
+    let sent = '';
     resize = () => {
       // A hidden terminal has no size: it is fitted when shown.
       if (!host.clientWidth || !host.clientHeight) return;
-      fit.fit();
+      // Only a real change of size resizes: fitting to the same size again could
+      // change the page's layout (a scroll bar coming and going) and start over,
+      // and the screen would flicker without end.
+      const d = fit.proposeDimensions();
+      if (!d || !Number.isFinite(d.cols) || !Number.isFinite(d.rows) || d.cols < 2 || d.rows < 1) return;
+      if (d.cols !== t.cols || d.rows !== t.rows) t.resize(d.cols, d.rows);
+      const size = t.cols + 'x' + t.rows;
+      if (size === sent) return;
+      sent = size;
       send({ type: 'resize', cols: t.cols, rows: t.rows });
     };
-    ws.onopen = resize;
+    ws.onopen = () => {
+      sent = '';
+      resize();
+    };
     ws.onmessage = (event) => {
       if (event.data instanceof ArrayBuffer) {
         t.write(new Uint8Array(event.data));
@@ -53,11 +65,20 @@ export function TerminalView(props: { id: string; visible: boolean; onClosed?: (
       }
     };
     const input = t.onData((data) => send({ type: 'input', data }));
-    const observer = new ResizeObserver(() => resize());
+    // At most one fit per frame, however many size changes arrive.
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        resize();
+      });
+    });
     observer.observe(host);
 
     onCleanup(() => {
       observer.disconnect();
+      if (frame) cancelAnimationFrame(frame);
       input.dispose();
       ws.close();
       t.dispose();
