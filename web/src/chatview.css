@@ -51,3 +51,9 @@ details[open] > summary.cv-box-title { margin-bottom: 4px; }
 .cv-cite-btn[aria-expanded="true"] .chev { transform: rotate(90deg); }
 .cv-cite-list { display: grid; gap: 3px; margin: 0; padding: 0 0 0 10px; border-left: 1px solid var(--border); list-style: none; font-size: var(--fs-xs); }
 .cv-cite-list code { font-family: var(--mono); color: var(--text-2); }
+
+/* A compaction's summary: one quiet folded line, the text only on demand. */
+.msg-compact { margin: var(--s2) 0; font-size: var(--fs-sm); color: var(--text-3); }
+.msg-compact > summary { cursor: pointer; padding: 4px 0; list-style-position: inside; }
+.msg-compact > summary:hover { color: var(--text-2); }
+.msg-compact[open] > .msg { margin-top: var(--s2); padding-left: var(--s3); border-left: 2px solid var(--border); color: var(--text-2); }

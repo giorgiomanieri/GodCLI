@@ -8,7 +8,7 @@ const BULLET_ITEM = /^(\s*)([-*+•])(\s+)(.*)$/;
  * list, or null where nothing changes. After an item it starts the next one
  * (the next number, or the same bullet) with the same indent and spacing; on
  * an item still empty it ends the list, removing the marker. Used by the
- * Composer for Shift+Enter.
+ * Composer for Shift+Enter, and for a new line typed on a phone keyboard.
  */
 export function continueList(value: string, selectionStart: number, selectionEnd: number): { value: string; cursor: number } | null {
   if (selectionStart !== selectionEnd) return null;
@@ -25,8 +25,10 @@ export function continueList(value: string, selectionStart: number, selectionEnd
     text = itemText;
   } else if (bullet) {
     const [, indent, symbol, space, itemText] = bullet;
-    nextMarker = `${indent}${symbol}${space}`;
-    text = itemText;
+    // A task item ("- [ ] …", "- [x] …") goes on with an empty box.
+    const box = /^\[[ xX]\](\s+)/.exec(itemText);
+    nextMarker = box ? `${indent}${symbol}${space}[ ]${box[1]}` : `${indent}${symbol}${space}`;
+    text = box ? itemText.slice(box[0].length) : itemText;
   } else {
     return null;
   }

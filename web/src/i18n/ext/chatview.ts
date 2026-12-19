@@ -1,5 +1,6 @@
 /** Strings of the chat view extras (lazy rows, hover time, todo list, file links, memory citations, workflow panel). Every language has exactly the keys of `it`. */
 export const it = {
+  'cv.compacted': 'Conversazione compattata: riassunto per Claude',
   'cv.todo.progress': '{done} di {count} fatti',
   'cv.todo.pending': 'da fare',
   'cv.todo.in_progress': 'in corso',
@@ -19,6 +20,7 @@ export const it = {
 type D = Record<keyof typeof it, string>;
 
 export const en: D = {
+  'cv.compacted': 'Conversation compacted: summary for Claude',
   'cv.todo.progress': '{done} of {count} done',
   'cv.todo.pending': 'to do',
   'cv.todo.in_progress': 'in progress',
@@ -36,6 +38,7 @@ export const en: D = {
 };
 
 export const fr: D = {
+  'cv.compacted': 'Conversation compactée : résumé pour Claude',
   'cv.todo.progress': '{done} sur {count} faits',
   'cv.todo.pending': 'à faire',
   'cv.todo.in_progress': 'en cours',
@@ -53,6 +56,7 @@ export const fr: D = {
 };
 
 export const es: D = {
+  'cv.compacted': 'Conversación compactada: resumen para Claude',
   'cv.todo.progress': '{done} de {count} hechos',
   'cv.todo.pending': 'pendiente',
   'cv.todo.in_progress': 'en curso',
@@ -70,6 +74,7 @@ export const es: D = {
 };
 
 export const de: D = {
+  'cv.compacted': 'Unterhaltung komprimiert: Zusammenfassung für Claude',
   'cv.todo.progress': '{done} von {count} erledigt',
   'cv.todo.pending': 'offen',
   'cv.todo.in_progress': 'in Arbeit',

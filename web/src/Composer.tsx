@@ -368,11 +368,23 @@ export function Composer(props: {
       void submit();
       return;
     }
+    if (listNewline()) e.preventDefault();
+  };
+
+  /** Goes on with the list at the cursor on a new line; true when it did. */
+  const listNewline = () => {
     const next = continueList(area.value, area.selectionStart, area.selectionEnd);
-    if (next) {
-      e.preventDefault();
-      update(next.value, next.cursor);
-    }
+    if (!next) return false;
+    update(next.value, next.cursor);
+    typed = true;
+    saveDraft(props.sessionKey, next.value);
+    return true;
+  };
+
+  // A phone keyboard often types its new line with no Enter key event: the list goes on here.
+  const onBeforeInput = (e: InputEvent) => {
+    if (e.isComposing || (e.inputType !== 'insertLineBreak' && e.inputType !== 'insertParagraph')) return;
+    if (listNewline()) e.preventDefault();
   };
 
   const onPaste = (e: ClipboardEvent) => {
@@ -465,6 +477,7 @@ export function Composer(props: {
           assist.refresh();
         }}
         onKeyDown={onKeyDown}
+        onBeforeInput={onBeforeInput}
         onKeyUp={(e) => {
           if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) assist.refresh();
         }}

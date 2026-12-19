@@ -198,6 +198,13 @@ function MessageView(props: { message: Message; ctx: ListContext }) {
           </div>
         </Show>
       </Match>
+      <Match when={m().kind === 'text' && (m() as Message & { isCompactSummary?: boolean }).isCompactSummary}>
+        {/* The summary Claude writes when it compacts is its own context, not an answer: folded. */}
+        <details class="msg-compact">
+          <summary>{t('cv.compacted')}</summary>
+          <MessageMarkdown class="msg assistant markdown" text={m().content ?? ''} cwd={props.ctx.cwd} />
+        </details>
+      </Match>
       <Match when={m().kind === 'text'}>
         <div class="msg-block assistant with-agent" {...press}>
           <AgentBadge provider={m().provider} />
