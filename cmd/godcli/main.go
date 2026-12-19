@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/giorgiomanieri/godcli/internal/auth"
+	"github.com/giorgiomanieri/godcli/internal/catalog"
 	"github.com/giorgiomanieri/godcli/internal/config"
 	"github.com/giorgiomanieri/godcli/internal/server"
 	"github.com/giorgiomanieri/godcli/internal/store"
@@ -43,6 +44,7 @@ func run(serverOnly bool) error {
 	authSvc := auth.New(db)
 	_ = authSvc.PruneExpired(context.Background())
 
+	cat := catalog.New(db, catalog.DefaultRoots())
 	terms := terminals.NewManager()
 	defer terms.CloseAll()
 
@@ -51,13 +53,14 @@ func run(serverOnly bool) error {
 		return err
 	}
 	srv := &http.Server{
-		Handler:           server.New(server.Deps{Web: web.Files(), Auth: authSvc, Terminals: terms}),
+		Handler:           server.New(server.Deps{Web: web.Files(), Auth: authSvc, Terminals: terms, Catalog: cat}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	slog.Info("godcli listening", "addr", listener.Addr().String(), "data", cfg.DataDir)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
+	go cat.Run(ctx, 30*time.Second)
 	errs := make(chan error, 1)
 	go func() { errs <- srv.Serve(listener) }()
 

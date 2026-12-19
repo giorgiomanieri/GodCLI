@@ -1,28 +1,30 @@
-import { createSignal, For, Show } from 'solid-js';
+import { createSignal, Match, Show, Switch } from 'solid-js';
 
 import { api, ApiError } from '@/api';
+import { Conversation } from '@/Conversation';
+import { Sidebar } from '@/Sidebar';
 import { TerminalView } from '@/TerminalView';
+import type { Session } from '@/types';
 
 type TerminalInfo = { id: string; kind: string; dir: string; exited: boolean };
 
-/** The signed-in screen: the terminals, and a form to start one. */
+/** The signed-in screen: projects and sessions on the left, the conversation or its terminal on the right. */
 export function Workspace() {
-  const [terminals, setTerminals] = createSignal<TerminalInfo[]>([]);
-  const [active, setActive] = createSignal<string>();
-  const [dir, setDir] = createSignal('');
-  const [kind, setKind] = createSignal('claude');
+  const [session, setSession] = createSignal<Session>();
+  const [terminal, setTerminal] = createSignal<TerminalInfo>();
   const [error, setError] = createSignal('');
 
-  const refresh = async () => setTerminals(await api<TerminalInfo[]>('/terminals'));
-  void refresh();
+  const select = (s: Session) => {
+    setTerminal(undefined);
+    setSession(s);
+  };
 
-  const start = async (event: SubmitEvent) => {
-    event.preventDefault();
+  const resume = async () => {
+    const s = session();
+    if (!s) return;
     setError('');
     try {
-      const term = await api<TerminalInfo>('/terminals', { method: 'POST', json: { kind: kind(), dir: dir() } });
-      await refresh();
-      setActive(term.id);
+      setTerminal(await api<TerminalInfo>('/terminals', { method: 'POST', json: { kind: s.provider, dir: s.cwd, resume: s.id } }));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Errore');
     }
@@ -32,32 +34,28 @@ export function Workspace() {
     <div class="workspace">
       <aside class="sidebar">
         <h1>GodCLI</h1>
-        <form class="new-terminal" onSubmit={start}>
-          <input placeholder="Cartella del progetto" value={dir()} onInput={(e) => setDir(e.currentTarget.value)} required />
-          <select value={kind()} onChange={(e) => setKind(e.currentTarget.value)}>
-            <option value="claude">Claude</option>
-            <option value="codex">Codex</option>
-            <option value="shell">Terminale</option>
-          </select>
-          <button type="submit">Avvia</button>
-        </form>
-        <Show when={error()}>
-          <p class="error">{error()}</p>
-        </Show>
-        <ul class="terminal-list">
-          <For each={terminals()}>
-            {(t) => (
-              <li classList={{ active: active() === t.id, exited: t.exited }} onClick={() => setActive(t.id)}>
-                <strong>{t.kind}</strong> <span>{t.dir}</span>
-              </li>
-            )}
-          </For>
-        </ul>
+        <Sidebar selected={session()} onSelect={select} />
       </aside>
       <main class="main">
-        <Show when={active()} keyed fallback={<p class="hint">Avvia o scegli un terminale.</p>}>
-          {(id) => <TerminalView id={id} onClosed={() => void refresh()} />}
+        <Show when={error()}>
+          <p class="error banner">{error()}</p>
         </Show>
+        <Switch fallback={<p class="hint">Scegli una sessione.</p>}>
+          <Match when={terminal()} keyed>
+            {(t) => (
+              <div class="terminal-pane">
+                <header class="conversation-head">
+                  <strong>{session()?.title}</strong>
+                  <button onClick={() => setTerminal(undefined)}>Torna alla conversazione</button>
+                </header>
+                <TerminalView id={t.id} />
+              </div>
+            )}
+          </Match>
+          <Match when={session()} keyed>
+            {(s) => <Conversation session={s} onResume={resume} />}
+          </Match>
+        </Switch>
       </main>
     </div>
   );

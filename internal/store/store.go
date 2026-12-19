@@ -26,6 +26,21 @@ var migrations = []string{
 		label TEXT NOT NULL DEFAULT ''
 	);
 	CREATE INDEX auth_sessions_expiry ON auth_sessions(expires_at);`,
+	`CREATE TABLE transcripts (
+		path TEXT PRIMARY KEY,
+		provider TEXT NOT NULL,
+		session_id TEXT NOT NULL,
+		cwd TEXT NOT NULL,
+		title TEXT NOT NULL,
+		first_ts TEXT NOT NULL,
+		last_ts TEXT NOT NULL,
+		model TEXT NOT NULL,
+		subagent INTEGER NOT NULL,
+		mtime_ns INTEGER NOT NULL,
+		size INTEGER NOT NULL
+	);
+	CREATE INDEX transcripts_cwd ON transcripts(cwd, last_ts);
+	CREATE INDEX transcripts_session ON transcripts(provider, session_id);`,
 }
 
 // Open opens (or creates) godcli.db in dataDir and applies pending migrations.
