@@ -18,7 +18,9 @@
 @keyframes chattools-flash { 0%, 35% { background: var(--accent-soft); box-shadow: 0 0 0 6px var(--accent-soft); } 100% { background: transparent; box-shadow: 0 0 0 6px transparent; } }
 
 /* Send to background, beside "working". */
-.chattools-bg { display: inline-flex; align-items: center; gap: var(--s1); margin-left: var(--s2); }
+/* The button fits the working line's fixed height: it appears and changes text without moving the chat. */
+.chattools-bg { display: inline-flex; align-items: center; gap: var(--s1); margin-left: var(--s2); height: 26px; min-height: 0; padding-block: 0; flex-shrink: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.working { min-height: 28px; flex-wrap: nowrap; min-width: 0; }
 .chattools-bg.asked { color: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
 
 /* The background tasks still running, over the composer (opaque: a blur blanked the chat on some screens). */

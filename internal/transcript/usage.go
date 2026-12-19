@@ -143,7 +143,7 @@ func (ix *Index) fillContext(page *Page) {
 			newest = &u
 			used := u.in + u.cr + u.cc
 			total := int64(200000)
-			if strings.Contains(strings.ToLower(u.model), "[1m]") || used > 200000 {
+			if strings.Contains(strings.ToLower(u.model), "[1m]") || used > 200000 || ix.compactedPast(f, 200000) {
 				total = 1000000
 			}
 			page.Context = &TokenUsage{Used: used, Total: total}
@@ -154,4 +154,42 @@ func (ix *Index) fillContext(page *Page) {
 			return
 		}
 	}
+}
+
+// compactedPast reports whether a compaction of this session started from more
+// than limit tokens: the model then has the larger window, which the transcript
+// does not name ("claude-opus-5-5" with or without its 1M context), and a
+// session back under 200k after a compaction still has it.
+func (ix *Index) compactedPast(f *os.File, limit int64) bool {
+	for i := len(ix.rows) - 1; i >= 0; i-- {
+		if ix.rows[i].flags&fCompactBoundary == 0 {
+			continue
+		}
+		line, err := ix.readLineAt(f, i)
+		if err != nil {
+			continue
+		}
+		var meta struct {
+			Snake *struct {
+				PreTokens int64 `json:"preTokens"`
+				Pre       int64 `json:"pre_tokens"`
+			} `json:"compact_metadata"`
+			Camel *struct {
+				PreTokens int64 `json:"preTokens"`
+				Pre       int64 `json:"pre_tokens"`
+			} `json:"compactMetadata"`
+		}
+		if json.Unmarshal(line, &meta) != nil {
+			continue
+		}
+		for _, m := range []*struct {
+			PreTokens int64 `json:"preTokens"`
+			Pre       int64 `json:"pre_tokens"`
+		}{meta.Snake, meta.Camel} {
+			if m != nil && max(m.PreTokens, m.Pre) > limit {
+				return true
+			}
+		}
+	}
+	return false
 }

@@ -995,3 +995,18 @@ mark { padding: 0 1px; border-radius: 2px; background: color-mix(in srgb, var(--
   .settings-tab { width: auto; flex: none; }
   .settings-panel { padding: var(--s4); }
 }
+
+/* ---------- Phone: a compact session header ---------- */
+/* Title, then one line of details that scrolls sideways instead of wrapping
+   item by item; the agent shows by its colour on the tab, the view by its icon. */
+@media (max-width: 720px) {
+  .session-head { min-height: 48px; gap: var(--s1, 4px); padding: 6px var(--s2) 6px var(--s2); }
+  .head-title { font-size: var(--fs-sm, 14px); }
+  .head-meta { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-top: 1px; }
+  .head-meta::-webkit-scrollbar { display: none; }
+  .head-meta > * { flex-shrink: 0; }
+  .head-meta > .badge { display: none; }
+  .folder-chip { max-width: 7rem; }
+  .fill-bar { width: 26px; }
+  .ws-view-label { display: none; }
+}

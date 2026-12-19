@@ -87,6 +87,19 @@ func TestClaudeContextAndCache(t *testing.T) {
 		t.Fatalf("cache after a read-only response %+v", page.Cache)
 	}
 
+	// Back under 200k after a compaction that started past it: still the 1M window.
+	writeLines(t, path,
+		cUser("u1", "", "2026-12-19T09:59:00.000Z", "hello"),
+		`{"type":"system","subtype":"compact_boundary","uuid":"cb","parentUuid":null,"timestamp":"2026-12-19T10:00:00.000Z","sessionId":"`+usageSID+`","compactMetadata":{"trigger":"auto","preTokens":367165}}`,
+		cUser("u2", "cb", "2026-12-19T10:01:00.000Z", "again"),
+		cAssistant("a2", "u2", "2026-12-19T10:02:00.000Z", "claude-opus-5-5",
+			`{"input_tokens":5,"cache_read_input_tokens":125000,"cache_creation_input_tokens":0}`, false),
+	)
+	page = readFirstPage(t, path)
+	if page.Context == nil || page.Context.Total != 1000000 {
+		t.Fatalf("context after a big compaction %+v", page.Context)
+	}
+
 	// No usage at all: nothing is said.
 	writeLines(t, path, cUser("u1", "", t1, "hello"))
 	if page := readFirstPage(t, path); page.Context != nil || page.Cache != nil {

@@ -46,7 +46,7 @@ function ViewMenu(props: { choices: Choice[]; label: string }) {
     <div class="menu-anchor ws-view-menu" ref={pop.root}>
       <button type="button" class="btn sm" ref={pop.trigger} onClick={pop.toggle} aria-haspopup="menu" aria-expanded={pop.open()} aria-label={props.label}>
         <Icon name={current().icon} size={15} />
-        {current().label}
+        <span class="ws-view-label">{current().label}</span>
         <Icon name="chevron" size={12} class="ws-chev open" />
       </button>
       <Show when={pop.open()}>
