@@ -1,6 +1,6 @@
 import { createSignal, For, lazy, onMount, Show } from 'solid-js';
 
-import { agents, agentsError, agentsLoading, effortLabel, loadAgents } from '@/agents';
+import { agents, agentsError, agentsLoading, loadAgents } from '@/agents';
 import { api } from '@/api';
 import { closeDialog } from '@/dialogs';
 import { errorText } from '@/format';
@@ -9,6 +9,7 @@ import { Icon } from '@/icons';
 import { providerLabel, type AgentInfo, type Provider } from '@/types';
 import { PanelFrame, ProviderBadge } from '@/ui';
 
+const AgentConfig = lazy(() => import('@/AgentConfig').then((m) => ({ default: m.AgentConfig })));
 const TerminalView = lazy(() => import('@/TerminalView').then((m) => ({ default: m.TerminalView })));
 
 function AgentCard(props: { agent: AgentInfo; updating: boolean; onUpdate: () => void }) {
@@ -32,22 +33,7 @@ function AgentCard(props: { agent: AgentInfo; updating: boolean; onUpdate: () =>
           <Icon name="download" size={14} /> {a().installed ? t('agents.update') : t('agents.install')}
         </button>
       </header>
-      <Show when={a().models.length}>
-        <ul class="model-list">
-          <For each={a().models}>
-            {(m) => (
-              <li>
-                <span class="model-name">{m.label || m.id}</span>
-                <span class="mono muted">{m.id}</span>
-                <Show when={m.id === a().defaultModel}>
-                  <span class="chip">{t('common.default')}</span>
-                </Show>
-                <span class="model-efforts">{m.efforts.map((e) => (e === m.defaultEffort ? effortLabel(e) + '*' : effortLabel(e))).join(' · ')}</span>
-              </li>
-            )}
-          </For>
-        </ul>
-      </Show>
+      <AgentConfig agent={a()} />
     </section>
   );
 }

@@ -56,6 +56,9 @@ func TestSessionManagementRoutes(t *testing.T) {
 		req := httptest.NewRequest(method, path, r)
 		req.Host = "127.0.0.1:3021"
 		req.Header.Set("Origin", "http://127.0.0.1:3021")
+		if body != "" {
+			req.Header.Set("Content-Type", "application/json")
+		}
 		req.AddCookie(&http.Cookie{Name: SessionCookie, Value: tok})
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)

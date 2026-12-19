@@ -1,4 +1,4 @@
-import { createEffect, createSignal, Show } from 'solid-js';
+import { createEffect, createSignal, For, Show } from 'solid-js';
 
 import type { PageMeta } from '@/conversationState';
 import { folderName } from '@/format';
@@ -8,11 +8,13 @@ import { Icon } from '@/icons';
 import { InlineEdit } from '@/RowMenu';
 import { clearRenameRequest, liveSession, renameRequest, renameSession } from '@/sessionActions';
 import { CacheTimer, ContextMeter } from '@/SessionMeters';
-import { openPalette, sidebarHidden, toggleSidebar } from '@/store';
+import { usePopover } from '@/popover';
+import { narrow, openPalette, sidebarHidden, toggleSidebar } from '@/store';
 import type { View } from '@/tabs';
 import { sessionTitle } from '@/titles';
-import type { Session } from '@/types';
+import { isPerTurn, type Session } from '@/types';
 import { ProviderBadge } from '@/ui';
+import type { Pane } from '@/workspaceState';
 
 /** The live state shown in the header pill. */
 export type HeaderState = { kind: 'new' } | { kind: 'idle' } | { kind: 'working'; tool?: string } | { kind: 'waiting' };
@@ -33,7 +35,48 @@ function StatePill(props: { state: HeaderState }) {
   );
 }
 
-/** Title, agent, folder and state of the session, with the Chat | Terminale switch. */
+type Choice = { id: string; label: string; icon: 'chat' | 'terminal' | 'folder' | 'list'; title: string; disabled: boolean; pressed: boolean; pick: () => void };
+
+/** On a phone the four views are a menu instead of buttons. */
+function ViewMenu(props: { choices: Choice[]; label: string }) {
+  const pop = usePopover();
+  const current = () => props.choices.find((c) => c.pressed) ?? props.choices[0];
+  return (
+    <div class="menu-anchor ws-view-menu" ref={pop.root}>
+      <button type="button" class="btn sm" ref={pop.trigger} onClick={pop.toggle} aria-haspopup="menu" aria-expanded={pop.open()} aria-label={props.label}>
+        <Icon name={current().icon} size={15} />
+        {current().label}
+        <Icon name="chevron" size={12} class="ws-chev open" />
+      </button>
+      <Show when={pop.open()}>
+        <div class="menu ws-view-list" role="menu" onKeyDown={pop.onKeyDown}>
+          <For each={props.choices}>
+            {(c) => (
+              <button
+                type="button"
+                role="menuitemradio"
+                data-item
+                class="menu-item"
+                aria-checked={c.pressed}
+                disabled={c.disabled}
+                onClick={() => {
+                  pop.close();
+                  c.pick();
+                }}
+              >
+                <Icon name={c.icon} size={15} />
+                <span class="grow">{c.label}</span>
+                <Icon name="check" size={14} class="menu-check" />
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
+    </div>
+  );
+}
+
+/** Title, agent, folder and state of the session, with the Chat | Terminale | File | Git switch. */
 export function SessionHeader(props: {
   session: Session;
   tabKey: string;
@@ -43,6 +86,9 @@ export function SessionHeader(props: {
   active: boolean;
   view: View;
   onView: (v: View) => void;
+  /** Chat (with its terminal), the project's files, or git. */
+  pane: Pane;
+  onPane: (p: Pane) => void;
   subagents: number;
   panelOpen: boolean;
   onSubagents: () => void;
@@ -50,7 +96,22 @@ export function SessionHeader(props: {
   const title = () => (props.session.id ? sessionTitle(props.session) : t('common.newSession'));
   const view = () => props.view;
   const setView = (v: View) => props.onView(v);
-  const canTerminal = () => !!props.session.id;
+  const canTerminal = () => !!props.session.id && !isPerTurn(props.session.provider);
+  const canFiles = () => !!props.session.cwd;
+  const choices = (): Choice[] => [
+    { id: 'chat', label: 'Chat', icon: 'chat', title: t('header.chatTitle'), disabled: false, pressed: props.pane === 'chat' && view() === 'chat', pick: () => (props.onPane('chat'), setView('chat')) },
+    {
+      id: 'terminal',
+      label: t('header.terminal'),
+      icon: 'terminal',
+      title: canTerminal() ? t('header.terminalTitle') : t('header.terminalLater'),
+      disabled: !canTerminal(),
+      pressed: props.pane === 'chat' && view() === 'terminal',
+      pick: () => (props.onPane('chat'), setView('terminal')),
+    },
+    { id: 'files', label: t('ws.files'), icon: 'folder', title: t('ws.filesTitle'), disabled: !canFiles(), pressed: props.pane === 'files', pick: () => props.onPane('files') },
+    { id: 'git', label: 'Git', icon: 'list', title: t('ws.gitTitle'), disabled: !canFiles(), pressed: props.pane === 'git', pick: () => props.onPane('git') },
+  ];
   const [editing, setEditing] = createSignal(false);
   // "Rinomina" from the palette: its dialog gives focus back first, so wait a moment.
   createEffect(() => {
@@ -104,21 +165,21 @@ export function SessionHeader(props: {
         </div>
       </div>
       <StatePill state={props.state} />
-      <div class="seg" role="group" aria-label={t('header.viewAria')}>
-        <button aria-pressed={view() === 'chat'} onClick={() => setView('chat')} title={t('header.chatTitle')}>
-          <Icon name="chat" size={15} />
-          <span class="seg-label">Chat</span>
-        </button>
-        <button
-          aria-pressed={view() === 'terminal'}
-          disabled={!canTerminal()}
-          onClick={() => setView('terminal')}
-          title={canTerminal() ? t('header.terminalTitle') : t('header.terminalLater')}
-        >
-          <Icon name="terminal" size={15} />
-          <span class="seg-label">{t('header.terminal')}</span>
-        </button>
-      </div>
+      <Show
+        when={!narrow()}
+        fallback={<ViewMenu choices={choices()} label={t('header.viewAria')} />}
+      >
+        <div class="seg" role="group" aria-label={t('header.viewAria')}>
+          <For each={choices()}>
+            {(c) => (
+              <button aria-pressed={c.pressed} disabled={c.disabled} onClick={() => c.pick()} title={c.title}>
+                <Icon name={c.icon} size={15} />
+                <span class="seg-label">{c.label}</span>
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
       <HeaderMenu session={props.session} tabKey={props.tabKey} />
       <button class="icon-btn" onClick={() => openPalette({ mode: 'all' })} aria-label={t('common.commands')} title={t('header.commandsTitle')}>
         <Icon name="command" size={18} />

@@ -31,7 +31,9 @@ func fromTunnel(r *http.Request) bool {
 const claimPath = "/api/phones/claim"
 
 // Only for programs on this computer, or for its own window.
-var internalPaths = []string{"/api/hooks", "/api/open", "/api/auth/launch", "/api/auth/register", "/api/auth/login", "/api/agents", "/api/desktop"}
+var internalPaths = []string{"/api/hooks", "/api/open", "/api/auth/launch", "/api/auth/register", "/api/auth/login", "/api/agents", "/api/desktop", "/api/extras/apikeys", "/api/extras/webhooks", "/api/extras/agent"}
+
+func init() { internalPaths = append(internalPaths, WorkspaceLocalOnly...) }
 
 // Changed only from the computer: a phone may read them, not change them.
 var managedPaths = []string{"/api/remote", "/api/phones", "/api/update"}

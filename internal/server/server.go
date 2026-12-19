@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"io/fs"
+	"mime"
 	"net/http"
 	"strings"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"github.com/giorgiomanieri/godcli/internal/auth"
 	"github.com/giorgiomanieri/godcli/internal/catalog"
 	"github.com/giorgiomanieri/godcli/internal/chat"
+	"github.com/giorgiomanieri/godcli/internal/hookcli"
 	"github.com/giorgiomanieri/godcli/internal/settings"
 	"github.com/giorgiomanieri/godcli/internal/terminals"
 	"github.com/giorgiomanieri/godcli/internal/update"
@@ -86,6 +88,7 @@ func New(d Deps) http.Handler {
 	registerWorkspace(mux, a, d)
 	registerAgentConfig(mux, a, d)
 	registerExtras(mux, a, d)
+	registerMore(mux, a, d)
 	mux.Handle("/", spa(d.Web))
 	return secure(sameOrigin(mux))
 }
@@ -116,7 +119,8 @@ func secure(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "no-referrer")
-		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; frame-ancestors 'none'")
+		// No form may send the page anywhere, and no <base> may move its links.
+		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; frame-ancestors 'none'; form-action 'none'; base-uri 'none'; object-src 'none'")
 		next.ServeHTTP(w, r)
 	})
 }
@@ -157,8 +161,26 @@ func writeError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]string{"error": message})
 }
 
-// readJSON decodes a small JSON body into v, refusing bodies over limit bytes and unknown fields.
+// jsonRequest reports whether a request's body is declared as JSON. A page of
+// another site can send a form or text/plain without asking first, never
+// application/json: so a JSON route cannot be driven by a foreign form. A
+// request with the hook token header is a program on this computer (a
+// browser asks before sending such a header), and its route checks the token.
+func jsonRequest(r *http.Request) bool {
+	if r.Header.Get(hookcli.TokenHeader) != "" {
+		return true
+	}
+	mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	return err == nil && mt == "application/json"
+}
+
+// readJSON decodes a small JSON body into v, refusing bodies over limit bytes,
+// unknown fields and a Content-Type other than application/json (415).
 func readJSON(w http.ResponseWriter, r *http.Request, v any, limit int64) bool {
+	if !jsonRequest(r) {
+		writeError(w, http.StatusUnsupportedMediaType, "the body must be sent as application/json")
+		return false
+	}
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {

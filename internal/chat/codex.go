@@ -30,7 +30,7 @@ func (s *Service) discoverCodex(ctx context.Context, k key, timeout time.Duratio
 	}
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
-		if path, id := s.findRollout(l.cwd, l.started); id != "" {
+		if path, id := s.findRollout(l.codexHome, l.cwd, l.started); id != "" {
 			s.mu.Lock()
 			delete(s.running, k)
 			nk := key{k.provider, id}
@@ -50,11 +50,14 @@ func (s *Service) discoverCodex(ctx context.Context, k key, timeout time.Duratio
 	return "", errors.New("Codex did not start a session: open its terminal to see why")
 }
 
-func (s *Service) findRollout(cwd string, since time.Time) (string, string) {
-	if s.codexHome == "" {
+func (s *Service) findRollout(home, cwd string, since time.Time) (string, string) {
+	if home == "" {
+		home = s.codexHome
+	}
+	if home == "" {
 		return "", ""
 	}
-	day := filepath.Join(s.codexHome, "sessions")
+	day := filepath.Join(home, "sessions")
 	var best string
 	var bestTime time.Time
 	// Only today's and yesterday's folders (by local and UTC date) can hold it.

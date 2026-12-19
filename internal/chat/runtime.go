@@ -41,6 +41,11 @@ type live struct {
 	started time.Time
 	// codexOffset is how far the Codex rollout has been scanned for turn events.
 	codexOffset int64
+	// codexHome is where a new Codex session writes its rollout; accountDir the
+	// account folder the CLI was started with ("" = the default).
+	codexHome, accountDir string
+	// restart closes the terminal at the end of the turn (new settings).
+	restart bool
 }
 
 // Service is the chat runtime.
@@ -65,6 +70,15 @@ type Service struct {
 	turnEnd   map[key][]chan string
 	handoffs  map[string]*handoff
 	questions map[string]*termQuestion
+	launcher  Launcher
+	// systemPrompt adds text to each Claude start's system prompt (the work-queue rules).
+	systemPrompt func(cwd, sessionID string) string
+	// turns are the Cursor and OpenCode sessions with a turn running (one process per turn).
+	turns map[key]*turnProc
+	// providers run the CLIs that take one process per turn (Cursor, OpenCode).
+	providers map[string]TurnProvider
+	// mcp adds GodCLI's sessions MCP server to each Claude and Codex start.
+	mcp MCPLaunch
 }
 
 // Config is what New needs.
@@ -90,6 +104,7 @@ func New(cfg Config) *Service {
 		db: cfg.DB, codexHome: cfg.CodexHome, assetsDir: cfg.AssetsDir,
 		running: map[key]*live{}, byTerminal: map[string]key{}, totals: map[key]int{},
 		turnEnd: map[key][]chan string{}, handoffs: map[string]*handoff{}, questions: map[string]*termQuestion{},
+		turns: map[key]*turnProc{}, providers: map[string]TurnProvider{},
 	}
 }
 
@@ -105,6 +120,8 @@ type SendRequest struct {
 	Model, Effort string
 	// HandoffID puts a prepared handoff before the text and links the sessions.
 	HandoffID string
+	// CodeMode is the Code Mode of a new Claude session (nil: the general choice).
+	CodeMode *bool
 }
 
 // Send delivers a message to a session, starting its CLI if it is not running.
@@ -114,7 +131,8 @@ func (s *Service) Send(ctx context.Context, r SendRequest) (string, string, erro
 	if text == "" && len(r.Images) == 0 {
 		return "", "", errors.New("empty message")
 	}
-	if r.Provider != "claude" && r.Provider != "codex" {
+	tp := s.turnProvider(r.Provider)
+	if r.Provider != "claude" && r.Provider != "codex" && tp == nil {
 		return "", "", fmt.Errorf("unknown provider %q", r.Provider)
 	}
 	images, err := s.imagePaths(r.Images)
@@ -139,7 +157,12 @@ func (s *Service) Send(ctx context.Context, r SendRequest) (string, string, erro
 		text = ho.text + "\n\n---\n\n" + text
 	}
 
-	id, term, err := s.deliver(ctx, r, text)
+	var id, term string
+	if tp != nil {
+		id, err = s.sendTurn(ctx, tp, r, text)
+	} else {
+		id, term, err = s.deliver(ctx, r, text)
+	}
 	if err == nil && ho != nil {
 		s.mu.Lock()
 		delete(s.handoffs, r.HandoffID)
@@ -187,12 +210,27 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 		// Codex chooses its own id: the session is known by its terminal until its rollout appears.
 		sessionID = pendingPrefix + terminalID
 	}
+	lr := LaunchRequest{Provider: provider, SessionID: sessionID, Resume: req.Resume != "", CodeMode: r.CodeMode}
+	if lr.Resume {
+		lr.Transcript = s.cat.Path(ctx, provider, sessionID)
+	}
+	launch := s.launchFor(ctx, lr)
+	req.Env = append(req.Env, launch.Env...)
+	mcp := s.mcpLaunch()
 	if provider == "claude" {
-		req.Settings = s.settings
+		req.Settings = s.settingsWith(launch.SettingsEnv)
+		req.MCPConfig = mcp.ClaudeConfig
+		req.SystemPromptFile = s.systemPromptFile(r.Cwd, sessionID)
+	} else {
+		req.CodexConfig = mcp.CodexConfig
+	}
+	codexHome := s.codexHome
+	if launch.CodexHome != "" {
+		codexHome = launch.CodexHome
 	}
 	k := key{provider, sessionID}
 	// Registered before the start: Claude's first hook can come before Start returns.
-	l := &live{terminalID: terminalID, queue: []string{text}, cwd: r.Cwd, started: time.Now()}
+	l := &live{terminalID: terminalID, queue: []string{text}, cwd: r.Cwd, started: time.Now(), codexHome: codexHome, accountDir: accountDir(launch.Env)}
 	s.mu.Lock()
 	s.running[k] = l
 	s.byTerminal[terminalID] = k
@@ -281,6 +319,9 @@ func (s *Service) imagePaths(paths []string) ([]string, error) {
 
 // Interrupt stops the current turn (Esc in the CLI).
 func (s *Service) Interrupt(provider, sessionID string) error {
+	if s.interruptTurn(key{provider, sessionID}) {
+		return nil
+	}
 	s.mu.Lock()
 	l := s.running[key{provider, sessionID}]
 	s.mu.Unlock()

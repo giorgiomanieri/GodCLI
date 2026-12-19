@@ -10,6 +10,9 @@ import { Snippet } from '@/Snippet';
 import { closePalette, lastProvider, openPalette, selectSession, startNew, type PaletteMode } from '@/store';
 import { PROVIDERS, providerLabel, type Provider } from '@/types';
 import { Kbd, Modal, ProviderBadge } from '@/ui';
+import { workspaceItems } from '@/workspacePalette';
+import { openDialog } from '@/dialogs';
+import { listPlugins, type Plugin } from '@/plugins';
 
 /** Ctrl+K: one box to find any session, project or command; also the "new session" chooser. */
 export function CommandPalette(props: { mode: PaletteMode }) {
@@ -18,7 +21,9 @@ export function CommandPalette(props: { mode: PaletteMode }) {
   const [provider, setProvider] = createSignal<Provider>(props.mode.mode === 'new' && props.mode.provider ? props.mode.provider : lastProvider());
   let list!: HTMLUListElement;
 
+  const [plugins, setPlugins] = createSignal<Plugin[]>([]);
   onMount(() => {
+    listPlugins().then(setPlugins, () => setPlugins([]));
     void loadMany(25);
     if (props.mode.mode === 'project') void loadSessions(props.mode.path);
   });
@@ -35,6 +40,10 @@ export function CommandPalette(props: { mode: PaletteMode }) {
     const searching = !!query().trim();
     return [
       ...actionItems(),
+      ...workspaceItems(),
+      ...plugins()
+        .filter((p) => p.enabled && (p.status === 'ready' || p.status === 'running' || p.status === 'starting'))
+        .map((p): PaletteItem => ({ id: 'plg:' + p.name, section: t('palette.plugins'), label: t('palette.openPlugin', { name: p.displayName || p.name }), detail: p.description, icon: 'panel', run: () => openDialog({ kind: 'plugin', name: p.name, title: p.displayName || p.name }) })),
       ...sessionItems(searching ? allSessions() : recentSessions(6), searching ? t('common.sessions') : t('common.recentSessions'), selectSession),
       ...projectItems(projects() ?? []),
     ];
@@ -82,7 +91,7 @@ export function CommandPalette(props: { mode: PaletteMode }) {
       if (item) run(item);
     } else if (e.key === 'Tab' && props.mode.mode === 'new') {
       e.preventDefault();
-      setProvider((p) => (p === 'claude' ? 'codex' : 'claude'));
+      setProvider((p) => PROVIDERS[(PROVIDERS.indexOf(p) + 1) % PROVIDERS.length]);
     } else if (e.key === 'Backspace' && !query() && props.mode.mode !== 'all') {
       e.preventDefault();
       openPalette({ mode: 'all' });

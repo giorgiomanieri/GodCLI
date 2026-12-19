@@ -1,11 +1,11 @@
-import { createEffect, createMemo, createSignal, on, onCleanup, onMount, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, lazy, on, onCleanup, onMount, Show } from 'solid-js';
 
 import { hasSessions, loadSessions } from '@/catalog';
 import { useConversation } from '@/conversationState';
 import { Conversation } from '@/Conversation';
 import { openTerminalDialog } from '@/dialogs';
 import { t } from '@/i18n';
-import { useLinks } from '@/links';
+import { chatPathHandlers, useLinks } from '@/links';
 import { SessionHeader, type HeaderState } from '@/SessionHeader';
 import { setControls } from '@/store';
 import { SubagentPanel } from '@/SubagentPanel';
@@ -14,6 +14,11 @@ import { clearTabStatus, setTabStatus, tabByKey, updateTab, type Tab, type View 
 import { rememberTerminal } from '@/terminals';
 import { TerminalPane } from '@/TerminalPane';
 import { providerLabel } from '@/types';
+import { openInFiles, paneOf, setPane } from '@/workspaceState';
+
+// The Files and Git views load with their first use.
+const FilesPane = lazy(() => import('@/FilesPane').then((m) => ({ default: m.FilesPane })));
+const GitPane = lazy(() => import('@/GitPane').then((m) => ({ default: m.GitPane })));
 
 /** A tab's session: its header, and its chat or terminal, two views of the same thing. Kept while the tab is open. */
 export function SessionView(props: { tabKey: string; active: boolean }) {
@@ -22,6 +27,18 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
   const session = () => tab().session;
   const view = (): View => tab().view;
   const setView = (v: View) => updateTab(props.tabKey, { view: v });
+  const pane = () => (session().cwd ? paneOf(props.tabKey) : 'chat');
+  // Each view is built the first time it is shown, then kept (open file, scroll, selection).
+  const [filesUsed, setFilesUsed] = createSignal(false);
+  const [gitUsed, setGitUsed] = createSignal(false);
+  createEffect(() => {
+    if (pane() === 'files') setFilesUsed(true);
+    if (pane() === 'git') setGitUsed(true);
+  });
+  const chatPaths = chatPathHandlers(
+    () => session().cwd,
+    (p) => openInFiles(p.path, p.line, p.col, props.tabKey),
+  );
 
   const c = useConversation(session, () => props.active, props.tabKey);
   const links = useLinks(session);
@@ -75,6 +92,8 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
         state={state()}
         view={view()}
         onView={setView}
+        pane={pane()}
+        onPane={(p) => setPane(props.tabKey, p)}
         meta={c.meta()}
         active={props.active}
         subagents={subagents().length}
@@ -82,20 +101,36 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
         onSubagents={() => setPanel(panel() === undefined ? '' : undefined)}
       />
       <div class="session-body">
+        <div class="ws-chat-wrap" onMouseOver={chatPaths.onMouseOver} onClick={chatPaths.onClick}>
         <Conversation
           c={c}
           session={session()}
           tabKey={props.tabKey}
-          hidden={!props.active || view() === 'terminal'}
+          hidden={!props.active || view() === 'terminal' || pane() !== 'chat'}
           active={props.active}
           links={links()}
           onOpenTerminal={openTerminal}
           onOpenSubagent={(id) => setPanel(id)}
         />
+        </div>
         <Show when={terminalUsed() && session().id} keyed>
-          {(_id) => <TerminalPane session={session()} visible={props.active && view() === 'terminal'} />}
+          {(_id) => <TerminalPane session={session()} visible={props.active && pane() === 'chat' && view() === 'terminal'} />}
         </Show>
-        <Show when={panel() !== undefined && session().id}>
+        <Show when={filesUsed() && session().cwd} keyed>
+          {(cwd) => (
+            <div class="ws-pane" classList={{ hidden: pane() !== 'files' }}>
+              <FilesPane root={cwd} tabKey={props.tabKey} visible={props.active && pane() === 'files'} />
+            </div>
+          )}
+        </Show>
+        <Show when={gitUsed() && session().cwd} keyed>
+          {(cwd) => (
+            <div class="ws-pane" classList={{ hidden: pane() !== 'git' }}>
+              <GitPane root={cwd} tabKey={props.tabKey} visible={props.active && pane() === 'git'} />
+            </div>
+          )}
+        </Show>
+        <Show when={panel() !== undefined && session().id && pane() === 'chat'}>
           <SubagentPanel
             sessionId={session().id}
             cwd={session().cwd}

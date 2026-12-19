@@ -102,13 +102,51 @@ CLI stesse.
 - **Stato in tempo reale**: *Inattivo*, *In lavoro*, *In attesa di te* su ogni sessione e
   scheda, così vedi subito quale ha bisogno di una risposta.
 
-### Due agenti, un solo posto
-- **Claude Code e Codex affiancati**, ognuno con il suo colore, nella stessa lista.
-- **Cambio di agente con passaggio di consegne**: sposta una conversazione da Claude a Codex
-  (o viceversa); GodCLI scrive un riassunto del lavoro fatto finora e avvia l'altro agente con
-  quello, nella stessa cartella.
+### Quattro agenti, un solo posto
+- **Claude Code, Codex, Cursor e OpenCode affiancati**, ognuno con il suo colore, nella stessa
+  lista; un agente non installato mostra il link alla sua pagina ufficiale.
+- **Cambio di agente con passaggio di consegne**: sposta una conversazione da un agente a un
+  altro; GodCLI scrive un riassunto del lavoro fatto finora e avvia l'altro agente con quello,
+  nella stessa cartella.
 - **Pannello Agenti**: vedi quali CLI sono installate e la loro versione, installale o
   aggiornale con un clic, e guarda i modelli offerti da ciascuna.
+- **Account**: più account Claude e Codex, ognuno in una cartella sua; le nuove sessioni
+  partono con quello attivo, quelle vecchie riprendono con l'account con cui sono nate.
+- **Permessi, server MCP e skill** di ogni agente, per te o per un progetto, modificati sul
+  posto senza toccare il resto della configurazione della CLI (resta una copia .bak).
+- **Code Mode** di Claude, per tutte le nuove sessioni o una sessione alla volta, e i **mod**
+  di Claude attivati e disattivati dal pannello.
+- **Server MCP delle sessioni**: ogni sessione può elencare progetti e sessioni, aprirne o
+  avviarne un'altra e consegnarle un messaggio (niente eliminazioni).
+
+### Area di lavoro
+- **File**: l'albero del progetto con un filtro, nuovi file e cartelle, rinomina, Cestino,
+  caricamenti, copia percorso e *Mostra in Esplora risorse*.
+- **Editor**: CodeMirror con i colori della sintassi, Ctrl+S, segno delle modifiche non salvate,
+  avviso se il file cambia sul disco, anteprime di Markdown e immagini. I percorsi nella chat
+  aprono il file alla riga giusta.
+- **Ricerca**: Ctrl+P apre un file per nome, Ctrl+Maiusc+F cerca nel contenuto (con ripgrep se
+  c'è), rispettando .gitignore.
+- **Git**: modifiche con le differenze colorate, prepara, togli, scarta, commit, cronologia a
+  pagine con le differenze di ogni commit, rami, fetch, pull in avanzamento rapido e push (mai
+  forzato). GodCLI non esegue hook di git né comandi presi dalla configurazione del repository.
+
+### Altro nella chat
+- **Messaggi in coda**: scrivi mentre l'agente lavora; i messaggi aspettano sopra il campo, si
+  modificano e si riordinano, e partono in ordine a fine turno. Le bozze ti seguono tra i
+  dispositivi.
+- **Messaggi programmati** per una data e un'ora; uno scaduto mentre GodCLI era chiuso parte
+  all'avvio successivo, segnato come in ritardo.
+- **Domande a lato**: chiedi qualcosa su una sessione senza interromperla; l'agente risponde in
+  sola lettura e la domanda non entra nella conversazione.
+- **Voce**: dettatura e lettura ad alta voce delle risposte con qualsiasi servizio compatibile
+  OpenAI.
+- **Coda dei lavori**: che cosa fa ogni sessione di un progetto e che cosa aspetta te, con pausa
+  e ripresa di ogni compito.
+- **Chiavi API e API per agenti**: i programmi su questo computer possono avviare un messaggio in
+  una sessione e leggerne la risposta. I **webhook** inviano le notifiche, firmate con
+  HMAC-SHA256.
+- **Plugin** installati da un indirizzo git, mostrati in un riquadro isolato, con un loro server.
 
 ### Telefono, notifiche e aggiornamenti
 - **Accesso remoto** tramite un tunnel Cloudflare sul tuo dominio, configurato da un pannello
@@ -132,6 +170,8 @@ CLI stesse.
 | **Schermata iniziale**: ogni progetto e sessione recente. | **Codex** nel tema chiaro, con i passaggi aperti. |
 | ![Tavolozza dei comandi](docs/screenshots/palette.png) | ![Accesso remoto](docs/screenshots/remote.png) |
 | **Tavolozza dei comandi** (Ctrl+K): sessioni, progetti, comandi. | **Accesso remoto**: configurazione del tunnel in tre passaggi. |
+| ![File](docs/screenshots/files.png) | ![Git](docs/screenshots/git.png) |
+| **File**: l'albero del progetto e l'editor. | **Git**: modifiche, cronologia e rami. |
 
 *Le schermate usano progetti inventati.*
 

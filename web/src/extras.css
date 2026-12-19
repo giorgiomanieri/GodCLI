@@ -1,1 +1,99 @@
 /* Styles of the extras block (scheduled and queued messages, side questions, voice, work queue, API keys, more agents). */
+
+/* ---------- Queue and scheduled messages, above the composer ---------- */
+.xq, .xs { display: grid; gap: 4px; margin: 2px 0 6px; padding: 6px var(--s2); border: 1px solid var(--border); border-radius: var(--r); background: var(--surface-2); font-size: var(--fs-sm); }
+.xq-head { display: flex; align-items: center; gap: 6px; color: var(--text-2); font-weight: 600; font-size: var(--fs-xs); }
+.xq-hint { margin-left: auto; font-weight: 400; color: var(--text-3); }
+.xq-error { display: flex; align-items: center; gap: var(--s2); margin: 0 0 4px; padding: 4px var(--s2); border-radius: var(--r-sm); background: var(--danger-soft); color: var(--danger); font-size: var(--fs-xs); }
+.xq-error .icon-btn { margin-left: auto; color: inherit; }
+.xq-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 9.5rem; overflow-y: auto; }
+.xq-item { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.xq-text { flex: 1; min-width: 0; padding: 3px 6px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xq-text:hover { background: var(--surface-3); }
+.xq-edit { flex: 1; min-height: 0; font-size: var(--fs-sm); }
+.xq-actions { display: flex; align-items: center; gap: 2px; flex: none; }
+.xq-actions .icon-btn:disabled { opacity: .35; }
+
+.xs-item { display: flex; align-items: center; gap: var(--s2); min-width: 0; color: var(--text-2); }
+.xs-item > .icon { flex: none; color: var(--accent); }
+.xs-item.late > .icon { color: var(--warning); }
+.xs-item.failed > .icon, .xs-item.failed .xs-when { color: var(--danger); }
+.xs-main { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: var(--s2); }
+.xs-when { flex: none; font-weight: 600; font-size: var(--fs-xs); color: var(--text); }
+.xs-item.late .xs-when { color: var(--warning); white-space: normal; }
+.xs-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.xs-form { flex-direction: column; align-items: stretch; gap: 4px; }
+.xs-form-actions { display: flex; justify-content: flex-end; gap: var(--s2); }
+.xs-pop { bottom: calc(100% + 6px); left: 0; min-width: 18rem; gap: var(--s2); padding: var(--s3); }
+.xs-pop-title { font-size: var(--fs-sm); }
+.xs-pop .btn { align-self: flex-start; }
+
+/* ---------- Voice ---------- */
+.xv-mic.recording { color: var(--danger); background: var(--danger-soft); animation: pulse 1.2s ease-in-out infinite; }
+.xv-speak.on { color: var(--accent); }
+
+/* ---------- Side questions ---------- */
+.xside-body { display: flex; flex-direction: column; gap: var(--s3); }
+.xside-item { display: grid; gap: var(--s2); }
+.xside-q { justify-self: end; max-width: 92%; padding: var(--s2) var(--s3); border-radius: var(--r-lg); background: var(--accent-soft); color: var(--accent-soft-text); }
+.xside-q p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.xside-who { display: block; font-size: var(--fs-xs); font-weight: 600; opacity: .75; }
+.xside-a { display: grid; gap: 4px; padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); font-size: var(--fs-sm); }
+.xside-a .markdown > :first-child { margin-top: 0; }
+.xside-a .markdown > :last-child { margin-bottom: 0; }
+.xside-a .icon-btn { justify-self: start; }
+.xside-form { display: grid; gap: var(--s2); padding: var(--s3); border-top: 1px solid var(--border); }
+.xside-form .btn { justify-self: end; }
+
+/* ---------- Work queue ---------- */
+.xcoda { width: min(100%, 44rem); max-height: 84vh; display: flex; flex-direction: column; }
+.xcoda-body { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: var(--s4); padding: 0 var(--s4) var(--s4); }
+.panel-embedded.xcoda .xcoda-body { padding: 0; }
+.xcoda h3 { display: flex; align-items: center; gap: var(--s2); margin: 0 0 var(--s2); font-size: var(--fs-sm); font-weight: 600; }
+.xcoda-waiting { padding: var(--s3); border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent); border-radius: var(--r); background: var(--warning-soft); }
+.xcoda-waiting h3 > .icon { color: var(--warning); }
+.xcoda-waiting ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.xcoda-waiting li { display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-sm); }
+.xcoda-who { flex: none; max-width: 12rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; color: var(--text-2); }
+.xcoda-project { display: grid; gap: var(--s2); }
+.xcoda-upd { font-weight: 400; font-size: var(--fs-xs); }
+.xcoda-entry { padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); }
+.xcoda-entry-head { display: flex; align-items: baseline; gap: var(--s2); margin-bottom: 4px; font-size: var(--fs-sm); }
+.xcoda-tasks { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.xcoda-task { display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-sm); }
+.xcoda-state { flex: none; min-width: 5.5rem; padding: 1px 8px; border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 600; text-align: center; background: var(--surface-3); color: var(--text-2); }
+.xcoda-task.inCorso .xcoda-state { background: var(--accent-soft); color: var(--accent-soft-text); }
+.xcoda-task.inPausa .xcoda-state { background: var(--warning-soft); color: var(--text); }
+.xcoda-task.inPausa .grow { color: var(--text-3); }
+.xcoda-later { font-size: var(--fs-sm); color: var(--text-2); }
+.xcoda-later summary { cursor: pointer; font-weight: 600; }
+.xcoda-later p { margin: 4px 0 0; }
+
+/* ---------- Settings sections ---------- */
+.xset-title { display: flex; align-items: center; gap: var(--s2); }
+.xset-form { display: grid; gap: var(--s3); margin-top: var(--s3); }
+.xset-left { justify-self: start; }
+.xset-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--s3); }
+.xset-wide { grid-column: span 2; }
+.xset-list { list-style: none; margin: var(--s3) 0 0; padding: 0; display: grid; gap: var(--s2); }
+.xset-item { display: flex; align-items: flex-start; flex-wrap: wrap; gap: var(--s3); padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); }
+.xset-item .field-hint { margin: 2px 0 0; }
+.xset-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
+.xset-url { display: block; max-width: 28rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-xs); }
+.xset-kinds { display: flex; flex-wrap: wrap; gap: var(--s3); }
+.xset-kind { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); }
+.xset-confirm { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--s2); font-size: var(--fs-sm); color: var(--danger); }
+.xset-once .copy-link { margin-top: 4px; }
+
+@media (max-width: 640px) {
+  .xq-hint { display: none; }
+  .xset-wide { grid-column: auto; }
+  .xs-pop { min-width: min(18rem, 86vw); }
+}
+
+/* The side question opened as a window over the session. */
+.side-question-dialog { width: min(640px, 100%); height: min(76vh, 720px); padding: 0; display: flex; }
+.side-question-dialog > .side-panel { flex: 1; min-width: 0; border: 0; }
+.msg-tools { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+/* Room between the API keys and the webhooks in the Integrations tab. */
+.settings-panel .set-section + .set-section { margin-top: var(--s5, 24px); }

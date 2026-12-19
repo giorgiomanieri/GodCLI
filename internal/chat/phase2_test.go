@@ -41,11 +41,11 @@ func TestFindRolloutPicksTheNewSessionInTheFolder(t *testing.T) {
 	write("a.jsonl", "other-folder", "C:/elsewhere")
 	write("b.jsonl", "mine-1", "C:/proj")
 	s := New(Config{CodexHome: home})
-	if _, id := s.findRollout("C:\\proj", now.Add(-time.Second)); id != "mine-1" {
+	if _, id := s.findRollout("", "C:\\proj", now.Add(-time.Second)); id != "mine-1" {
 		t.Fatalf("found %q", id)
 	}
 	s.running[key{"codex", "mine-1"}] = &live{}
-	if _, id := s.findRollout("C:/proj", now.Add(-time.Second)); id != "" {
+	if _, id := s.findRollout("", "C:/proj", now.Add(-time.Second)); id != "" {
 		t.Fatalf("a session already running was taken again: %q", id)
 	}
 }

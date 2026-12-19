@@ -26,6 +26,7 @@ import (
 	"github.com/giorgiomanieri/godcli/internal/config"
 	"github.com/giorgiomanieri/godcli/internal/desktop"
 	"github.com/giorgiomanieri/godcli/internal/hookcli"
+	"github.com/giorgiomanieri/godcli/internal/mcpsessions"
 	"github.com/giorgiomanieri/godcli/internal/phones"
 	"github.com/giorgiomanieri/godcli/internal/remote"
 	"github.com/giorgiomanieri/godcli/internal/server"
@@ -44,6 +45,10 @@ func main() {
 	// "godcli hook" is what Claude Code runs for GodCLI's hooks: nothing else starts.
 	if len(os.Args) > 1 && os.Args[1] == "hook" {
 		hookcli.Main()
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == mcpsessions.Subcommand {
+		mcpsessions.Main()
 		return
 	}
 	serverOnly := flag.Bool("server", false, "run the server without opening the window")

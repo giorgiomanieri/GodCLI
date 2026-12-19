@@ -24,6 +24,9 @@ import (
 type Roots struct {
 	ClaudeProjects string // ~/.claude/projects
 	CodexSessions  string // ~/.codex/sessions
+	// Mirrors holds GodCLI's mirrors of the sessions kept in a database (Cursor,
+	// OpenCode): <Mirrors>/<provider>/<session>.jsonl.
+	Mirrors string
 }
 
 // DefaultRoots follows CLAUDE_CONFIG_DIR and CODEX_HOME like the CLIs do.
@@ -69,12 +72,17 @@ type Project struct {
 	Archived     bool   `json:"archived"`
 
 	pinnedAt int64
+	// added: a folder added by hand (it is listed with no sessions too).
+	added bool
 }
 
 // Catalog is the index of sessions and the cache of opened transcripts.
 type Catalog struct {
 	db    *sql.DB
 	roots Roots
+	// extra gives more roots to scan: the folders of the other accounts.
+	extraMu sync.Mutex
+	extra   func() []Roots
 
 	scanMu sync.Mutex
 
@@ -185,7 +193,54 @@ func (c *Catalog) Run(ctx context.Context, interval time.Duration) {
 	}
 }
 
+// SetExtraRoots adds folders to scan besides the default ones (the accounts
+// GodCLI keeps in profiles); f is called at each scan.
+func (c *Catalog) SetExtraRoots(f func() []Roots) {
+	c.extraMu.Lock()
+	c.extra = f
+	c.extraMu.Unlock()
+}
+
+// allRoots are the default roots, then the extra ones.
+func (c *Catalog) allRoots() []Roots {
+	c.extraMu.Lock()
+	f := c.extra
+	roots := c.roots
+	c.extraMu.Unlock()
+	out := []Roots{roots}
+	if f != nil {
+		out = append(out, f()...)
+	}
+	return out
+}
+
+// rootFor is the transcript folder of provider ("claude" or "codex") that holds path.
+func (c *Catalog) rootFor(provider transcript.Provider, path string) string {
+	var first string
+	for i, r := range c.allRoots() {
+		root := r.ClaudeProjects
+		if provider == transcript.ProviderCodex {
+			root = r.CodexSessions
+		}
+		if i == 0 {
+			first = root
+		}
+		if root != "" && inside(root, path) {
+			return root
+		}
+	}
+	return first
+}
+
 func (c *Catalog) walk() []found {
+	var out []found
+	for _, r := range c.allRoots() {
+		out = append(out, walkRoots(r)...)
+	}
+	return out
+}
+
+func walkRoots(roots Roots) []found {
 	var out []found
 	add := func(path string, provider transcript.Provider) {
 		info, err := os.Stat(path)
@@ -195,24 +250,38 @@ func (c *Catalog) walk() []found {
 	}
 	// Claude: <projects>/<encoded folder>/<session>.jsonl. Subagent transcripts
 	// live deeper (<session>/subagents/) and belong to their session.
-	if dirs, err := os.ReadDir(c.roots.ClaudeProjects); err == nil {
+	if dirs, err := os.ReadDir(roots.ClaudeProjects); roots.ClaudeProjects != "" && err == nil {
 		for _, d := range dirs {
 			if !d.IsDir() {
 				continue
 			}
-			entries, err := os.ReadDir(filepath.Join(c.roots.ClaudeProjects, d.Name()))
+			entries, err := os.ReadDir(filepath.Join(roots.ClaudeProjects, d.Name()))
 			if err != nil {
 				continue
 			}
 			for _, e := range entries {
 				if !e.IsDir() && strings.HasSuffix(e.Name(), ".jsonl") {
-					add(filepath.Join(c.roots.ClaudeProjects, d.Name(), e.Name()), transcript.ProviderClaude)
+					add(filepath.Join(roots.ClaudeProjects, d.Name(), e.Name()), transcript.ProviderClaude)
 				}
 			}
 		}
 	}
+	for _, p := range []transcript.Provider{transcript.ProviderCursor, transcript.ProviderOpenCode} {
+		if roots.Mirrors == "" {
+			break
+		}
+		entries, _ := os.ReadDir(filepath.Join(roots.Mirrors, string(p)))
+		for _, e := range entries {
+			if !e.IsDir() && strings.HasSuffix(e.Name(), ".jsonl") {
+				add(filepath.Join(roots.Mirrors, string(p), e.Name()), p)
+			}
+		}
+	}
 	// Codex: <sessions>/YYYY/MM/DD/rollout-*.jsonl.
-	_ = filepath.WalkDir(c.roots.CodexSessions, func(path string, d fs.DirEntry, err error) error {
+	if roots.CodexSessions == "" {
+		return out
+	}
+	_ = filepath.WalkDir(roots.CodexSessions, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil
 		}
@@ -233,7 +302,7 @@ func (c *Catalog) Projects(ctx context.Context) ([]Project, error) {
 	}
 	out := []Project{}
 	for _, p := range all {
-		if !p.Archived && p.Sessions > 0 {
+		if !p.Archived && (p.Sessions > 0 || p.added) {
 			out = append(out, p)
 		}
 	}
@@ -284,7 +353,18 @@ func (c *Catalog) projectRows(ctx context.Context, path string) ([]Project, erro
 		}
 		out = append(out, p)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	have := make(map[string]bool, len(out))
+	for _, p := range out {
+		have[p.Path] = true
+	}
+	added, err := c.addedProjects(ctx, path, have)
+	if err != nil {
+		return nil, err
+	}
+	return append(out, added...), nil
 }
 
 // sessionSelect reads sessions with what the user chose for them; the plain columns come from
@@ -455,4 +535,23 @@ func boolInt(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+// KnownFolder reports whether sessions ran in folder (archived ones too):
+// the projects GodCLI knows. Case is ignored on Windows.
+func (c *Catalog) KnownFolder(ctx context.Context, folder string) bool {
+	var one int
+	q := "SELECT 1 FROM transcripts WHERE cwd = ? LIMIT 1"
+	if filepath.Separator == '\\' {
+		q = "SELECT 1 FROM transcripts WHERE cwd = ? COLLATE NOCASE LIMIT 1"
+	}
+	if c.db.QueryRowContext(ctx, q, folder).Scan(&one) == nil {
+		return true
+	}
+	// The same folder written with a trailing separator.
+	alt := strings.TrimRight(folder, "\\/")
+	if alt == folder {
+		alt = folder + string(filepath.Separator)
+	}
+	return c.db.QueryRowContext(ctx, q, alt).Scan(&one) == nil
 }

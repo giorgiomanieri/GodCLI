@@ -15,6 +15,8 @@ import { closePalette, drawerOpen, help, narrow, openPalette, openSessionById, p
 import { TabBar } from '@/TabBar';
 import { activeKey, closeTab, cycleTab, jumpTab, moveSession, tabKeys, tabs } from '@/tabs';
 import { useTerminalEvents } from '@/terminals';
+import { WorkspaceDialogHost } from '@/WorkspaceDialogs';
+import { sendRequest, setPane, type Pane } from '@/workspaceState';
 
 /** The signed-in screen: where (projects and sessions) on the left, the session in the centre. */
 export function Workspace() {
@@ -66,6 +68,25 @@ export function Workspace() {
     }
     // Inside the terminal every other key belongs to the CLI.
     if (e.target instanceof HTMLElement && e.target.closest('.xterm')) return;
+    // A session's views: Alt+1 Chat, Alt+2 File, Alt+3 Git; Ctrl+P a file, Ctrl+Shift+F search in files.
+    const tab = activeKey();
+    const hasFolder = !!tabs().find((x) => x.key === tab)?.session.cwd;
+    const paneKey = /^Digit([123])$/.exec(e.code)?.[1];
+    if (e.altKey && !mod && !e.shiftKey && paneKey && tab && hasFolder) {
+      e.preventDefault();
+      setPane(tab, (['chat', 'files', 'git'] as Pane[])[Number(paneKey) - 1]);
+      return;
+    }
+    if (mod && !e.altKey && !e.shiftKey && key === 'p' && tab && hasFolder) {
+      e.preventDefault();
+      sendRequest(tab, { kind: 'quickOpen' });
+      return;
+    }
+    if (mod && !e.altKey && e.shiftKey && key === 'f' && tab && hasFolder) {
+      e.preventDefault();
+      sendRequest(tab, { kind: 'search' });
+      return;
+    }
     if (mod && !e.shiftKey && !e.altKey && key === 'k') {
       e.preventDefault();
       if (palette()) closePalette();
@@ -116,6 +137,7 @@ export function Workspace() {
         <ShortcutSheet />
       </Show>
       <DialogHost />
+      <WorkspaceDialogHost />
     </div>
   );
 }

@@ -4,7 +4,8 @@ import { agentFor, agents, agentsError, agentsLoading, choiceFor, choiceText, ef
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { usePopover } from '@/popover';
-import { otherProvider, providerLabel, type ModelChoice, type ModelInfo, type Provider } from '@/types';
+import { openExternal } from '@/remote';
+import { otherProvider, providerLabel, switchTargets, type ModelChoice, type ModelInfo, type Provider } from '@/types';
 
 /**
  * The model and effort for the CLI's start, and the way to another agent: its
@@ -31,9 +32,9 @@ export function ModelPicker(props: {
   };
   const label = () => (props.running ? props.fixed || t('picker.inUse') : choiceText(props.provider, choice()));
   const pick = (m: ModelInfo) => setModel(props.provider, m.id);
-  const pickOther = (m: ModelInfo) => {
+  const pickOther = (to: Provider, m: ModelInfo) => {
     pop.close(false);
-    props.onOtherAgent(other(), choiceFor(other(), m.id));
+    props.onOtherAgent(to, choiceFor(to, m.id));
   };
   const current = () => agentFor(props.provider)?.models.find((m) => m.id === choice().model);
 
@@ -102,29 +103,47 @@ export function ModelPicker(props: {
               </>
             )}
           </Show>
-          <div class="menu-sep" role="separator" />
-          <div class="menu-section">
-            <Icon name="swap" size={13} /> {props.exists ? t('common.switchTo', { agent: providerLabel[other()] }) : providerLabel[other()]}
-          </div>
-          <Show when={agentFor(other())} fallback={<AgentsState />}>
-            {(agent) => (
-              <Show when={agent().installed} fallback={<p class="menu-note">{t('picker.notInstalled', { agent: providerLabel[other()] })}</p>}>
-                <For each={agent().models}>
-                  {(m) => (
-                    <button type="button" role="menuitem" data-item class="menu-item" onClick={() => pickOther(m)}>
-                      <span class="dot-slot">
-                        <span class={'dot ' + other()} aria-hidden="true" />
-                      </span>
-                      <span class="grow">{m.label || m.id}</span>
-                      <Show when={props.exists}>
-                        <Icon name="chevron" size={13} class="menu-hint" />
-                      </Show>
-                    </button>
+          <For each={switchTargets(props.provider)}>
+            {(to) => (
+              <>
+                <div class="menu-sep" role="separator" />
+                <div class="menu-section">
+                  <Icon name="swap" size={13} /> {props.exists ? t('common.switchTo', { agent: providerLabel[to] }) : providerLabel[to]}
+                </div>
+                <Show when={agentFor(to)} fallback={<AgentsState />}>
+                  {(agent) => (
+                    <Show
+                      when={agent().installed}
+                      fallback={
+                        <p class="menu-note">
+                          {t('picker.notInstalled', { agent: providerLabel[to] })}{' '}
+                          <Show when={agent().installUrl}>
+                            <button type="button" class="link-btn" data-item onClick={() => openExternal(agent().installUrl)}>
+                              {t('more.installPage')}
+                            </button>
+                          </Show>
+                        </p>
+                      }
+                    >
+                      <For each={agent().models}>
+                        {(m) => (
+                          <button type="button" role="menuitem" data-item class="menu-item" onClick={() => pickOther(to, m)}>
+                            <span class="dot-slot">
+                              <span class={'dot ' + to} aria-hidden="true" />
+                            </span>
+                            <span class="grow">{m.label || m.id}</span>
+                            <Show when={props.exists}>
+                              <Icon name="chevron" size={13} class="menu-hint" />
+                            </Show>
+                          </button>
+                        )}
+                      </For>
+                    </Show>
                   )}
-                </For>
-              </Show>
+                </Show>
+              </>
             )}
-          </Show>
+          </For>
         </div>
       </Show>
     </div>

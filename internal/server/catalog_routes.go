@@ -34,7 +34,7 @@ func (c *catalogRoutes) register(mux *http.ServeMux) {
 
 // knownProvider is a provider whose sessions the catalog lists.
 func knownProvider(p string) bool {
-	return p == string(transcript.ProviderClaude) || p == string(transcript.ProviderCodex)
+	return p == string(transcript.ProviderClaude) || p == string(transcript.ProviderCodex) || transcript.IsMirrored(transcript.Provider(p))
 }
 
 func (c *catalogRoutes) patchProject(w http.ResponseWriter, r *http.Request) {

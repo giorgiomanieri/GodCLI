@@ -9,9 +9,9 @@ export type Project = {
   archived?: boolean;
 };
 
-export type Provider = 'claude' | 'codex';
+export type Provider = 'claude' | 'codex' | 'cursor' | 'opencode';
 
-export const PROVIDERS: Provider[] = ['claude', 'codex'];
+export const PROVIDERS: Provider[] = ['claude', 'codex', 'cursor', 'opencode'];
 
 export type Session = {
   provider: Provider;
@@ -109,9 +109,15 @@ export type SendResult = { provider: Provider; sessionId: string; terminalId: st
 /** One terminal of the server, as GET and POST /api/terminals give it. */
 export type TerminalInfo = { id: string; kind: string; dir: string; exited: boolean };
 
-export const providerLabel: Record<Provider, string> = { claude: 'Claude', codex: 'Codex' };
+export const providerLabel: Record<Provider, string> = { claude: 'Claude', codex: 'Codex', cursor: 'Cursor', opencode: 'OpenCode' };
 
 export const otherProvider = (p: Provider): Provider => (p === 'claude' ? 'codex' : 'claude');
+
+/** The agents a conversation with p can move to, the usual one first. */
+export const switchTargets = (p: Provider): Provider[] => [otherProvider(p), ...PROVIDERS.filter((x) => x !== p && x !== otherProvider(p))];
+
+/** Agents run one process per message (Cursor, OpenCode): no terminal, no /clear. */
+export const isPerTurn = (p: Provider): boolean => p === 'cursor' || p === 'opencode';
 
 /** A model an agent offers, as GET /api/agents gives it. */
 export type ModelInfo = { id: string; label: string; efforts: string[]; defaultEffort: string };
@@ -125,6 +131,10 @@ export type AgentInfo = {
   updateAvailable: boolean;
   models: ModelInfo[];
   defaultModel: string;
+  /** The official page to install the CLI from. */
+  installUrl: string;
+  /** One process per message (Cursor, OpenCode). */
+  perTurn: boolean;
 };
 
 /** The model and effort a CLI is started with; empty strings leave the CLI's defaults. */

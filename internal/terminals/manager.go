@@ -46,6 +46,12 @@ type Request struct {
 	Model, Effort string
 	// Update runs the CLI's own updater ("claude update", "codex update") instead of a session.
 	Update bool
+	// MCPConfig is a file passed to claude --mcp-config; CodexConfig are "key=value"
+	// overrides passed to codex as -c. Both are set by GodCLI, never by the API.
+	MCPConfig string
+	// SystemPromptFile is added to Claude's system prompt (claude --append-system-prompt-file).
+	SystemPromptFile string
+	CodexConfig      []string
 	// Env is added to the program's environment.
 	Env        []string
 	Cols, Rows uint16
@@ -115,7 +121,7 @@ func (m *Manager) Start(req Request) (*Terminal, error) {
 
 	var env []string
 	if len(req.Env) > 0 {
-		env = append(os.Environ(), req.Env...)
+		env = mergeEnv(os.Environ(), req.Env)
 	}
 	term, err := pty.Start(pty.Options{Command: command, Args: args, Dir: req.Dir, Env: env, Cols: req.Cols, Rows: req.Rows})
 	if err != nil {
@@ -215,6 +221,12 @@ func (m *Manager) commandFor(req Request) (string, []string, error) {
 		if req.Settings != "" {
 			args = append(args, "--settings", req.Settings)
 		}
+		if req.SystemPromptFile != "" {
+			args = append(args, "--append-system-prompt-file", req.SystemPromptFile)
+		}
+		if req.MCPConfig != "" {
+			args = append(args, "--mcp-config", req.MCPConfig)
+		}
 		if req.Model != "" {
 			args = append(args, "--model", req.Model)
 		}
@@ -239,6 +251,9 @@ func (m *Manager) commandFor(req Request) (string, []string, error) {
 		}
 		if req.Effort != "" {
 			args = append(args, "-c", "model_reasoning_effort="+req.Effort)
+		}
+		for _, kv := range req.CodexConfig {
+			args = append(args, "-c", kv)
 		}
 		return path, args, nil
 	case Shell:

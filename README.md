@@ -97,12 +97,47 @@ the CLIs themselves.
 - **Live status**: *Idle*, *Working*, *Waiting for you* on every session and tab, so you see
   at a glance which one needs an answer.
 
-### Two agents, one place
-- **Claude Code and Codex side by side**, each with its colour, in the same list.
-- **Switch agent with handoff**: move a conversation from Claude to Codex (or back); GodCLI
+### Four agents, one place
+- **Claude Code, Codex, Cursor and OpenCode side by side**, each with its colour, in the same
+  list; an agent that is not installed shows a link to its official page.
+- **Switch agent with handoff**: move a conversation from one agent to another; GodCLI
   writes a summary of the work so far and starts the other agent with it, in the same folder.
 - **Agents panel**: see which CLIs are installed and their version, install or update them
   with one click, and see the models each one offers.
+- **Accounts**: several Claude and Codex accounts, each in a folder of its own; new sessions
+  start with the active one, old ones resume with the account they began in.
+- **Permissions, MCP servers and skills** of each agent, for you or for one project, edited
+  in place without touching the rest of the CLI's configuration (a .bak copy is kept).
+- **Code Mode** for Claude, for every new session or one session at a time, and Claude
+  **mods** turned on and off from the panel.
+- **Sessions MCP server**: every session can list projects and sessions, open or start
+  another one and hand it a message (no deletions).
+
+### Workspace
+- **Files**: the project tree with a filter, new files and folders, rename, Recycle Bin,
+  uploads, copy path and *Show in Explorer*.
+- **Editor**: CodeMirror with syntax colours, Ctrl+S, unsaved marks, conflict warnings when
+  the file changes on disk, Markdown and image previews. Paths in the chat open the file at
+  the right line.
+- **Search**: Ctrl+P opens a file by name, Ctrl+Shift+F searches the contents (ripgrep when
+  installed), respecting .gitignore.
+- **Git**: changes with coloured diffs, stage, unstage, discard, commit, paged history with
+  each commit's diff, branches, fetch, fast-forward pull and push (never forced). GodCLI runs
+  no git hooks and no command from the repository's own config.
+
+### More in the chat
+- **Queued messages**: write while the agent works; messages wait above the box, can be
+  edited and reordered, and go in order when the turn ends. Drafts follow you between devices.
+- **Scheduled messages** for a date and time; one due while GodCLI was closed goes at the
+  next start, marked as late.
+- **Side questions**: ask something about a session without interrupting it; the agent
+  answers read-only and the question stays out of the conversation.
+- **Voice**: dictation and reading answers aloud through any OpenAI-compatible service.
+- **Work queue**: what every session of a project is doing and what waits for you, with
+  pause and resume of each task.
+- **API keys and agent API**: programs on this computer can start a message in a session and
+  read its answer. **Webhooks** send notifications, signed with HMAC-SHA256.
+- **Plugins** installed from a git address, shown in a sandboxed frame, with their own server.
 
 ### Phone, notifications and updates
 - **Remote access** through a Cloudflare tunnel on your own domain, set up from a panel in
@@ -125,6 +160,8 @@ the CLIs themselves.
 | **Home**: every project and recent session. | **Codex** in the light theme, with its steps opened. |
 | ![Command palette](docs/screenshots/palette.png) | ![Remote access](docs/screenshots/remote.png) |
 | **Command palette** (Ctrl+K): sessions, projects, commands. | **Remote access**: tunnel set-up in three steps. |
+| ![Files](docs/screenshots/files.png) | ![Git](docs/screenshots/git.png) |
+| **Files**: the project tree and the editor. | **Git**: changes, history and branches. |
 
 *The screenshots use made-up projects.*
 

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"mime"
 	"net/http"
 	"time"
 
@@ -44,12 +45,13 @@ func (c *chatRoutes) send(w http.ResponseWriter, r *http.Request) {
 		Model     string   `json:"model"`
 		Effort    string   `json:"effort"`
 		HandoffID string   `json:"handoffId"`
+		CodeMode  *bool    `json:"codeMode"`
 	}
 	if !readJSON(w, r, &body, 2<<20) {
 		return
 	}
 	id, term, err := c.svc.Send(r.Context(), chat.SendRequest{Provider: body.Provider, SessionID: body.SessionID, Cwd: body.Cwd,
-		Text: body.Text, Images: body.Images, Model: body.Model, Effort: body.Effort, HandoffID: body.HandoffID})
+		Text: body.Text, Images: body.Images, Model: body.Model, Effort: body.Effort, HandoffID: body.HandoffID, CodeMode: body.CodeMode})
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -256,6 +258,10 @@ func (c *chatRoutes) hook(w http.ResponseWriter, r *http.Request) {
 	token := r.Header.Get(hookcli.TokenHeader)
 	if !isLoopback(r) || subtle.ConstantTimeCompare([]byte(token), []byte(c.svc.HookToken())) != 1 {
 		writeError(w, http.StatusForbidden, "forbidden")
+		return
+	}
+	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
+		writeError(w, http.StatusUnsupportedMediaType, "the body must be sent as application/json")
 		return
 	}
 	raw, err := io.ReadAll(io.LimitReader(r.Body, 8<<20))

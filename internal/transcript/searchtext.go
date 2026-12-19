@@ -65,7 +65,9 @@ func SearchText(path string, provider Provider, sessionID string, maxBytes int) 
 			ix.provider = detectProvider(data)
 		}
 		var texts []string
-		if ix.provider == ProviderCodex {
+		if IsMirrored(ix.provider) {
+			texts = mirrorSearchText(data)
+		} else if ix.provider == ProviderCodex {
 			texts = codexSearchText(data, sessionID)
 		} else {
 			texts = claudeSearchText(data, sessionID)

@@ -1,0 +1,90 @@
+package mcpsessions
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/giorgiomanieri/godcli/internal/hookcli"
+)
+
+// ServerName is the name the CLIs know the server by (Codex's keys take no hyphen).
+const (
+	ServerName      = "godcli-sessions"
+	codexServerName = "godcli_sessions"
+	// Subcommand is the argument that runs the server: "godcli mcp-sessions".
+	Subcommand = "mcp-sessions"
+)
+
+// ClaudeConfig is the file passed to claude --mcp-config. Claude Code gives its
+// stdio servers its own environment, so the GODCLI_ variables reach the server.
+func ClaudeConfig(exe string) []byte {
+	out, _ := json.MarshalIndent(map[string]any{"mcpServers": map[string]any{
+		ServerName: map[string]any{"type": "stdio", "command": exe, "args": []string{Subcommand}},
+	}}, "", "  ")
+	return out
+}
+
+// WriteClaudeConfig writes ClaudeConfig to dir and returns its path.
+func WriteClaudeConfig(dir, exe string) (string, error) {
+	path := filepath.Join(dir, "mcp-sessions.json")
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, ClaudeConfig(exe), 0o600); err != nil {
+		return "", err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		os.Remove(tmp)
+		return "", err
+	}
+	return path, nil
+}
+
+// CodexConfig are the "key=value" overrides passed to codex as -c. Codex gives
+// a stdio server only the variables named in env_vars.
+func CodexConfig(exe string) []string {
+	p := "mcp_servers." + codexServerName + "."
+	return []string{
+		p + "command=" + tomlString(exe),
+		p + "args=" + tomlArray([]string{Subcommand}),
+		p + "env_vars=" + tomlArray([]string{hookcli.EnvURL, hookcli.EnvToken, hookcli.EnvTerminalID}),
+		// open_session may wait up to a minute for the other session to start.
+		p + "tool_timeout_sec=90",
+	}
+}
+
+// tomlString is s as a TOML basic string.
+func tomlString(s string) string {
+	var b strings.Builder
+	b.WriteByte('"')
+	for _, r := range s {
+		switch {
+		case r == '"':
+			b.WriteString("\\\"")
+		case r == '\\':
+			b.WriteString("\\\\")
+		case r == '\n':
+			b.WriteString("\\n")
+		case r == '\r':
+			b.WriteString("\\r")
+		case r == '\t':
+			b.WriteString("\\t")
+		case r < 0x20 || r == 0x7f:
+			b.WriteString("\\u00")
+			b.WriteByte("0123456789abcdef"[r>>4])
+			b.WriteByte("0123456789abcdef"[r&0xf])
+		default:
+			b.WriteRune(r)
+		}
+	}
+	b.WriteByte('"')
+	return b.String()
+}
+
+func tomlArray(items []string) string {
+	parts := make([]string, len(items))
+	for i, s := range items {
+		parts[i] = tomlString(s)
+	}
+	return "[" + strings.Join(parts, ", ") + "]"
+}

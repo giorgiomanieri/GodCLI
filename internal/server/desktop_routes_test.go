@@ -69,6 +69,9 @@ func call(h http.Handler, c *http.Cookie, method, path, body, remote string) *ht
 	req.Host = "127.0.0.1:3021"
 	req.RemoteAddr = remote
 	req.Header.Set("Origin", "http://127.0.0.1:3021")
+	if method != http.MethodGet && method != http.MethodHead {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	if c != nil {
 		req.AddCookie(c)
 	}

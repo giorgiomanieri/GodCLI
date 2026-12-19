@@ -1,5 +1,6 @@
 import * as agentcfg from './ext/agentcfg';
 import * as extras from './ext/extras';
+import * as more from './ext/more';
 import * as workspace from './ext/workspace';
 import type { BaseDict, Dict } from './it';
 
@@ -426,6 +427,15 @@ const base: BaseDict = {
   'settings.tab.remote': 'Remote access',
   'settings.tab.language': 'Language',
   'settings.tab.desktop': 'Desktop',
+  'settings.tab.voice': "Voice",
+  'settings.tab.integrations': "Integrations",
+  'settings.tab.plugins': "Plugins",
+  'palette.openPlugin': "Open {name}",
+  'palette.plugins': "Plugins",
+  'palette.sideQuestion': "Side question…",
+  'palette.sideQuestionDetail': "Ask about the session without interrupting it",
+  'palette.workQueue': "Work queue",
+  'palette.workQueueDetail': "What the sessions are doing and what waits for you",
   'settings.tab.about': 'About',
   'settings.saveFailed': 'Could not save the settings on the server: {error}. The choice stays on this device.',
   'settings.loadFailed': 'Could not read the settings from the server: {error}',
@@ -502,4 +512,4 @@ const base: BaseDict = {
   'about.license': 'AGPL-3.0 licence',
 };
 
-export const en: Dict = { ...base, ...workspace.en, ...agentcfg.en, ...extras.en };
+export const en: Dict = { ...base, ...workspace.en, ...agentcfg.en, ...extras.en, ...more.en };

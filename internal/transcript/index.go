@@ -265,7 +265,9 @@ func (ix *Index) addLine(off int64, l lineRead) {
 			ix.provider = detectProvider(data)
 		}
 		before := len(ix.results)
-		if ix.provider == ProviderCodex {
+		if IsMirrored(ix.provider) {
+			ix.classifyMirror(data, &r)
+		} else if ix.provider == ProviderCodex {
 			ix.classifyCodex(data, &r)
 		} else {
 			ix.classifyClaude(data, &r)
@@ -279,6 +281,9 @@ func (ix *Index) addLine(off int64, l lineRead) {
 
 // detectProvider tells a Codex rollout (first line is session_meta) from a Claude transcript.
 func detectProvider(first []byte) Provider {
+	if p := mirrorProvider(first); p != "" {
+		return p
+	}
 	typ := ""
 	eachField(first, func(k, v []byte) bool {
 		if string(k) == "type" {

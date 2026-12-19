@@ -246,6 +246,7 @@ export function Conversation(props: {
           <PermissionDock requests={c.permissions()} active={props.active} onRespond={c.answer} />
           <Show when={tab()?.handoff}>{(h) => <HandoffChip handoff={h()} onDiscard={() => updateTab(props.tabKey, { handoff: undefined })} />}</Show>
           <Composer
+            sessionId={props.session.id || undefined}
             sessionKey={sessionKey()}
             inputId={'composer-' + props.tabKey}
             provider={props.session.provider}

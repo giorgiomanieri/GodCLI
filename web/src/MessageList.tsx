@@ -9,6 +9,7 @@ import { MessageImages } from '@/MessageImages';
 import { SubagentThread } from '@/SubagentThread';
 import { toolLabel } from '@/tools';
 import type { Message } from '@/types';
+import { SpeakButton } from '@/ComposerExtras';
 
 /** Where the messages belong: the folder for short paths, the session for its subagents. */
 export type ListContext = { cwd: string; sessionId?: string; onOpenSubagent?: (agentId: string) => void };
@@ -166,7 +167,10 @@ function MessageView(props: { message: Message }) {
         {/* sanitized by DOMPurify in renderMarkdown */}
         <div class="msg assistant markdown" classList={{ error: !!m().isError }} innerHTML={renderMarkdown(m().content ?? '')} />
         <MessageImages images={m().images} />
-        <UsageLine usage={m().responseUsage} />
+        <div class="msg-tools">
+          <SpeakButton id={m().id} text={m().content ?? ''} />
+          <UsageLine usage={m().responseUsage} />
+        </div>
       </Match>
     </Switch>
   );

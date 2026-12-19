@@ -3,7 +3,7 @@ import { refreshCatalog } from '@/catalog';
 import { ago, folderName } from '@/format';
 import { fuzzy } from '@/fuzzy';
 import type { IconName } from '@/icons';
-import { canClear, canSwitch, openAgents, openArchived, openRemote, openSettings, requestClear, requestSwitch } from '@/dialogs';
+import { canClear, canSwitch, openDialog, openAgents, openArchived, openRemote, openSettings, requestClear, requestSwitch } from '@/dialogs';
 import { archiveSession, liveSession, pinSession, requestRename } from '@/sessionActions';
 import { controls, goHome, logout, openPalette, session, setHelp, startNew, toggleSidebar, toggleView, view } from '@/store';
 import { activeKey, closeTab, tabs } from '@/tabs';
@@ -46,6 +46,11 @@ export function actionItems(): PaletteItem[] {
     items.push({ id: 'a:clear', section: act, label: t('common.clearContext'), detail: t('palette.clearDetail'), icon: 'eraser', shortcut: '/clear', run: () => requestClear(key) });
   if (s && canSwitch(key))
     items.push({ id: 'a:switch', section: act, label: t('palette.switchTo', { agent: providerLabel[otherProvider(s.provider)] }), detail: t('palette.switchDetail'), icon: 'swap', run: () => requestSwitch(key) });
+  if (s?.id) {
+    const sid = s.id;
+    items.push({ id: 'a:side', section: act, label: t('palette.sideQuestion'), detail: t('palette.sideQuestionDetail'), icon: 'chat', run: () => openDialog({ kind: 'sideQuestion', provider: s.provider, sessionId: sid }) });
+  }
+  items.push({ id: 'a:queue', section: act, label: t('palette.workQueue'), detail: t('palette.workQueueDetail'), icon: 'list', run: () => openDialog({ kind: 'workQueue' }) });
   if (s?.id) {
     const live = liveSession(s);
     items.push(

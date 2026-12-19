@@ -32,6 +32,23 @@ type Agent struct {
 	UpdateAvailable bool    `json:"updateAvailable"`
 	Models          []Model `json:"models"`
 	DefaultModel    string  `json:"defaultModel"`
+	// InstallURL is the official page to install the CLI from.
+	InstallURL string `json:"installUrl"`
+	// PerTurn: the CLI runs one process per message (no terminal, no /clear, no CLI update from GodCLI).
+	PerTurn bool `json:"perTurn"`
+}
+
+// Providers are the agents GodCLI knows, in the order the interface shows them.
+var Providers = []string{"claude", "codex", "cursor", "opencode"}
+
+// binaries are the programs the agents are installed as.
+var binaries = map[string]string{"claude": "claude", "codex": "codex", "cursor": "cursor-agent", "opencode": "opencode"}
+
+var installURLs = map[string]string{
+	"claude":   "https://docs.anthropic.com/en/docs/claude-code/setup",
+	"codex":    "https://developers.openai.com/codex/cli",
+	"cursor":   "https://cursor.com/cli",
+	"opencode": "https://opencode.ai/docs",
 }
 
 var claudeEfforts = []string{"low", "medium", "high", "xhigh", "max"}
@@ -50,7 +67,7 @@ var claudeModels = []Model{
 }
 
 // npm packages the CLIs are published as, for the latest version.
-var packages = map[string]string{"claude": "@anthropic-ai/claude-code", "codex": "@openai/codex"}
+var packages = map[string]string{"claude": "@anthropic-ai/claude-code", "codex": "@openai/codex", "opencode": "opencode-ai"}
 
 // Service caches what is slow to learn: versions for a minute, the latest releases for an hour.
 type Service struct {
@@ -62,6 +79,8 @@ type Service struct {
 	mu      sync.Mutex
 	version map[string]cached
 	latest  map[string]cached
+	// openCodeModels caches "opencode models".
+	openCodeModels cachedModels
 }
 
 type cached struct {
@@ -81,11 +100,11 @@ func New() *Service {
 		version: map[string]cached{}, latest: map[string]cached{}}
 }
 
-// List returns both agents.
+// List returns every agent.
 func (s *Service) List(ctx context.Context) []Agent {
-	out := make([]Agent, 2)
+	out := make([]Agent, len(Providers))
 	var wg sync.WaitGroup
-	for i, p := range []string{"claude", "codex"} {
+	for i, p := range Providers {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -97,15 +116,23 @@ func (s *Service) List(ctx context.Context) []Agent {
 }
 
 func (s *Service) agent(ctx context.Context, provider string) Agent {
-	a := Agent{Provider: provider}
+	a := Agent{Provider: provider, InstallURL: installURLs[provider], PerTurn: provider == "cursor" || provider == "opencode"}
 	a.Version = s.installedVersion(ctx, provider)
 	a.Installed = a.Version != ""
-	a.Latest = s.latestVersion(ctx, provider)
-	a.UpdateAvailable = a.Installed && a.Latest != "" && newer(a.Latest, a.Version)
-	if provider == "claude" {
+	if packages[provider] != "" {
+		a.Latest = s.latestVersion(ctx, provider)
+	}
+	// GodCLI updates only the CLIs it can update in a terminal.
+	a.UpdateAvailable = !a.PerTurn && a.Installed && a.Latest != "" && newer(a.Latest, a.Version)
+	switch provider {
+	case "claude":
 		a.Models = claudeModels
-	} else {
+	case "codex":
 		a.Models, a.DefaultModel = s.codexModels()
+	case "cursor":
+		a.Models, a.DefaultModel = cursorModels, "auto"
+	case "opencode":
+		a.Models, a.DefaultModel = s.openCodeList(ctx, a.Installed)
 	}
 	return a
 }
@@ -127,7 +154,7 @@ func (s *Service) installedVersion(ctx context.Context, provider string) string 
 		return c.value
 	}
 	v := ""
-	if path, err := s.lookPath(provider); err == nil {
+	if path, err := s.lookPath(binaries[provider]); err == nil {
 		ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 		defer cancel()
 		cmd := exec.CommandContext(ctx, path, "--version")

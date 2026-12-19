@@ -31,6 +31,10 @@ func (s *settingsRoutes) get(w http.ResponseWriter, r *http.Request) {
 
 func (s *settingsRoutes) put(w http.ResponseWriter, r *http.Request) {
 	var patch map[string]any
+	if !jsonRequest(r) {
+		writeError(w, http.StatusUnsupportedMediaType, "the body must be sent as application/json")
+		return
+	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&patch); err != nil || patch == nil {
 		writeCoded(w, http.StatusBadRequest, "SETTINGS_INVALID", "The settings must be a JSON object.")
 		return

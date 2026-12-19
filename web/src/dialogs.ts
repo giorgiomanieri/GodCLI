@@ -5,7 +5,7 @@ import { activeTab, tabByKey } from '@/tabs';
 import { otherProvider, type ModelChoice, type Provider, type Session } from '@/types';
 
 /** The sections of the settings window, in order. */
-export type SettingsTab = 'appearance' | 'notifications' | 'agents' | 'remote' | 'language' | 'desktop' | 'about';
+export type SettingsTab = 'appearance' | 'notifications' | 'agents' | 'remote' | 'language' | 'voice' | 'integrations' | 'plugins' | 'desktop' | 'about';
 
 /** The dialog over the workspace, at most one at a time. */
 export type DialogState =
@@ -15,7 +15,10 @@ export type DialogState =
   | { kind: 'deleteSession'; session: Session; back?: boolean }
   | { kind: 'archived' }
   | { kind: 'terminal'; terminalId: string; title: string }
-  | { kind: 'image'; src: string; alt: string };
+  | { kind: 'image'; src: string; alt: string }
+  | { kind: 'sideQuestion'; provider: Provider; sessionId: string }
+  | { kind: 'workQueue' }
+  | { kind: 'plugin'; name: string; title: string };
 
 const [dialog, setDialog] = createSignal<DialogState>();
 

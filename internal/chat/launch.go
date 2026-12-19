@@ -1,0 +1,210 @@
+package chat
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+)
+
+// LaunchRequest is what a Launcher is told about a CLI GodCLI is starting.
+type LaunchRequest struct {
+	Provider  string
+	SessionID string // for a new Codex session, the pending id
+	Resume    bool
+	// Transcript is the session's file when it is known (a resume).
+	Transcript string
+	// CodeMode is the Code Mode chosen for a new Claude session (nil: the general choice).
+	CodeMode *bool
+}
+
+// Launch is how a CLI starts: its account and its settings.
+type Launch struct {
+	// Env is added to the terminal's environment (CLAUDE_CONFIG_DIR, CODEX_HOME).
+	Env []string
+	// SettingsEnv goes in the "env" of the --settings file of this launch only (Claude).
+	SettingsEnv map[string]string
+	// CodexHome is where a new Codex session writes its rollout ("" = the default).
+	CodexHome string
+}
+
+// Launcher decides the account and settings of each CLI start (the agents block).
+type Launcher interface {
+	Launch(ctx context.Context, r LaunchRequest) Launch
+}
+
+// SetSystemPrompt installs what each Claude start adds to its system prompt
+// (the work-queue rules); f returns "" to add nothing.
+func (s *Service) SetSystemPrompt(f func(cwd, sessionID string) string) {
+	s.mu.Lock()
+	s.systemPrompt = f
+	s.mu.Unlock()
+}
+
+// systemPromptFile writes the text to add for this start and returns its path ("" when none).
+func (s *Service) systemPromptFile(cwd, sessionID string) string {
+	s.mu.Lock()
+	f := s.systemPrompt
+	s.mu.Unlock()
+	if f == nil || s.settings == "" {
+		return ""
+	}
+	text := f(cwd, sessionID)
+	if text == "" {
+		return ""
+	}
+	dir := filepath.Join(filepath.Dir(s.settings), "prompts")
+	if os.MkdirAll(dir, 0o700) != nil {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(sessionID))
+	path := filepath.Join(dir, hex.EncodeToString(sum[:8])+".md")
+	if os.WriteFile(path, []byte(text), 0o600) != nil {
+		return ""
+	}
+	return path
+}
+
+// SetLauncher installs the Launcher; nil starts every CLI with its defaults.
+func (s *Service) SetLauncher(l Launcher) {
+	s.mu.Lock()
+	s.launcher = l
+	s.mu.Unlock()
+}
+
+func (s *Service) launchFor(ctx context.Context, r LaunchRequest) Launch {
+	s.mu.Lock()
+	l := s.launcher
+	s.mu.Unlock()
+	if l == nil {
+		return Launch{}
+	}
+	return l.Launch(ctx, r)
+}
+
+// settingsWith is a --settings file with GodCLI's hooks and env added; the
+// plain hooks file when env is empty. One file per distinct env, next to it.
+func (s *Service) settingsWith(env map[string]string) string {
+	if len(env) == 0 || s.settings == "" {
+		return s.settings
+	}
+	base, err := os.ReadFile(s.settings)
+	if err != nil {
+		return s.settings
+	}
+	var doc map[string]any
+	if json.Unmarshal(base, &doc) != nil || doc == nil {
+		doc = map[string]any{}
+	}
+	e := map[string]any{}
+	keys := make([]string, 0, len(env))
+	for k, v := range env {
+		e[k] = v
+		keys = append(keys, k+"="+v)
+	}
+	sort.Strings(keys)
+	doc["env"] = e
+	out, err := json.MarshalIndent(doc, "", "  ")
+	if err != nil {
+		return s.settings
+	}
+	sum := sha256.Sum256(append(base, []byte(strings.Join(keys, "\n"))...))
+	ext := filepath.Ext(s.settings)
+	path := strings.TrimSuffix(s.settings, ext) + "-" + hex.EncodeToString(sum[:6]) + ext
+	if cur, err := os.ReadFile(path); err == nil && string(cur) == string(out) {
+		return path
+	}
+	if err := os.WriteFile(path, out, 0o600); err != nil {
+		return s.settings
+	}
+	return path
+}
+
+// Restart closes the terminal of a session as soon as it is idle (now, or at
+// the end of the running turn), so the next message starts the CLI again with
+// the new settings. It returns true when it waits for the turn to end.
+func (s *Service) Restart(provider, sessionID string) bool {
+	s.mu.Lock()
+	k := key{provider, sessionID}
+	l := s.running[k]
+	if l == nil {
+		s.mu.Unlock()
+		return false
+	}
+	if !l.ready || l.state == "working" || l.state == "waiting" {
+		l.restart = true
+		s.mu.Unlock()
+		return true
+	}
+	s.closeLocked(k, l)
+	s.mu.Unlock()
+	return false
+}
+
+// RestartAll does Restart for every running session of an agent; it returns how many wait.
+func (s *Service) RestartAll(provider string) int {
+	s.mu.Lock()
+	var ids []string
+	for k := range s.running {
+		if k.provider == provider && !strings.HasPrefix(k.session, pendingPrefix) {
+			ids = append(ids, k.session)
+		}
+	}
+	s.mu.Unlock()
+	waiting := 0
+	for _, id := range ids {
+		if s.Restart(provider, id) {
+			waiting++
+		}
+	}
+	return waiting
+}
+
+// closeLocked forgets a running session and ends its terminal (s.mu held).
+func (s *Service) closeLocked(k key, l *live) {
+	delete(s.running, k)
+	delete(s.byTerminal, l.terminalID)
+	id := l.terminalID
+	go func() { _ = s.terms.Kill(id) }()
+	go s.Bus.Broadcast(Event{"type": "activity", "provider": k.provider, "sessionId": k.session, "state": "idle", "closed": true})
+}
+
+// restartIfAsked closes a session whose restart waited for its turn to end.
+func (s *Service) restartIfAsked(k key) {
+	s.mu.Lock()
+	if l := s.running[k]; l != nil && l.restart {
+		s.closeLocked(k, l)
+	}
+	s.mu.Unlock()
+}
+
+// accountDir is the account folder an environment names ("" = the default).
+func accountDir(env []string) string {
+	for _, kv := range env {
+		if v, ok := strings.CutPrefix(kv, "CLAUDE_CONFIG_DIR="); ok {
+			return v
+		}
+		if v, ok := strings.CutPrefix(kv, "CODEX_HOME="); ok {
+			return v
+		}
+	}
+	return ""
+}
+
+// RunningDirs are the account folders (CLAUDE_CONFIG_DIR / CODEX_HOME) of the
+// sessions running now, "" for the default one.
+func (s *Service) RunningDirs(provider string) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []string
+	for k, l := range s.running {
+		if k.provider == provider {
+			out = append(out, l.accountDir)
+		}
+	}
+	return out
+}

@@ -1,4 +1,4 @@
-import { Show } from 'solid-js';
+import { For, Show } from 'solid-js';
 
 import { canClear, openAgents, requestClear, requestSwitch } from '@/dialogs';
 import { t } from '@/i18n';
@@ -6,7 +6,7 @@ import { Icon } from '@/icons';
 import { usePopover } from '@/popover';
 import { startNew } from '@/store';
 import { closeTab } from '@/tabs';
-import { otherProvider, providerLabel, type Session } from '@/types';
+import { providerLabel, switchTargets, type Session } from '@/types';
 import { Kbd } from '@/ui';
 
 /** "⋯" in the session header: what can be done with this conversation. */
@@ -16,7 +16,6 @@ export function HeaderMenu(props: { session: Session; tabKey: string }) {
     pop.close(false);
     fn();
   };
-  const other = () => otherProvider(props.session.provider);
   return (
     <div class="menu-anchor" ref={pop.root}>
       <button type="button" class="icon-btn" ref={pop.trigger} aria-haspopup="menu" aria-expanded={pop.open()} onClick={pop.toggle} aria-label={t('header.more')} title={t('header.more')}>
@@ -32,10 +31,14 @@ export function HeaderMenu(props: { session: Session; tabKey: string }) {
             </button>
           </Show>
           <Show when={props.session.id}>
-            <button type="button" role="menuitem" data-item class="menu-item" onClick={run(() => requestSwitch(props.tabKey))}>
-              <Icon name="swap" size={15} />
-              <span class="grow">{t('palette.switchTo', { agent: providerLabel[other()] })}</span>
-            </button>
+            <For each={switchTargets(props.session.provider)}>
+              {(to) => (
+                <button type="button" role="menuitem" data-item class="menu-item" onClick={run(() => requestSwitch(props.tabKey, to))}>
+                  <Icon name="swap" size={15} />
+                  <span class="grow">{t('palette.switchTo', { agent: providerLabel[to] })}</span>
+                </button>
+              )}
+            </For>
           </Show>
           <button type="button" role="menuitem" data-item class="menu-item" onClick={run(() => startNew(props.session.cwd, props.session.provider))}>
             <Icon name="plus" size={15} />

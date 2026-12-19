@@ -3,6 +3,8 @@ import { createMemo, createSignal, For, Match, onCleanup, onMount, Show, Switch,
 import { AgentsPanel } from '@/AgentsPanel';
 import { api, ApiError } from '@/api';
 import { closeDialog, type SettingsTab } from '@/dialogs';
+import { ApiKeysSettings, VoiceSettings, WebhookSettings } from '@/ExtrasSettings';
+import { PluginsSettings } from '@/PluginsSettings';
 import { errorText } from '@/format';
 import { lang, LANGS, setLang, t, type Key } from '@/i18n';
 import { Icon, Logo, type IconName } from '@/icons';
@@ -40,6 +42,9 @@ const TABS: { id: SettingsTab; icon: IconName; key: Key }[] = [
   { id: 'agents', icon: 'bot', key: 'settings.tab.agents' },
   { id: 'remote', icon: 'phone', key: 'settings.tab.remote' },
   { id: 'language', icon: 'globe', key: 'settings.tab.language' },
+  { id: 'voice', icon: 'chat', key: 'settings.tab.voice' },
+  { id: 'integrations', icon: 'link', key: 'settings.tab.integrations' },
+  { id: 'plugins', icon: 'panel', key: 'settings.tab.plugins' },
   { id: 'desktop', icon: 'monitor', key: 'settings.tab.desktop' },
   { id: 'about', icon: 'info', key: 'settings.tab.about' },
 ];
@@ -606,6 +611,16 @@ export function SettingsDialog(props: { tab?: SettingsTab }) {
             </Match>
             <Match when={current() === 'language'}>
               <LanguagePane />
+            </Match>
+            <Match when={current() === 'voice'}>
+              <VoiceSettings />
+            </Match>
+            <Match when={current() === 'integrations'}>
+              <ApiKeysSettings />
+              <WebhookSettings />
+            </Match>
+            <Match when={current() === 'plugins'}>
+              <PluginsSettings />
             </Match>
             <Match when={current() === 'desktop'}>
               <DesktopPane />

@@ -1,1 +1,191 @@
-/* Styles of the workspace block (files and git). */
+/* Styles of the workspace block (files and git). Colours come from styles.css. */
+
+/* Syntax colours of the editor, per scheme; keywords follow the palette's accent. */
+:root, [data-scheme="light"] {
+  --ws-tok-keyword: var(--accent);
+  --ws-tok-string: #1c7a45;
+  --ws-tok-number: #935600;
+  --ws-tok-comment: var(--text-3);
+  --ws-tok-function: #6b3fb5;
+  --ws-tok-type: #0b6f8a;
+  --ws-tok-property: #8a3d5c;
+  --ws-tok-tag: #ad4f27;
+  --ws-tok-def: var(--text);
+  --ws-add-bg: color-mix(in srgb, var(--success) 12%, transparent);
+  --ws-del-bg: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+[data-scheme="dark"] {
+  --ws-tok-string: #7fd6a0;
+  --ws-tok-number: #f2b75e;
+  --ws-tok-function: #c7a6ff;
+  --ws-tok-type: #6fd0e8;
+  --ws-tok-property: #f19bbd;
+  --ws-tok-tag: #f2996f;
+  --ws-add-bg: color-mix(in srgb, var(--success) 16%, transparent);
+  --ws-del-bg: color-mix(in srgb, var(--danger) 16%, transparent);
+}
+
+/* The chat keeps its layout inside the wrapper that catches clicks on paths. */
+.ws-chat-wrap { display: contents; }
+.markdown code.ws-path, .markdown a.ws-path { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.markdown code.ws-path:hover { border-color: var(--accent); color: var(--accent-soft-text); background: var(--accent-soft); }
+
+.ws-pane { flex: 1; min-width: 0; min-height: 0; display: flex; }
+.ws-placeholder { flex: 1; display: grid; place-items: center; align-content: center; gap: var(--s2); padding: var(--s5); color: var(--text-3); text-align: center; }
+.ws-placeholder p { margin: 0; max-width: 28rem; }
+.ws-welcome p:first-of-type { color: var(--text-2); font-weight: 500; }
+.ws-empty { margin: 0; padding: var(--s4); font-size: var(--fs-sm); text-align: center; }
+.ws-empty.error, .ws-note.error { color: var(--danger); }
+.ws-note { margin: 0; padding: 4px var(--s3); font-size: var(--fs-xs); }
+.ws-banner { margin: var(--s2); }
+.ws-more { margin: var(--s2) auto; display: flex; }
+.spinner.sm { width: 11px; height: 11px; border-width: 1.5px; }
+.ws-row-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-row-dir { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: var(--fs-xs); direction: rtl; text-align: left; }
+.ws-chev { flex: none; color: var(--text-3); transition: transform .12s; }
+.ws-chev.open { transform: rotate(90deg); }
+.ws-chev-space { flex: none; width: 12px; }
+.ws-ico-dir { flex: none; color: var(--accent); }
+.ws-ico-file { flex: none; color: var(--text-3); }
+
+/* ---------- Files ---------- */
+.ws-files { flex: 1; min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr); }
+.ws-side { min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--border); background: var(--bg); }
+.ws-side-switch { margin: var(--s2) var(--s2) 0; align-self: flex-start; }
+.ws-side-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ws-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--surface); }
+
+.ws-tree-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ws-tree-tools { display: flex; align-items: center; gap: 2px; padding: var(--s2); }
+.ws-filter { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: var(--r); background: var(--surface); color: var(--text-3); }
+.ws-filter:focus-within { border-color: var(--accent); box-shadow: var(--ring); }
+.ws-filter-input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-sm); }
+.ws-tree { flex: 1; min-height: 0; overflow: auto; padding: 0 4px var(--s3); }
+.ws-tree.drop { box-shadow: inset 0 0 0 2px var(--accent); }
+.ws-row { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 26px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+.ws-row:hover { background: var(--surface-2); }
+.ws-row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+.ws-row.selected { background: var(--accent-soft); color: var(--accent-soft-text); }
+.ws-row.dim { opacity: .55; }
+.ws-row.drop { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.ws-row.flat .ws-row-name { flex: none; max-width: 60%; }
+.ws-uploads { list-style: none; margin: 0; padding: var(--s2); border-top: 1px solid var(--border); display: grid; gap: 4px; max-height: 10rem; overflow-y: auto; }
+.ws-upload { display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-xs); }
+.ws-upload-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-upload progress { width: 6rem; height: 6px; accent-color: var(--accent); }
+.ws-upload-error { color: var(--danger); max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.ws-file { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ws-file-head, .ws-detail-head { display: flex; align-items: center; gap: var(--s2); min-height: 42px; padding: 0 var(--s2) 0 var(--s3); border-bottom: 1px solid var(--border); color: var(--text-2); }
+.ws-file-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: var(--fs-sm); color: var(--text); }
+.ws-dirty { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--warning); }
+.ws-file-body { flex: 1; min-height: 0; display: flex; position: relative; }
+.ws-editor { flex: 1; min-width: 0; min-height: 0; }
+.ws-editor .cm-editor { height: 100%; }
+.ws-md { flex: 1; min-width: 0; overflow: auto; padding: var(--s4) var(--s5); }
+.ws-image { flex: 1; min-width: 0; overflow: auto; display: grid; place-items: center; align-content: center; gap: var(--s2); padding: var(--s4); background: repeating-conic-gradient(var(--surface-2) 0% 25%, var(--surface) 0% 50%) 50% / 20px 20px; }
+.ws-image img { max-width: 100%; max-height: 70vh; object-fit: contain; box-shadow: var(--shadow); }
+.ws-image p { margin: 0; font-size: var(--fs-xs); }
+
+.ws-search { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ws-search-box { display: flex; align-items: center; gap: 4px; padding: var(--s2); }
+.ws-toggle { flex: none; height: 30px; min-width: 30px; padding: 0 6px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); color: var(--text-2); font-family: var(--mono); font-size: var(--fs-xs); }
+.ws-toggle[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-soft-text); border-color: var(--accent); }
+.ws-search-results { flex: 1; min-height: 0; overflow: auto; padding: 0 4px var(--s3); }
+.ws-search-group { margin-bottom: var(--s2); }
+.ws-search-file { display: flex; align-items: center; gap: 6px; padding: 4px 8px; font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+.ws-search-file .ws-row-name { flex: none; max-width: 60%; }
+.ws-search-hit { display: flex; align-items: baseline; gap: var(--s2); width: 100%; padding: 3px 8px 3px 26px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); font-family: var(--mono); font-size: var(--fs-xs); text-align: left; cursor: pointer; }
+.ws-search-hit:hover, .ws-search-hit:focus-visible { background: var(--surface-2); outline: none; }
+.ws-search-line { flex: none; min-width: 2.5em; color: var(--text-3); text-align: right; }
+.ws-search-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.ws-search-text mark { background: color-mix(in srgb, var(--warning) 35%, transparent); color: var(--text); border-radius: 2px; }
+
+.ws-quick { align-self: flex-start; margin-top: 12vh; width: min(100%, 36rem); }
+.ws-quick-input { display: flex; align-items: center; gap: var(--s2); padding: var(--s3); border-bottom: 1px solid var(--border); color: var(--text-3); }
+.ws-quick-input .ws-filter-input { font-size: var(--fs-md); }
+.ws-quick-list { overflow-y: auto; padding: 4px; max-height: 50vh; }
+.ws-quick-list .ws-row[aria-selected="true"] { background: var(--accent-soft); color: var(--accent-soft-text); }
+
+/* ---------- Diff ---------- */
+.ws-diff { flex: 1; min-height: 0; overflow: auto; padding: var(--s2); }
+.ws-diff-file { margin-bottom: var(--s3); border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; background: var(--surface); }
+.ws-diff-head { display: flex; align-items: center; gap: var(--s2); padding: 4px var(--s2) 4px var(--s3); background: var(--surface-2); border-bottom: 1px solid var(--border); font-size: var(--fs-sm); }
+.ws-diff-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); }
+.ws-diff-count { flex: none; font-family: var(--mono); font-size: var(--fs-xs); }
+.ws-add { color: var(--success); }
+.ws-del { color: var(--danger); }
+.ws-diff-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12px; line-height: 1.5; }
+.ws-dl td { padding: 0 6px; vertical-align: top; }
+.ws-ln { width: 1%; min-width: 3em; color: var(--text-3); text-align: right; user-select: none; white-space: nowrap; }
+.ws-sign { width: 1%; color: var(--text-3); user-select: none; }
+.ws-code { white-space: pre-wrap; word-break: break-all; color: var(--text); }
+.ws-dl.add { background: var(--ws-add-bg); }
+.ws-dl.add .ws-sign { color: var(--success); }
+.ws-dl.del { background: var(--ws-del-bg); }
+.ws-dl.del .ws-sign { color: var(--danger); }
+.ws-dl.hunk td { background: var(--accent-soft); color: var(--accent-soft-text); padding-top: 2px; padding-bottom: 2px; }
+.ws-dl.note td { color: var(--text-3); font-style: italic; }
+
+/* ---------- Git ---------- */
+.ws-git { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--surface); }
+.ws-git-head { display: flex; align-items: center; gap: var(--s2); min-height: 46px; padding: 0 var(--s3); border-bottom: 1px solid var(--border); }
+.ws-branch { max-width: 20rem; }
+.ws-branch-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); }
+.ws-sync { font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-2); }
+.ws-git-tabs { padding: var(--s2) var(--s3) 0; }
+.ws-git-error { margin: 0; font-family: var(--mono); font-size: var(--fs-xs); white-space: pre-wrap; word-break: break-word; max-height: 10rem; overflow: auto; color: var(--danger); }
+.ws-git-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(16rem, 24rem) minmax(0, 1fr); margin-top: var(--s2); border-top: 1px solid var(--border); }
+.ws-git-list { min-height: 0; overflow-y: auto; border-right: 1px solid var(--border); background: var(--bg); padding-bottom: var(--s3); }
+.ws-git-detail { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.ws-back { display: none; }
+.ws-commit { display: grid; gap: var(--s2); padding: var(--s3); border-bottom: 1px solid var(--border); }
+.ws-commit-msg { resize: vertical; min-height: 4.5rem; font-family: inherit; font-size: var(--fs-sm); }
+.ws-commit .btn { justify-self: end; }
+.ws-git-group { padding: var(--s2) 4px 0; }
+.ws-git-group-head { display: flex; align-items: center; gap: 4px; padding: 2px 8px 4px; font-size: var(--fs-xs); font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: .04em; }
+.ws-git-group-head .btn { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.ws-git-row { display: flex; align-items: center; border-radius: var(--r-sm); }
+.ws-git-row:hover, .ws-git-row:focus-within { background: var(--surface-2); }
+.ws-git-row.selected { background: var(--accent-soft); }
+.ws-git-file { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 8px; border: 0; background: none; color: var(--text); font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+.ws-git-file .ws-row-name { flex: none; max-width: 60%; }
+.ws-git-letter { flex: none; width: 1.3em; font-family: var(--mono); font-size: var(--fs-xs); font-weight: 700; text-align: center; }
+.ws-git-letter.modified { color: var(--warning); }
+.ws-git-letter.added, .ws-git-letter.untracked { color: var(--success); }
+.ws-git-letter.deleted, .ws-git-letter.conflicted { color: var(--danger); }
+.ws-git-letter.renamed { color: var(--accent); }
+.strike { text-decoration: line-through; color: var(--text-3); }
+.ws-git-actions { display: flex; align-items: center; gap: 2px; padding-right: 4px; opacity: 0; }
+.ws-git-row:hover .ws-git-actions, .ws-git-row:focus-within .ws-git-actions, .ws-git-actions.visible { opacity: 1; }
+.ws-commit-row { display: grid; gap: 2px; width: 100%; padding: 6px var(--s3); border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--text); text-align: left; cursor: pointer; }
+.ws-commit-row:hover { background: var(--surface-2); }
+.ws-commit-row.selected { background: var(--accent-soft); }
+.ws-commit-subject { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
+.ws-commit-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-3); }
+.ws-commit-meta code, .ws-commit-info code { font-family: var(--mono); }
+.ws-commit-info { padding: var(--s2) var(--s3) 0; font-size: var(--fs-sm); }
+.ws-commit-info p { margin: 0 0 var(--s2); }
+.ws-commit-body { margin: 0 0 var(--s2); white-space: pre-wrap; font-family: inherit; color: var(--text-2); }
+.ws-branches-tools { padding: var(--s3) var(--s3) 0; }
+.ws-branch-row { min-height: 40px; padding: 2px 0; }
+.ws-branch-row.current .ws-row-name { font-weight: 600; }
+.ws-branch-mark { flex: none; width: 26px; display: grid; place-items: center; color: var(--accent); }
+.ws-branch-text { flex: 1; min-width: 0; display: grid; }
+.ws-branch-text .ws-row-dir { direction: ltr; }
+.ws-branches { grid-column: 1 / -1; border-right: 0; }
+
+.ws-view-list { right: 0; min-width: 12rem; }
+
+/* ---------- Narrow windows and phones: one column at a time ---------- */
+@media (max-width: 899px) {
+  .ws-files { grid-template-columns: minmax(0, 1fr); }
+  .ws-files.has-file .ws-side { display: none; }
+  .ws-files:not(.has-file) .ws-main { display: none; }
+  .ws-git-body { grid-template-columns: minmax(0, 1fr); }
+  .ws-git.has-detail .ws-git-list { display: none; }
+  .ws-git:not(.has-detail) .ws-git-detail { display: none; }
+  .ws-back { display: inline-grid; }
+  .ws-git-actions { opacity: 1; }
+  .ws-row, .ws-git-file { min-height: 34px; }
+}

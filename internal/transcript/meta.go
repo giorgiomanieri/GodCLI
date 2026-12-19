@@ -40,8 +40,13 @@ func ReadMeta(path string) (Meta, error) {
 		return m, err
 	}
 	m.Provider = ProviderClaude
-	if len(head) > 0 && detectProvider(head[0]) == ProviderCodex {
-		m.Provider = ProviderCodex
+	if len(head) > 0 {
+		if p := detectProvider(head[0]); p == ProviderCodex {
+			m.Provider = ProviderCodex
+		} else if IsMirrored(p) {
+			metaMirror(&m, head)
+			return m, nil
+		}
 	}
 	var tail [][]byte
 	for win := int64(metaTailWindow); ; win *= 2 {

@@ -110,6 +110,10 @@ func (ix *Index) fillContext(page *Page) {
 		return
 	}
 	defer f.Close()
+	if IsMirrored(ix.provider) {
+		ix.mirrorContext(f, page)
+		return
+	}
 	if ix.provider == ProviderCodex {
 		if ix.tokenRow > 0 {
 			if line, err := ix.readLineAt(f, ix.tokenRow-1); err == nil {

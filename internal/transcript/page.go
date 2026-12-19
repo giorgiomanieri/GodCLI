@@ -179,7 +179,9 @@ func (ix *Index) readRow(f *os.File, i int) ([]Message, error) {
 		return nil, err
 	}
 	var msgs []Message
-	if ix.provider == ProviderCodex {
+	if IsMirrored(ix.provider) {
+		msgs, err = normalizeMirrorLine(line, ix.sessionID, ix.provider)
+	} else if ix.provider == ProviderCodex {
 		msgs, err = normalizeCodexLine(line, ix.sessionID, ix.rows[i].off)
 	} else {
 		msgs, err = normalizeClaudeRow(line, ix.sessionID, ix.rows[i].off)
@@ -204,7 +206,7 @@ func (ix *Index) attachResults(f *os.File, msgs []Message) {
 	cache := map[int32]*fetched{}
 	for i := range msgs {
 		m := &msgs[i]
-		if m.Kind != KindToolUse || m.ToolID == "" {
+		if m.Kind != KindToolUse || m.ToolID == "" || IsMirrored(ix.provider) {
 			continue
 		}
 		if ix.provider == ProviderCodex {

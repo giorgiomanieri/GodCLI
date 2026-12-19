@@ -1,11 +1,13 @@
 import { For, onMount, Show } from 'solid-js';
 
+import { agentFor, installed, loadAgents } from '@/agents';
 import { loadingMany, loadMany, projects, recentSessions } from '@/catalog';
 import { ago, folderName } from '@/format';
 import { t } from '@/i18n';
 import { Icon, Logo } from '@/icons';
+import { openExternal } from '@/remote';
 import { openPalette, selectSession, sidebarHidden, toggleSidebar } from '@/store';
-import { PROVIDERS, providerLabel } from '@/types';
+import { PROVIDERS, providerLabel, type Provider } from '@/types';
 import { Kbd, ProviderDot } from '@/ui';
 
 function greeting(): string {
@@ -17,7 +19,16 @@ function greeting(): string {
 
 /** The start screen: start a session, or reopen a recent one from any project. */
 export function EmptyState() {
-  onMount(() => void loadMany(8));
+  onMount(() => {
+    void loadMany(8);
+    void loadAgents();
+  });
+  // A CLI that is not installed opens its official page instead of a new session.
+  const start = (p: Provider) => {
+    const url = agentFor(p)?.installUrl;
+    if (!installed(p) && url) openExternal(url);
+    else openPalette({ mode: 'new', provider: p });
+  };
   const recent = () => recentSessions(8);
   return (
     <div class="home">
@@ -33,13 +44,13 @@ export function EmptyState() {
         <div class="home-actions">
           <For each={PROVIDERS}>
             {(p) => (
-              <button class={'start-card ' + p} onClick={() => openPalette({ mode: 'new', provider: p })}>
+              <button class={'start-card ' + p} classList={{ 'more-missing': !installed(p) }} onClick={() => start(p)}>
                 <span class="start-icon">
-                  <Icon name="plus" size={18} />
+                  <Icon name={installed(p) ? 'plus' : 'download'} size={18} />
                 </span>
                 <span class="start-text">
                   <strong>{t('common.newAgent', { agent: providerLabel[p] })}</strong>
-                  <small>{t('home.pickFolder')}</small>
+                  <small>{installed(p) ? t('home.pickFolder') : t('more.notInstalledOpen')}</small>
                 </span>
               </button>
             )}

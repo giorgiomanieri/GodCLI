@@ -3,9 +3,11 @@ import { createEffect, createSignal, on, onCleanup } from 'solid-js';
 import { api, ApiError } from '@/api';
 import { unwatch, useEvent, useReconnect, watch } from '@/events';
 import { errorText } from '@/format';
+import { t } from '@/i18n';
 import { sessionCreated } from '@/store';
 import { attentionFor, attentionForNew, clearAttention, clearAttentionForNew, rememberTerminal } from '@/terminals';
-import type { ActivityState, Asset, CacheInfo, ContextInfo, Message, Page, PermissionAnswer, PermissionRequest, SendResult, Session } from '@/types';
+import { providerLabel, type ActivityState, type Asset, type CacheInfo, type ContextInfo, type Message, type Page, type PermissionAnswer, type PermissionRequest, type SendResult, type Session } from '@/types';
+import { codeModeForNewSession, setCodeModeForNewSession } from '@/agentcfg';
 
 const PAGE = 50;
 
@@ -143,7 +145,11 @@ export function useConversation(session: () => Session, active: () => boolean, t
     setPermissions((list) => [...list.filter((p) => p.id !== e.request.id), e.request]);
   });
   useEvent('permission_resolved', (e) => setPermissions((list) => list.filter((p) => p.id !== e.id)));
-  useEvent('activity', (e) => isMine(e.provider, e.sessionId) && setActivity({ state: e.state, tool: e.tool }));
+  useEvent('activity', (e) => {
+    if (!isMine(e.provider, e.sessionId)) return;
+    setActivity({ state: e.state, tool: e.tool });
+    if (e.error) setError(t('more.turnError', { agent: providerLabel[e.provider], error: e.error }));
+  });
   useReconnect(() => id() && void refresh(id()));
 
   const older = async () => {
@@ -185,11 +191,15 @@ export function useConversation(session: () => Session, active: () => boolean, t
           model: extras.model || undefined,
           effort: extras.effort || undefined,
           handoffId: extras.handoffId || undefined,
+          codeMode: provider() === 'claude' && !id() ? codeModeForNewSession() : undefined,
         },
       });
       rememberTerminal(res.provider, res.sessionId, res.terminalId);
       clearAttentionForNew(provider(), session().cwd);
-      if (!id()) sessionCreated(tabKey, res.sessionId);
+      if (!id()) {
+        setCodeModeForNewSession(undefined);
+        sessionCreated(tabKey, res.sessionId);
+      }
       return true;
     } catch (e) {
       setPending((list) => list.filter((m) => m.id !== echo.id));

@@ -70,7 +70,7 @@ func TestCrossSiteRequestsAreRefused(t *testing.T) {
 
 func TestUnknownFieldsAndLargeBodiesAreRefused(t *testing.T) {
 	h, _ := newHandler(t)
-	same := map[string]string{"Origin": "http://127.0.0.1:3021"}
+	same := map[string]string{"Origin": "http://127.0.0.1:3021", "Content-Type": "application/json"}
 	if rec := do(h, "POST", "/api/auth/register", `{"username":"o","password":"a long password","admin":true}`, same); rec.Code != http.StatusBadRequest {
 		t.Fatalf("unknown field: %d", rec.Code)
 	}
@@ -111,5 +111,31 @@ func TestInterfaceRoutesAndHeaders(t *testing.T) {
 	}
 	if rec := do(h, "GET", "/assets/app.js", "", nil); !strings.Contains(rec.Header().Get("Cache-Control"), "immutable") {
 		t.Fatal("assets are not cached")
+	}
+}
+
+// A page of another site can post a form or text/plain without asking first:
+// a JSON route accepts only application/json.
+func TestJSONRoutesRefuseOtherContentTypes(t *testing.T) {
+	h, _ := newHandler(t)
+	body := `{"username":"owner","password":"a long password"}`
+	for _, ct := range []string{"", "text/plain", "application/x-www-form-urlencoded", "multipart/form-data; boundary=x", "application/jsonx"} {
+		rec := do(h, "POST", "/api/auth/register", body, map[string]string{"Content-Type": ct})
+		if rec.Code != http.StatusUnsupportedMediaType {
+			t.Errorf("Content-Type %q: %d", ct, rec.Code)
+		}
+	}
+	if rec := do(h, "POST", "/api/auth/register", body, map[string]string{"Content-Type": "application/json; charset=utf-8"}); rec.Code != http.StatusOK && rec.Code != http.StatusCreated {
+		t.Fatalf("application/json with charset: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestPolicyForbidsFormsAndBase(t *testing.T) {
+	h, _ := newHandler(t)
+	csp := do(h, "GET", "/", "", nil).Header().Get("Content-Security-Policy")
+	for _, want := range []string{"form-action 'none'", "base-uri 'none'", "object-src 'none'"} {
+		if !strings.Contains(csp, want) {
+			t.Errorf("CSP %q lacks %s", csp, want)
+		}
 	}
 }

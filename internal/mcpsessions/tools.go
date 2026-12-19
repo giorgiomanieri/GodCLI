@@ -1,0 +1,108 @@
+package mcpsessions
+
+// Tool is one tool as tools/list describes it.
+type Tool struct {
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	InputSchema map[string]any `json:"inputSchema"`
+}
+
+func obj(props map[string]any, required ...string) map[string]any {
+	s := map[string]any{"type": "object", "properties": props, "additionalProperties": false}
+	if len(required) > 0 {
+		s["required"] = required
+	}
+	return s
+}
+
+func str(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
+func boolean(desc string) map[string]any {
+	return map[string]any{"type": "boolean", "description": desc}
+}
+
+const providerDesc = "The agent of the session, as list_sessions gives it (for example claude or codex)."
+
+// Tools are the tools of the sessions MCP server. None of them deletes anything for good.
+var Tools = []Tool{
+	{
+		Name:        "list_projects",
+		Description: "Lists the projects of the GodCLI sidebar that are not archived, with the folder (path), name and session count of each.",
+		InputSchema: obj(map[string]any{}),
+	},
+	{
+		Name: "list_sessions",
+		Description: "Lists the sessions of the GodCLI sidebar, newest first, with the provider, id, title, project folder and last activity of each, " +
+			"what it is doing now (state: working, waiting, starting, idle or closed) and whether it runs in GodCLI (open). total counts them all.",
+		InputSchema: obj(map[string]any{
+			"project":         str("Only this project: the path of its folder from list_projects."),
+			"includeArchived": boolean("true lists the archived sessions too."),
+			"limit":           map[string]any{"type": "integer", "minimum": 1, "maximum": 200, "description": "At most this many (100 if left out, 200 at most)."},
+		}),
+	},
+	{
+		Name: "open_session",
+		Description: "Gives a message to a GodCLI session, starting its agent if it is closed and resuming its conversation. " +
+			"Without sessionId it starts a new session in project. The message reaches it as a prompt marked as coming from another session, not from the user. " +
+			"Refused for the session you run in and for a session that is working or waiting. It can take up to a minute.",
+		InputSchema: obj(map[string]any{
+			"provider":  str(providerDesc),
+			"sessionId": str("The session id from list_sessions. Left out, a new session starts."),
+			"project":   str("The folder of a new session: a project path from list_projects. Needed without sessionId."),
+			"message":   str("What to tell it. It knows nothing of this conversation, so the message must stand alone."),
+		}, "provider", "message"),
+	},
+	{
+		Name: "create_nested_session",
+		Description: "Creates an autonomous GodCLI session nested under this one and starts it on message. It is a full, independent session the user can open and write to: " +
+			"NOT a subagent, and its result does not come back here. Use it when the user asks for a nested or separate session. " +
+			"It knows nothing of this conversation, so the message must stand alone. Sessions nest 2 levels deep at most.",
+		InputSchema: obj(map[string]any{
+			"provider": str("The agent of the new session (for example claude or codex)."),
+			"message":  str("Its first task."),
+			"project":  str("Its folder: a project path from list_projects. Left out, the folder this session runs in."),
+		}, "provider", "message"),
+	},
+	{
+		Name:        "rename_project",
+		Description: "Changes the name a project has in the GodCLI sidebar. Its folder keeps its name and place. An empty name goes back to the folder's. Use it when the user asks for it.",
+		InputSchema: obj(map[string]any{
+			"path": str("The folder of the project, from list_projects."),
+			"name": str("The new name."),
+		}, "path", "name"),
+	},
+	{
+		Name:        "archive_project",
+		Description: "Hides a project and its sessions from the GodCLI sidebar, or shows it again. No file or session is deleted. Use it when the user asks for it.",
+		InputSchema: obj(map[string]any{
+			"path":     str("The folder of the project, from list_projects."),
+			"archived": boolean("true hides it (the default), false shows it again."),
+		}, "path"),
+	},
+	{
+		Name: "archive_sessions",
+		Description: "Hides sessions from the GodCLI sidebar, or shows them again. Nothing is deleted. Each session gets its own result; " +
+			"the session you run in and sessions that are working are left as they are. At most 50 at a time. Use it when the user asks for it.",
+		InputSchema: obj(map[string]any{
+			"sessions": map[string]any{
+				"type": "array", "minItems": 1, "maxItems": 50, "description": "The sessions, from list_sessions.",
+				"items": obj(map[string]any{"provider": str(providerDesc), "sessionId": str("The session id.")}, "provider", "sessionId"),
+			},
+			"archived": boolean("true hides them (the default), false shows them again."),
+		}, "sessions"),
+	},
+	{
+		Name:        "add_project",
+		Description: "Adds an existing folder to the GodCLI sidebar as a project. Use it when the user asks for it.",
+		InputSchema: obj(map[string]any{"path": str("The absolute path of the folder.")}, "path"),
+	},
+}
+
+// HasTool reports whether name is one of Tools.
+func HasTool(name string) bool {
+	for _, t := range Tools {
+		if t.Name == name {
+			return true
+		}
+	}
+	return false
+}

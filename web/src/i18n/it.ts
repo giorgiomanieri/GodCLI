@@ -1,5 +1,6 @@
 import * as agentcfg from './ext/agentcfg';
 import * as extras from './ext/extras';
+import * as more from './ext/more';
 import * as workspace from './ext/workspace';
 
 /** Italian: the source of truth. Its keys define the `Key` type every other language must fully provide. */
@@ -425,6 +426,15 @@ const base = {
   'settings.tab.remote': 'Accesso remoto',
   'settings.tab.language': 'Lingua',
   'settings.tab.desktop': 'Desktop',
+  'settings.tab.voice': "Voce",
+  'settings.tab.integrations': "Integrazioni",
+  'settings.tab.plugins': "Plugin",
+  'palette.openPlugin': "Apri {name}",
+  'palette.plugins': "Plugin",
+  'palette.sideQuestion': "Domanda a lato…",
+  'palette.sideQuestionDetail': "Chiedi qualcosa sulla sessione senza interromperla",
+  'palette.workQueue': "Coda dei lavori",
+  'palette.workQueueDetail': "Che cosa fanno le sessioni e che cosa aspetta te",
   'settings.tab.about': 'Informazioni',
   'settings.saveFailed': 'Impossibile salvare le impostazioni sul server: {error}. La scelta resta su questo dispositivo.',
   'settings.loadFailed': 'Impossibile leggere le impostazioni dal server: {error}',
@@ -502,7 +512,7 @@ const base = {
 } as const;
 
 /** The whole dictionary: the base strings plus those of each block. */
-export const it = { ...base, ...workspace.it, ...agentcfg.it, ...extras.it } as const;
+export const it = { ...base, ...workspace.it, ...agentcfg.it, ...extras.it, ...more.it } as const;
 
 export type BaseDict = Record<keyof typeof base, string>;
 export type Key = keyof typeof it;

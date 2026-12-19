@@ -8,6 +8,9 @@ import { Icon } from '@/icons';
 import { ArchivedPanel, DeleteSessionDialog } from '@/SessionDialogs';
 import { dismissNotice, notice } from '@/sessionActions';
 import { SettingsDialog } from '@/SettingsDialog';
+import { PluginTab } from '@/PluginTab';
+import { QueuePanel } from '@/QueuePanel';
+import { SideQuestionPanel } from '@/SideQuestionPanel';
 import { SwitchDialog } from '@/SwitchDialog';
 import { tabByKey } from '@/tabs';
 import { sessionTitle } from '@/titles';
@@ -119,6 +122,23 @@ export function DialogHost() {
       </Match>
       <Match when={dialog()?.kind === 'archived'}>
         <ArchivedPanel />
+      </Match>
+      <Match when={(() => { const d = dialog(); return d?.kind === 'plugin' ? d : undefined; })()} keyed>
+        {(d) => (
+          <Modal label={d.title} class="dialog plugin-dialog" onClose={closeDialog}>
+            <PluginTab name={d.name} />
+          </Modal>
+        )}
+      </Match>
+      <Match when={dialog()?.kind === 'workQueue'}>
+        <QueuePanel onClose={closeDialog} />
+      </Match>
+      <Match when={(() => { const d = dialog(); return d?.kind === 'sideQuestion' ? d : undefined; })()} keyed>
+        {(d) => (
+          <Modal label={t('extras.side.title')} class="dialog side-question-dialog" onClose={closeDialog}>
+            <SideQuestionPanel provider={d.provider} sessionId={d.sessionId} onClose={closeDialog} />
+          </Modal>
+        )}
       </Match>
       <Match when={dialog()?.kind === 'settings' && dialog()} keyed>
         {(d) => d.kind === 'settings' && <SettingsDialog tab={d.tab} />}

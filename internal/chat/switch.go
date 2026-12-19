@@ -27,7 +27,7 @@ type Link struct {
 // ErrBusy means the session is in the middle of a turn.
 var ErrBusy = errors.New("the session is working: wait for it to finish or stop it")
 
-var agentName = map[string]string{"claude": "Claude", "codex": "Codex"}
+var agentName = map[string]string{"claude": "Claude", "codex": "Codex", "cursor": "Cursor", "opencode": "OpenCode"}
 
 func (s *Service) setState(k key, state string) {
 	s.mu.Lock()
@@ -40,12 +40,16 @@ func (s *Service) setState(k key, state string) {
 func (s *Service) busy(k key) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.turns[k] != nil {
+		return true
+	}
 	l := s.running[k]
 	return l != nil && (l.state == "working" || l.state == "waiting")
 }
 
 // endTurn hands the agent's last message to whoever waits for the turn to end.
 func (s *Service) endTurn(k key, message string) {
+	defer s.restartIfAsked(k)
 	s.mu.Lock()
 	waiters := s.turnEnd[k]
 	delete(s.turnEnd, k)
@@ -200,13 +204,13 @@ func (s *Service) Links(ctx context.Context, provider, sessionID string) (previo
 	return
 }
 
-// validID accepts session ids: letters, digits and dashes.
+// validID accepts session ids: letters, digits, dashes and underscores (OpenCode's "ses_...").
 func validID(id string) bool {
 	if len(id) == 0 || len(id) > 80 {
 		return false
 	}
 	for _, r := range id {
-		if !(r == '-' || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z') {
+		if !(r == '-' || r == '_' || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z') {
 			return false
 		}
 	}

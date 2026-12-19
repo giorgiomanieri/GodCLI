@@ -3,7 +3,7 @@ import { createSignal } from 'solid-js';
 import { api } from '@/api';
 import { errorText, isRecord } from '@/format';
 import { t, type Key } from '@/i18n';
-import type { AgentInfo, ModelChoice, ModelInfo, Provider } from '@/types';
+import { PROVIDERS, type AgentInfo, type ModelChoice, type ModelInfo, type Provider } from '@/types';
 
 const [agents, setAgents] = createSignal<AgentInfo[]>();
 const [agentsError, setAgentsError] = createSignal('');
@@ -65,8 +65,13 @@ function readEfforts(p: Provider): Record<string, string> {
   return {};
 }
 
-const [choices, setChoices] = createSignal<Partial<Record<Provider, ModelChoice>>>({ claude: readChoice('claude'), codex: readChoice('codex') });
-const [efforts, setEfforts] = createSignal<Record<Provider, Record<string, string>>>({ claude: readEfforts('claude'), codex: readEfforts('codex') });
+const [choices, setChoices] = createSignal<Partial<Record<Provider, ModelChoice>>>(Object.fromEntries(PROVIDERS.map((p) => [p, readChoice(p)])));
+const [efforts, setEfforts] = createSignal<Record<Provider, Record<string, string>>>(
+  Object.fromEntries(PROVIDERS.map((p) => [p, readEfforts(p)])) as Record<Provider, Record<string, string>>,
+);
+
+/** False only when the agents are known and this one is not installed. */
+export const installed = (p: Provider): boolean => agentFor(p)?.installed ?? true;
 
 /** A model and effort the agent offers: the given ones when valid, else its defaults. */
 export function validChoice(p: Provider, wanted: ModelChoice | undefined): ModelChoice {

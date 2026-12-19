@@ -167,12 +167,8 @@ func (c *Catalog) SetSession(ctx context.Context, provider, id string, p Session
 // subagents next to the transcript) and what GodCLI keeps about it. Only files inside the CLIs'
 // transcript folders are touched. ErrNotFound when the session has no transcript.
 func (c *Catalog) Delete(ctx context.Context, provider, id string) error {
-	var root string
 	switch transcript.Provider(provider) {
-	case transcript.ProviderClaude:
-		root = c.roots.ClaudeProjects
-	case transcript.ProviderCodex:
-		root = c.roots.CodexSessions
+	case transcript.ProviderClaude, transcript.ProviderCodex:
 	default:
 		return ErrNotFound
 	}
@@ -195,6 +191,7 @@ func (c *Catalog) Delete(ctx context.Context, provider, id string) error {
 		return ErrNotFound
 	}
 	for _, p := range paths {
+		root := c.rootFor(transcript.Provider(provider), p)
 		if err := removeInside(root, p, false); err != nil {
 			return err
 		}
