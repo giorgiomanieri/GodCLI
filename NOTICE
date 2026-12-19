@@ -1,0 +1,10 @@
+GodCLI
+Copyright (C) 2026 Giorgio Manieri
+
+GodCLI is a rewrite of CodeCLI (https://github.com/giorgiomanieri/CodeCLI), which is a
+modified version of CloudCLI UI (https://github.com/siteboon/claudecodeui), originally
+developed by Siteboon AI B.V. and contributors. It follows their behaviour, so it is
+distributed under the same license: GNU Affero General Public License v3.0 or later,
+with the additional terms of Section 7 stated in CodeCLI's NOTICE. See LICENSE.
+
+GodCLI is an independent project, not affiliated with or endorsed by Siteboon or Anthropic.

@@ -1,0 +1,18 @@
+{
+  "name": "godcli-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vite-plugin-solid": "^2.11.17"
+  },
+  "dependencies": {
+    "solid-js": "^1.9.21"
+  }
+}
