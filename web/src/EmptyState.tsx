@@ -2,6 +2,7 @@ import { For, onMount, Show } from 'solid-js';
 
 import { agentFor, installed, loadAgents } from '@/agents';
 import { loadingMany, loadMany, projects, recentSessions } from '@/catalog';
+import { openAgents } from '@/dialogs';
 import { ago, folderName } from '@/format';
 import { t } from '@/i18n';
 import { Icon, Logo } from '@/icons';
@@ -23,10 +24,12 @@ export function EmptyState() {
     void loadMany(8);
     void loadAgents();
   });
-  // A CLI that is not installed opens its official page instead of a new session.
+  // A missing Claude Code or Codex opens Agenti, whose button installs it; another CLI opens its official page.
+  const installable = (p: Provider) => p === 'claude' || p === 'codex';
   const start = (p: Provider) => {
     const url = agentFor(p)?.installUrl;
-    if (!installed(p) && url) openExternal(url);
+    if (!installed(p) && installable(p)) openAgents();
+    else if (!installed(p) && url) openExternal(url);
     else openPalette({ mode: 'new', provider: p });
   };
   const recent = () => recentSessions(8);
@@ -50,7 +53,7 @@ export function EmptyState() {
                 </span>
                 <span class="start-text">
                   <strong>{t('common.newAgent', { agent: providerLabel[p] })}</strong>
-                  <small>{installed(p) ? t('home.pickFolder') : t('more.notInstalledOpen')}</small>
+                  <small>{installed(p) ? t('home.pickFolder') : installable(p) ? t('agents.install') : t('more.notInstalledOpen')}</small>
                 </span>
               </button>
             )}

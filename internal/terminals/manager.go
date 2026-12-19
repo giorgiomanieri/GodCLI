@@ -48,7 +48,8 @@ type Request struct {
 	// the CLI's own settings): claude --permission-mode; Codex maps it to its
 	// sandbox and approval policy (see codexModeArgs).
 	PermissionMode string
-	// Update runs the CLI's own updater ("claude update", "codex update") instead of a session.
+	// Update runs the CLI's own updater ("claude update", "codex update") instead of a
+	// session, or installs the CLI with npm when it is not there yet.
 	Update bool
 	// MCPConfig is a file passed to claude --mcp-config; CodexConfig are "key=value"
 	// overrides passed to codex as -c. Both are set by GodCLI, never by the API.
@@ -212,6 +213,9 @@ func (m *Manager) commandFor(req Request) (string, []string, error) {
 	switch req.Kind {
 	case Claude:
 		path, err := m.lookPath("claude")
+		if err != nil && req.Update {
+			return m.npmInstall("Claude Code", "@anthropic-ai/claude-code")
+		}
 		if err != nil {
 			return "", nil, fmt.Errorf("Claude Code is not installed or not on the PATH")
 		}
@@ -246,6 +250,9 @@ func (m *Manager) commandFor(req Request) (string, []string, error) {
 		return path, args, nil
 	case Codex:
 		path, err := m.lookPath("codex")
+		if err != nil && req.Update {
+			return m.npmInstall("Codex", "@openai/codex")
+		}
 		if err != nil {
 			return "", nil, fmt.Errorf("Codex is not installed or not on the PATH")
 		}
@@ -280,6 +287,16 @@ func (m *Manager) commandFor(req Request) (string, []string, error) {
 		return "", nil, fmt.Errorf("no shell found")
 	}
 	return "", nil, fmt.Errorf("unknown terminal kind %q", req.Kind)
+}
+
+// npmInstall installs a CLI that is not there yet from its npm package, the way
+// its own guide does ("npm install -g @openai/codex"), in the terminal the user watches.
+func (m *Manager) npmInstall(name, pkg string) (string, []string, error) {
+	npm, err := m.lookPath("npm")
+	if err != nil {
+		return "", nil, fmt.Errorf("%s is not installed, and installing it needs Node.js (npm): https://nodejs.org", name)
+	}
+	return npm, []string{"install", "-g", pkg + "@latest"}, nil
 }
 
 // validOption accepts model and effort names: letters, digits and . _ - [ ] (as in "opus[1m]").
