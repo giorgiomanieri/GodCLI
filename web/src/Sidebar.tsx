@@ -664,7 +664,7 @@ export function Sidebar() {
       <UpdateNotice />
       <div class="side-foot">
         <AccountMenus />
-        <button class="icon-btn" onClick={() => openSettings()} aria-label={t('settings.title')} title={t('sidebar.settingsTitle')} aria-keyshortcuts="Control+Comma">
+        <button class="icon-btn foot-settings" onClick={() => openSettings()} aria-label={t('settings.title')} title={t('sidebar.settingsTitle')} aria-keyshortcuts="Control+Comma">
           <Icon name="settings" size={17} />
         </button>
       </div>

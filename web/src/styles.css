@@ -410,6 +410,8 @@ textarea.input { resize: vertical; line-height: 1.45; }
 .side-foot { justify-content: flex-start; gap: 4px; }
 .side-foot .foot-btn { flex: none; }
 .side-foot .foot-btn .grow { display: none; }
+/* The two agents stay on the left, the settings gear goes to the right edge. */
+.side-foot .foot-settings { margin-left: auto; }
 
 /* ---------- Session ---------- */
 .session { flex: 1; min-height: 0; display: flex; flex-direction: column; }
