@@ -9,5 +9,8 @@ import '@/extras.css';
 import '@/more.css';
 import '@/browser.css';
 import '@/images.css';
+import '@/taskmaster.css';
+import '@/tailscale.css';
+import '@/importer.css';
 
 render(() => <App />, document.getElementById('root')!);

@@ -90,6 +90,9 @@ func New(d Deps) http.Handler {
 	registerExtras(mux, a, d)
 	registerMore(mux, a, d)
 	registerBrowser(mux, a, d)
+	registerTaskmaster(mux, a, d)
+	registerTailscale(mux, a, d)
+	registerImporter(mux, a, d)
 	mux.Handle("/", spa(d.Web))
 	return secure(sameOrigin(mux))
 }

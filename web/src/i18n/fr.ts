@@ -3,6 +3,9 @@ import * as extras from './ext/extras';
 import * as more from './ext/more';
 import * as browser from './ext/browser';
 import * as images from './ext/images';
+import * as taskmaster from './ext/taskmaster';
+import * as tailscale from './ext/tailscale';
+import * as importer from './ext/importer';
 import * as workspace from './ext/workspace';
 import type { BaseDict, Dict } from './it';
 
@@ -514,4 +517,4 @@ const base: BaseDict = {
   'about.license': 'Licence AGPL-3.0',
 };
 
-export const fr: Dict = { ...base, ...workspace.fr, ...agentcfg.fr, ...extras.fr, ...more.fr, ...browser.fr, ...images.fr };
+export const fr: Dict = { ...base, ...workspace.fr, ...agentcfg.fr, ...extras.fr, ...more.fr, ...browser.fr, ...images.fr, ...taskmaster.fr, ...tailscale.fr, ...importer.fr };
