@@ -3,13 +3,16 @@ import { createSignal, onCleanup } from 'solid-js';
 import type { ActivityState, Message, PermissionRequest, Provider } from '@/types';
 
 /** The events the server pushes on /api/events. */
+/** A question the CLI asks in its terminal that the chat can answer (trusting a new folder). */
+export type TerminalQuestion = { id: string; kind: 'trust'; folder: string };
+
 export type ServerEvent =
   | { type: 'messages'; provider: Provider; sessionId: string; messages: Message[]; total: number }
   | { type: 'permission'; request: PermissionRequest }
   | { type: 'permission_resolved'; id: string; sessionId: string }
   | { type: 'activity'; provider: Provider; sessionId: string; state: ActivityState; tool?: string }
   | { type: 'session_started'; provider: Provider; sessionId: string; terminalId: string; previousSessionId?: string; reason?: string }
-  | { type: 'attention'; provider: Provider; sessionId: string; terminalId: string; reason: string; cwd?: string };
+  | { type: 'attention'; provider: Provider; sessionId: string; terminalId: string; reason: string; cwd?: string; question?: TerminalQuestion };
 
 export type EventType = ServerEvent['type'];
 export type EventOf<T extends EventType> = Extract<ServerEvent, { type: T }>;

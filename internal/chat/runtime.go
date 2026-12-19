@@ -62,8 +62,9 @@ type Service struct {
 	byTerminal map[string]key
 	totals     map[key]int
 	// turnEnd receives the agent's last message when its turn ends (handoffs wait on it).
-	turnEnd  map[key][]chan string
-	handoffs map[string]*handoff
+	turnEnd   map[key][]chan string
+	handoffs  map[string]*handoff
+	questions map[string]*termQuestion
 }
 
 // Config is what New needs.
@@ -88,7 +89,7 @@ func New(cfg Config) *Service {
 		hookURL: cfg.HookURL, hookToken: cfg.HookToken, settings: cfg.ClaudeSettings,
 		db: cfg.DB, codexHome: cfg.CodexHome, assetsDir: cfg.AssetsDir,
 		running: map[key]*live{}, byTerminal: map[string]key{}, totals: map[key]int{},
-		turnEnd: map[key][]chan string{}, handoffs: map[string]*handoff{},
+		turnEnd: map[key][]chan string{}, handoffs: map[string]*handoff{}, questions: map[string]*termQuestion{},
 	}
 }
 
@@ -225,6 +226,9 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 			delete(s.running, k)
 			delete(s.byTerminal, terminalID)
 			s.mu.Unlock()
+			if exited(term) {
+				return "", term.ID, errors.New("sessione annullata: Codex si è chiuso prima di partire")
+			}
 			return "", term.ID, errors.New("Codex aspetta una risposta nel suo terminale: aprilo, rispondi e invia di nuovo")
 		}
 		s.markReady(k)
@@ -244,7 +248,9 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 	// something only the terminal can answer (trusting a new folder, a login),
 	// and a paste would answer it, so the interface is told to show the terminal.
 	go func() {
-		time.Sleep(ReadyTimeout)
+		if s.watchClaudeStart(term, k, r.Cwd) {
+			return
+		}
 		s.mu.Lock()
 		waiting := s.running[k] != nil && !s.running[k].ready
 		s.mu.Unlock()
@@ -570,4 +576,40 @@ func newUUID() string {
 	b[6] = b[6]&0x0f | 0x40
 	b[8] = b[8]&0x3f | 0x80
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])
+}
+
+// watchClaudeStart watches a new Claude terminal until it is ready. It returns
+// true when that happened, or when the trust question was put in the chat.
+func (s *Service) watchClaudeStart(t *terminals.Terminal, k key, cwd string) bool {
+	sub, stop := t.Hub.Subscribe()
+	defer stop()
+	screen := t.Hub.Scrollback()
+	deadline := time.After(ReadyTimeout)
+	for {
+		s.mu.Lock()
+		l := s.running[k]
+		ready := l == nil || l.ready
+		s.mu.Unlock()
+		if ready {
+			return true
+		}
+		if asksTrust(screen) {
+			s.askTrust(t, k, cwd)
+			return true
+		}
+		if len(screen) > 64<<10 {
+			screen = screen[len(screen)-64<<10:]
+		}
+		select {
+		case chunk, ok := <-sub.C:
+			if !ok {
+				return true
+			}
+			screen = append(screen, chunk...)
+		case <-time.After(300 * time.Millisecond):
+			// Readiness comes from the hook, not the screen: look again.
+		case <-deadline:
+			return false
+		}
+	}
 }

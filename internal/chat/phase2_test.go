@@ -142,3 +142,39 @@ func TestCodexState(t *testing.T) {
 		t.Fatal("state from nothing")
 	}
 }
+
+func TestTrustQuestionIsRecognised(t *testing.T) {
+	claude := []byte("\x1b[2J\x1b[1mTrust this folder?\x1b[0m C:\\x\r\n\x1b[36m❯\x1b[0m No, exit   Yes, I trust this folder\r\n enter to confirm")
+	if !asksTrust(claude) {
+		t.Fatal("Claude's question not seen")
+	}
+	if got := selected(claude); got != "No, exit" {
+		t.Fatalf("selected %q", got)
+	}
+	moved := append(claude, []byte("\x1b[3;1H  No, exit\r\n\x1b[36m❯\x1b[0m Yes, I trust this folder")...)
+	if got := selected(moved); !trustOption.MatchString(got) {
+		t.Fatalf("selected after down %q", got)
+	}
+	codex := []byte("› Ask Codex\r\nTrust this folder?\r\n› 1. Trust and continue\r\n  2. Back\x1b]7501;state=blocked:app=codex:kind=permission:id=startup/trust\x07")
+	if !asksTrust(codex) || !trustOption.MatchString(selected(codex)) {
+		t.Fatalf("Codex question: %v %q", asksTrust(codex), selected(codex))
+	}
+	if asksTrust([]byte("hello \x1b]7501;state=idle:app=codex\x07")) {
+		t.Fatal("idle screen taken for a question")
+	}
+}
+
+// The real bytes Claude Code 2.1 draws for the question.
+func TestClaudeTrustScreenAsDrawn(t *testing.T) {
+	raw := []byte("\x1b[?25l\x1b[38;2;255;193;7m\r\n────\x1b[1m\x1b[3;2HTrust\x1b[1Cthis\x1b[1Cfolder?\x1b[m\x1b[1m\x1b[5;2HC:\\x\x1b[22m\x1b[7;2HFiles\x1b[1Chere\x1b[1Ccan\x1b[1Crun\x1b[1Ccode.\x1b[9;2H❯\x1b[1CNo,\x1b[1Cexit\x1b[m\x1b[10;4HYes,\x1b[1CI\x1b[1Ctrust\x1b[1Cthis\x1b[1Cfolder\x1b[12;2Henter\x1b[1Cto\x1b[1Cconfirm")
+	if !asksTrust(raw) {
+		t.Fatal("question not seen")
+	}
+	if got := selected(raw); got != "No, exit" {
+		t.Fatalf("selected %q", got)
+	}
+	down := append(raw, []byte("\x1b[9;2H \x1b[1CNo,\x1b[1Cexit\x1b[10;2H❯\x1b[1CYes,\x1b[1CI\x1b[1Ctrust\x1b[1Cthis\x1b[1Cfolder")...)
+	if got := selected(down); !trustOption.MatchString(got) {
+		t.Fatalf("after down %q", got)
+	}
+}

@@ -1,9 +1,9 @@
 import { createSignal } from 'solid-js';
 
-import { useEvent } from '@/events';
+import { type TerminalQuestion, useEvent } from '@/events';
 
 /** The CLI waits for an answer only its terminal can take. */
-export type Attention = { terminalId: string; reason: string };
+export type Attention = { terminalId: string; reason: string; question?: TerminalQuestion };
 
 const key = (provider: string, id: string) => provider + ':' + id;
 const [terminals, setTerminals] = createSignal<Record<string, string>>({});
@@ -47,11 +47,11 @@ export function useTerminalEvents() {
   useEvent('attention', (e) => {
     // A new session (its first send still waiting) has no id yet: it is known by folder.
     if (!e.sessionId) {
-      if (e.cwd) setAttention((prev) => ({ ...prev, [newKey(e.provider, e.cwd ?? '')]: { terminalId: e.terminalId, reason: e.reason } }));
+      if (e.cwd) setAttention((prev) => ({ ...prev, [newKey(e.provider, e.cwd ?? '')]: { terminalId: e.terminalId, reason: e.reason, question: e.question } }));
       return;
     }
     rememberTerminal(e.provider, e.sessionId, e.terminalId);
-    setAttention((prev) => ({ ...prev, [key(e.provider, e.sessionId)]: { terminalId: e.terminalId, reason: e.reason } }));
+    setAttention((prev) => ({ ...prev, [key(e.provider, e.sessionId)]: { terminalId: e.terminalId, reason: e.reason, question: e.question } }));
   });
   // Once the CLI works or writes, the terminal question has been answered.
   useEvent('activity', (e) => e.state === 'working' && clearAttention(e.provider, e.sessionId));

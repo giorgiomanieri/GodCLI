@@ -25,6 +25,7 @@ func (c *chatRoutes) register(mux *http.ServeMux) {
 	mux.Handle("POST /api/chat/interrupt", c.auth.RequireUser(http.HandlerFunc(c.interrupt)))
 	mux.Handle("GET /api/chat/permissions", c.auth.RequireUser(http.HandlerFunc(c.permissions)))
 	mux.Handle("POST /api/chat/permissions/{id}", c.auth.RequireUser(http.HandlerFunc(c.answer)))
+	mux.Handle("POST /api/chat/questions/{id}", c.auth.RequireUser(http.HandlerFunc(c.answerQuestion)))
 	mux.Handle("POST /api/chat/clear", c.auth.RequireUser(http.HandlerFunc(c.clear)))
 	mux.Handle("POST /api/chat/switch", c.auth.RequireUser(http.HandlerFunc(c.switchAgent)))
 	mux.Handle("GET /api/sessions/{provider}/{id}/links", c.auth.RequireUser(http.HandlerFunc(c.links)))
@@ -65,6 +66,24 @@ func (c *chatRoutes) interrupt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := c.svc.Interrupt(body.Provider, body.SessionID); err != nil {
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (c *chatRoutes) answerQuestion(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Choice string `json:"choice"`
+	}
+	if !readJSON(w, r, &body, 1024) {
+		return
+	}
+	if body.Choice != "yes" && body.Choice != "no" {
+		writeError(w, http.StatusBadRequest, "choice must be yes or no")
+		return
+	}
+	if err := c.svc.AnswerQuestion(r.PathValue("id"), body.Choice == "yes"); err != nil {
 		writeError(w, http.StatusConflict, err.Error())
 		return
 	}

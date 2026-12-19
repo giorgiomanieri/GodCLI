@@ -1,6 +1,7 @@
 import { createEffect, createSignal, For, on, Show } from 'solid-js';
 
 import { choiceText } from '@/agents';
+import { api } from '@/api';
 import { Composer } from '@/Composer';
 import { LinksAfter, LinksBefore } from '@/ConversationLinks';
 import type { ConversationState } from '@/conversationState';
@@ -34,6 +35,20 @@ export function Conversation(props: {
   let scroller!: HTMLDivElement;
   const [pinned, setPinned] = createSignal(true);
   const c = props.c;
+  const [answering, setAnswering] = createSignal(false);
+  /** Answers in the chat the question the CLI asks in its terminal. */
+  const answerQuestion = async (id: string, choice: 'yes' | 'no') => {
+    setAnswering(true);
+    try {
+      await api<{ ok: boolean }>(`/chat/questions/${id}`, { method: 'POST', json: { choice } });
+      c.dismissAttention();
+      if (choice === 'no') c.setError(t('chat.trustDeclined'));
+    } catch {
+      c.setError(t('chat.trustFailed'));
+    } finally {
+      setAnswering(false);
+    }
+  };
   /** Where the reader was, kept while the chat is hidden (a hidden scroller can lose it). */
   let lastTop = 0;
   const tab = () => tabByKey(props.tabKey);
@@ -159,13 +174,38 @@ export function Conversation(props: {
             {(a) => (
               <div class="banner attention" role="alert">
                 <Icon name="terminal" size={18} />
-                <div class="banner-text">
-                  <strong>{t('chat.needTerminal')}</strong>
-                  <span>{t('chat.answerThere', { reason: a().reason })}</span>
-                </div>
-                <button class="btn primary" onClick={() => props.onOpenTerminal(a().terminalId)}>
-                  {t('chat.openTerminal')}
-                </button>
+                <Show
+                  when={a().question}
+                  fallback={
+                    <>
+                      <div class="banner-text">
+                        <strong>{t('chat.needTerminal')}</strong>
+                        <span>{t('chat.answerThere', { reason: a().reason })}</span>
+                      </div>
+                      <button class="btn primary" onClick={() => props.onOpenTerminal(a().terminalId)}>
+                        {t('chat.openTerminal')}
+                      </button>
+                    </>
+                  }
+                >
+                  {(q) => (
+                    <>
+                      <div class="banner-text">
+                        <strong>{t('chat.trustTitle')}</strong>
+                        <span>{t('chat.trustBody', { agent: providerLabel[props.session.provider], folder: q().folder })}</span>
+                      </div>
+                      <button class="btn primary" disabled={answering()} onClick={() => void answerQuestion(q().id, 'yes')}>
+                        {t('chat.trustYes')}
+                      </button>
+                      <button class="btn" disabled={answering()} onClick={() => void answerQuestion(q().id, 'no')}>
+                        {t('chat.trustNo')}
+                      </button>
+                      <button class="btn ghost" onClick={() => props.onOpenTerminal(a().terminalId)}>
+                        {t('chat.openTerminal')}
+                      </button>
+                    </>
+                  )}
+                </Show>
                 <button class="icon-btn" aria-label={t('chat.dismissNotice')} title={t('common.hide')} onClick={() => c.dismissAttention()}>
                   <Icon name="close" />
                 </button>

@@ -249,6 +249,10 @@ func (s *Service) waitCodexReady(ctx context.Context, t *terminals.Terminal, k k
 			return true
 		case "blocked":
 			sawState = true
+			if !told && asksTrust(screen) {
+				told = true
+				s.askTrust(t, k, cwd)
+			}
 			if !told {
 				told = true
 				s.Bus.Broadcast(Event{"type": "attention", "provider": "codex", "sessionId": publicID(k.session), "cwd": cwd,
