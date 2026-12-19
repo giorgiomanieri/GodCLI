@@ -1,6 +1,7 @@
 /** A failed API call, with the server's message. */
 export class ApiError extends Error {
-  constructor(readonly status: number, message: string) {
+  /** The server's error code ("CLOUDFLARE_NAME_TAKEN"…), empty when it sent none. */
+  constructor(readonly status: number, message: string, readonly code = '') {
     super(message);
   }
 }
@@ -15,7 +16,7 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
     body: json === undefined ? rest.body : JSON.stringify(json),
   });
   const body = res.headers.get('Content-Type')?.includes('application/json') ? await res.json() : null;
-  if (!res.ok) throw new ApiError(res.status, body?.error ?? res.statusText);
+  if (!res.ok) throw new ApiError(res.status, body?.error ?? res.statusText, typeof body?.code === 'string' ? body.code : '');
   return body as T;
 }
 

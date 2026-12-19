@@ -21,7 +21,7 @@ The full list of features to match is in [SPEC.md](SPEC.md).
 | 0 | Repository, build, window, health check | done |
 | 1 | Login, projects and sessions from ~/.claude and ~/.codex, transcripts by page, chat over the real `claude` terminal, permission and question cards | done |
 | 2 | Codex, agent switch with handoff, /clear, session tabs, subagents, images, updates, 5 languages | done |
-| 3 | Android app, Cloudflare tunnel, phone notifications, mods, usage, Code Mode | to do |
+| 3 | Android app, Cloudflare tunnel, phone notifications (done, see REMOTE.md); mods, usage, Code Mode | in progress |
 
 ## Budgets checked on every release
 

@@ -25,6 +25,8 @@ type Deps struct {
 	Agents    *agents.Service
 	// AssetsDir holds the images attached in the chat.
 	AssetsDir string
+	// Remote is the tunnel and the paired phones; nil without remote access.
+	Remote *Remote
 }
 
 // New builds the HTTP handler: the API under /api and the interface everywhere else.
@@ -45,6 +47,9 @@ func New(d Deps) http.Handler {
 		(&assetRoutes{auth: a, dir: d.AssetsDir}).register(mux)
 	}
 	(&openRoutes{auth: a}).register(mux)
+	if d.Remote != nil {
+		(&remoteRoutes{auth: a, r: d.Remote}).register(mux)
+	}
 	if d.Chat != nil {
 		(&chatRoutes{auth: a, svc: d.Chat}).register(mux)
 	}

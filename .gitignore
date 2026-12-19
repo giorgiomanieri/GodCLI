@@ -5,3 +5,11 @@
 *.exe
 *.log
 .env
+
+# Android app: build state, this computer's SDK path, built APK
+/android/.gradle/
+/android/.kotlin/
+/android/build/
+/android/app/build/
+/android/local.properties
+/release/

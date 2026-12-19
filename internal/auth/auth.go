@@ -161,6 +161,15 @@ func (s *Service) Authenticate(ctx context.Context, token string) (User, bool) {
 	return user, true
 }
 
+// UserByID is the user with that id (a paired phone stands for one).
+func (s *Service) UserByID(ctx context.Context, id int64) (User, bool) {
+	u := User{ID: id}
+	if err := s.db.QueryRowContext(ctx, "SELECT username FROM users WHERE id = ?", id).Scan(&u.Username); err != nil {
+		return User{}, false
+	}
+	return u, true
+}
+
 // Logout ends the session of token.
 func (s *Service) Logout(ctx context.Context, token string) error {
 	_, err := s.db.ExecContext(ctx, "DELETE FROM auth_sessions WHERE token_hash = ?", tokenHash(token))

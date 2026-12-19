@@ -21,6 +21,8 @@ import (
 	"github.com/giorgiomanieri/godcli/internal/chat"
 	"github.com/giorgiomanieri/godcli/internal/config"
 	"github.com/giorgiomanieri/godcli/internal/hookcli"
+	"github.com/giorgiomanieri/godcli/internal/phones"
+	"github.com/giorgiomanieri/godcli/internal/remote"
 	"github.com/giorgiomanieri/godcli/internal/server"
 	"github.com/giorgiomanieri/godcli/internal/store"
 	"github.com/giorgiomanieri/godcli/internal/terminals"
@@ -85,7 +87,33 @@ func run(serverOnly bool) error {
 		HookURL: "http://127.0.0.1:" + portOf(listener.Addr()), HookToken: hex.EncodeToString(hookToken),
 		ClaudeSettings: settingsPath,
 	})
-	srv.Handler = server.New(server.Deps{Web: web.Files(), Auth: authSvc, Terminals: terms, Catalog: cat, Chat: chatSvc, Agents: agentSvc, AssetsDir: assetsDir})
+	// Remote access: the tunnel leads to a listener of its own, behind the gate.
+	tunnel := remote.NewTunnel(cfg.DataDir)
+	phoneSvc := phones.New(db, tunnel.Hostname)
+	tunnel.OnRemoved = func() { _ = phoneSvc.DisconnectAll(context.Background()) }
+	vapid, err := phones.LoadVAPID(filepath.Join(cfg.DataDir, "vapid.pem"))
+	if err != nil {
+		return err
+	}
+	notifier := phones.NewNotifier(phoneSvc, vapid)
+	events, leave := chatSvc.Bus.Connect()
+	defer leave()
+	go notifier.Run(events.Out)
+	handler := server.New(server.Deps{Web: web.Files(), Auth: authSvc, Terminals: terms, Catalog: cat, Chat: chatSvc, Agents: agentSvc, AssetsDir: assetsDir,
+		Remote: &server.Remote{Tunnel: tunnel, Phones: phoneSvc, Notifier: notifier, VAPID: vapid}})
+	srv.Handler = handler
+	tunnelListener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return err
+	}
+	tunnelSrv := &http.Server{Handler: server.Gate(phoneSvc, handler), ReadHeaderTimeout: 10 * time.Second}
+	go func() { _ = tunnelSrv.Serve(tunnelListener) }()
+	slog.Info("tunnel gate listening", "addr", tunnelListener.Addr().String())
+	defer tunnelSrv.Close()
+	if err := tunnel.Start(tunnelListener.Addr().(*net.TCPAddr).Port); err != nil {
+		slog.Warn("tunnel did not start", "error", err)
+	}
+	defer tunnel.Stop()
 	slog.Info("godcli listening", "addr", listener.Addr().String(), "data", cfg.DataDir)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)

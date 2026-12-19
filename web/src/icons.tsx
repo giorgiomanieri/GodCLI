@@ -4,7 +4,7 @@ export type IconName =
   | 'plus' | 'search' | 'folder' | 'chevron' | 'terminal' | 'chat' | 'edit' | 'file' | 'globe' | 'list' | 'bot'
   | 'tool' | 'stop' | 'send' | 'menu' | 'close' | 'keyboard' | 'logout' | 'sparkle' | 'alert' | 'command'
   | 'sidebar' | 'arrowDown' | 'refresh' | 'home' | 'check' | 'settings' | 'more' | 'image' | 'paperclip' | 'swap'
-  | 'eraser' | 'link' | 'arrowLeft' | 'panel' | 'download';
+  | 'eraser' | 'link' | 'arrowLeft' | 'panel' | 'download' | 'phone' | 'bell' | 'copy';
 
 const shapes: Record<IconName, () => JSX.Element> = {
   plus: () => <path d="M12 5v14M5 12h14" />,
@@ -101,6 +101,19 @@ const shapes: Record<IconName, () => JSX.Element> = {
     </>
   ),
   download: () => <path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14" />,
+  phone: () => (
+    <>
+      <rect x="6.5" y="3" width="11" height="18" rx="2.5" />
+      <path d="M10.5 17.5h3" />
+    </>
+  ),
+  bell: () => <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0" />,
+  copy: () => (
+    <>
+      <rect x="8.5" y="8.5" width="11" height="11" rx="2" />
+      <path d="M15.5 8.5V6A1.5 1.5 0 0 0 14 4.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5" />
+    </>
+  ),
 };
 
 /** A 24-unit line icon drawn in the current text colour. */

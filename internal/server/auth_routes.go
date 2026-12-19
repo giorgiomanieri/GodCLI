@@ -38,7 +38,7 @@ func (a *authRoutes) register(mux *http.ServeMux) {
 // RequireUser lets a request through only with a live session, and puts its user in the context.
 func (a *authRoutes) RequireUser(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		user, ok := a.svc.Authenticate(r.Context(), sessionToken(r))
+		user, ok := a.user(r)
 		if !ok {
 			writeError(w, http.StatusUnauthorized, "login required")
 			return
@@ -47,13 +47,25 @@ func (a *authRoutes) RequireUser(next http.Handler) http.Handler {
 	})
 }
 
+// user is who makes a request: a paired phone through the tunnel, or the
+// session's user. Through the tunnel only a phone counts.
+func (a *authRoutes) user(r *http.Request) (auth.User, bool) {
+	if p, ok := phoneFrom(r); ok {
+		return a.svc.UserByID(r.Context(), p.UserID)
+	}
+	if fromTunnel(r) {
+		return auth.User{}, false
+	}
+	return a.svc.Authenticate(r.Context(), sessionToken(r))
+}
+
 func (a *authRoutes) status(w http.ResponseWriter, r *http.Request) {
 	hasUser, err := a.svc.HasUser(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "database error")
 		return
 	}
-	_, signedIn := a.svc.Authenticate(r.Context(), sessionToken(r))
+	_, signedIn := a.user(r)
 	writeJSON(w, http.StatusOK, map[string]bool{"needsSetup": !hasUser, "signedIn": signedIn})
 }
 
@@ -163,7 +175,7 @@ func clientIP(r *http.Request) string {
 
 func isLoopback(r *http.Request) bool {
 	ip := net.ParseIP(clientIP(r))
-	return ip != nil && ip.IsLoopback() && r.Header.Get("X-Forwarded-For") == ""
+	return ip != nil && ip.IsLoopback() && r.Header.Get("X-Forwarded-For") == "" && !fromTunnel(r)
 }
 
 func clientLabel(r *http.Request) string {

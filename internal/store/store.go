@@ -52,6 +52,18 @@ var migrations = []string{
 		PRIMARY KEY (from_provider, from_id, to_provider, to_id)
 	);
 	CREATE INDEX session_links_to ON session_links(to_provider, to_id);`,
+	`CREATE TABLE paired_phones (
+		id            TEXT PRIMARY KEY,
+		user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		name          TEXT NOT NULL,
+		key_hash      BLOB NOT NULL UNIQUE,
+		created_at    INTEGER NOT NULL,
+		last_seen_at  INTEGER,
+		push_endpoint TEXT,
+		push_p256dh   TEXT,
+		push_auth     TEXT,
+		can_dismiss   INTEGER NOT NULL DEFAULT 0
+	)`,
 }
 
 // Open opens (or creates) godcli.db in dataDir and applies pending migrations.

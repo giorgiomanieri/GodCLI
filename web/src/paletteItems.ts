@@ -3,7 +3,7 @@ import { refreshCatalog } from '@/catalog';
 import { ago, folderName } from '@/format';
 import { fuzzy } from '@/fuzzy';
 import type { IconName } from '@/icons';
-import { canClear, canSwitch, openAgents, requestClear, requestSwitch } from '@/dialogs';
+import { canClear, canSwitch, openAgents, openRemote, requestClear, requestSwitch } from '@/dialogs';
 import { controls, goHome, logout, openPalette, session, setHelp, startNew, toggleSidebar, toggleView, view } from '@/store';
 import { activeKey, closeTab, tabs } from '@/tabs';
 import { otherProvider, PROVIDERS, providerLabel, type Project, type Provider, type Session } from '@/types';
@@ -45,6 +45,7 @@ export function actionItems(): PaletteItem[] {
     items.push({ id: 'a:switch', section: act, label: t('palette.switchTo', { agent: providerLabel[otherProvider(s.provider)] }), detail: t('palette.switchDetail'), icon: 'swap', run: () => requestSwitch(key) });
   if (key && tabs().length) items.push({ id: 'a:close', section: act, label: t('palette.closeTab'), icon: 'close', shortcut: 'Ctrl+W', run: () => closeTab(key) });
   items.push({ id: 'a:agents', section: act, label: t('common.agentsAndModels'), detail: t('palette.agentsDetail'), icon: 'settings', run: openAgents });
+  items.push({ id: 'a:remote', section: act, label: t('remote.title'), detail: t('palette.remoteDetail'), icon: 'phone', run: openRemote });
   if (s) items.push({ id: 'a:home', section: act, label: t('palette.goHome'), icon: 'home', run: goHome });
   items.push(
     { id: 'a:sidebar', section: act, label: t('common.toggleSidebar'), icon: 'sidebar', shortcut: 'Ctrl+B', run: toggleSidebar },

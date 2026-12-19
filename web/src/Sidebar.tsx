@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
 
 import { hasSessions, loadMany, loadSessions, projects, projectsError, sessionsOf } from '@/catalog';
 import { ago } from '@/format';
-import { openAgents } from '@/dialogs';
+import { openAgents, openRemote } from '@/dialogs';
 import { fuzzy } from '@/fuzzy';
 import { t } from '@/i18n';
 import { Icon, Logo } from '@/icons';
@@ -186,6 +186,9 @@ export function Sidebar() {
         </button>
         <button class="icon-btn" onClick={openAgents} aria-label={t('common.agentsAndModels')} title={t('sidebar.agentsTitle')}>
           <Icon name="settings" size={17} />
+        </button>
+        <button class="icon-btn" onClick={openRemote} aria-label={t('remote.title')} title={t('sidebar.remoteTitle')}>
+          <Icon name="phone" size={17} />
         </button>
         <button class="icon-btn" onClick={() => setHelp(true)} aria-label={t('common.shortcuts')} title={t('sidebar.shortcutsTitle')}>
           <Icon name="keyboard" size={17} />

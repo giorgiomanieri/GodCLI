@@ -9,6 +9,7 @@ export type DialogState =
   | { kind: 'clear'; tabKey: string }
   | { kind: 'switch'; tabKey: string; to: Provider; choice: ModelChoice }
   | { kind: 'agents' }
+  | { kind: 'remote' }
   | { kind: 'terminal'; terminalId: string; title: string }
   | { kind: 'image'; src: string; alt: string };
 
@@ -42,4 +43,5 @@ export function requestSwitch(tabKey = activeTab()?.key, to?: Provider, choice?:
 
 export const openTerminalDialog = (terminalId: string, title: string) => openDialog({ kind: 'terminal', terminalId, title });
 export const openAgents = () => openDialog({ kind: 'agents' });
+export const openRemote = () => openDialog({ kind: 'remote' });
 export const openImage = (src: string, alt: string) => openDialog({ kind: 'image', src, alt });

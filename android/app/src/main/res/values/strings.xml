@@ -1,0 +1,46 @@
+<resources>
+    <string name="app_name" translatable="false">GodCLI</string>
+    <string name="scan">Scan the code</string>
+    <string name="scan_prompt">Point at the second code on the computer</string>
+    <string name="pair_title">Connect to your computer</string>
+    <string name="pair_text">On the computer, open GodCLI, then Settings › Away from home › Cloudflare › Connect a phone. Scan the second code.</string>
+    <string name="pair_paste">Or paste the link here</string>
+    <string name="pair_connect">Connect</string>
+    <string name="pair_connect_to">Connect to %1$s</string>
+    <string name="pair_connecting">Connecting…</string>
+    <string name="pair_invalid">This is not a GodCLI link.</string>
+    <string name="pair_refused">This code is no longer valid. Show a new one on the computer.</string>
+    <string name="pair_unreachable">The computer does not answer. Check that it is on and GodCLI is running, then try again.</string>
+    <string name="pair_failed">This phone could not store the key. Try again.</string>
+    <string name="offline_title">Computer not reachable</string>
+    <string name="offline_text">It may be off, asleep or without a connection. The app keeps trying by itself.</string>
+    <string name="retry">Try again</string>
+    <string name="gone_title">Phone disconnected</string>
+    <string name="gone_text">This phone was disconnected from the computer. To use it again, connect it with a new code.</string>
+    <string name="pair_again">Connect again</string>
+    <string name="download_failed">The file could not be saved.</string>
+    <string name="no_app">No app can open this link.</string>
+    <string name="locked_title">GodCLI is locked</string>
+    <string name="unlock">Unlock</string>
+    <string name="unlock_text">Confirm it is you</string>
+    <string name="settings">App settings</string>
+    <string name="back">Back</string>
+    <string name="computer">Computer</string>
+    <string name="not_paired">None</string>
+    <string name="pair_other">Connect to another computer</string>
+    <string name="notifications">Notifications</string>
+    <string name="notifications_active">On. They also arrive with the app closed.</string>
+    <string name="notifications_waiting">Not active yet: they turn on when the app reaches the computer.</string>
+    <string name="notifications_blocked">Off: Android is not allowed to show them.</string>
+    <string name="notifications_no_google">Not available: they need Google Play services, which do not answer on this phone.</string>
+    <string name="notifications_enable">Turn on</string>
+    <string name="lock">Ask for fingerprint or code</string>
+    <string name="lock_text">When the app opens, and after 5 minutes away from it.</string>
+    <string name="lock_unavailable">First set a screen lock in the phone’s settings.</string>
+    <string name="version">Version %1$s</string>
+    <string name="take_photo">Take a photo</string>
+    <string name="choose_file">Choose a file</string>
+    <string name="camera_blocked">Android does not let the app use the camera: allow it in the app’s settings on the phone.</string>
+    <string name="about">About the app</string>
+    <string name="share_failed">A photo could not be read.</string>
+</resources>

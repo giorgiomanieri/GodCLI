@@ -1,6 +1,7 @@
-import { For, onCleanup, onMount, type JSX } from 'solid-js';
+import { createSignal, For, onCleanup, onMount, type JSX } from 'solid-js';
 
 import { t, type Key } from '@/i18n';
+import { Icon } from '@/icons';
 import { providerLabel, type Provider } from '@/types';
 
 /** Key names that differ between languages; every other key is written as it is. */
@@ -21,6 +22,34 @@ export function ProviderBadge(props: { provider: Provider }) {
 
 export function ProviderDot(props: { provider: Provider }) {
   return <span class={'dot ' + props.provider} aria-hidden="true" />;
+}
+
+/** A link shown whole and selectable, with a button that copies it. */
+export function CopyLink(props: { value: string; label: string }) {
+  const [copied, setCopied] = createSignal(false);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(timer));
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(props.value);
+      setCopied(true);
+      clearTimeout(timer);
+      timer = setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* the clipboard is not available: the link stays selectable */
+    }
+  };
+  return (
+    <div class="copy-link">
+      <code class="copy-link-text" title={props.value}>
+        {props.value}
+      </code>
+      <button type="button" class="btn sm" onClick={() => void copy()} aria-label={props.label}>
+        <Icon name={copied() ? 'check' : 'copy'} size={14} />
+        {copied() ? t('chat.copied') : t('chat.copy')}
+      </button>
+    </div>
+  );
 }
 
 const FOCUSABLE = 'input, textarea, button:not(:disabled), [href], [tabindex]:not([tabindex="-1"])';

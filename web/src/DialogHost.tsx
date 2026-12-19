@@ -6,6 +6,7 @@ import { closeDialog, dialog } from '@/dialogs';
 import { errorText } from '@/format';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
+import { RemotePanel } from '@/RemotePanel';
 import { SwitchDialog } from '@/SwitchDialog';
 import { tabByKey } from '@/tabs';
 import { sessionTitle } from '@/titles';
@@ -113,6 +114,9 @@ export function DialogHost() {
       </Match>
       <Match when={dialog()?.kind === 'agents'}>
         <AgentsPanel />
+      </Match>
+      <Match when={dialog()?.kind === 'remote'}>
+        <RemotePanel />
       </Match>
       <Match when={dialog()?.kind === 'image' && dialog()} keyed>
         {(d) => d.kind === 'image' && <Lightbox src={d.src} alt={d.alt} />}
