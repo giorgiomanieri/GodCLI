@@ -2,13 +2,13 @@ import { For, Show } from 'solid-js';
 
 import { SessionAccountItems } from '@/AccountSwitch';
 import { requestChatTool, type ExportFormat } from '@/chatTools';
-import { canClear, openAgents, requestClear, requestSwitch } from '@/dialogs';
+import { canClear, openAgents, requestClear } from '@/dialogs';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { usePopover } from '@/popover';
 import { startNew } from '@/store';
 import { closeTab } from '@/tabs';
-import { providerLabel, switchTargets, type Session } from '@/types';
+import type { Session } from '@/types';
 import { Kbd } from '@/ui';
 
 /** The whole session saved as a file, in each format. */
@@ -38,16 +38,6 @@ export function HeaderMenu(props: { session: Session; tabKey: string }) {
               <span class="grow">{t('common.clearContext')}</span>
               <span class="menu-hint">/clear</span>
             </button>
-          </Show>
-          <Show when={props.session.id}>
-            <For each={switchTargets(props.session.provider)}>
-              {(to) => (
-                <button type="button" role="menuitem" data-item class="menu-item" onClick={run(() => requestSwitch(props.tabKey, to))}>
-                  <Icon name="swap" size={15} />
-                  <span class="grow">{t('palette.switchTo', { agent: providerLabel[to] })}</span>
-                </button>
-              )}
-            </For>
           </Show>
           <button type="button" role="menuitem" data-item class="menu-item" onClick={run(() => startNew(props.session.cwd, props.session.provider))}>
             <Icon name="plus" size={15} />

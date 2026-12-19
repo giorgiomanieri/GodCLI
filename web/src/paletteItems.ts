@@ -3,12 +3,12 @@ import { refreshCatalog } from '@/catalog';
 import { ago, folderName } from '@/format';
 import { fuzzy } from '@/fuzzy';
 import type { IconName } from '@/icons';
-import { canClear, canSwitch, openDialog, openAgents, openArchived, openRemote, openSettings, requestClear, requestSwitch } from '@/dialogs';
+import { canClear, openDialog, openAgents, openArchived, openRemote, openSettings, requestClear } from '@/dialogs';
 import { archiveSession, liveSession, pinSession, requestRename } from '@/sessionActions';
 import { controls, goHome, logout, openPalette, session, setHelp, startNew, toggleSidebar, toggleView, view } from '@/store';
 import { activeKey, closeTab, tabs } from '@/tabs';
 import { openWorktrees } from '@/worktreesApi';
-import { otherProvider, PROVIDERS, providerLabel, type Project, type Provider, type Session } from '@/types';
+import { PROVIDERS, providerLabel, type Project, type Provider, type Session } from '@/types';
 
 export type PaletteItem = {
   id: string;
@@ -45,8 +45,6 @@ export function actionItems(): PaletteItem[] {
   const key = activeKey();
   if (s && canClear(key))
     items.push({ id: 'a:clear', section: act, label: t('common.clearContext'), detail: t('palette.clearDetail'), icon: 'eraser', shortcut: '/clear', run: () => requestClear(key) });
-  if (s && canSwitch(key))
-    items.push({ id: 'a:switch', section: act, label: t('palette.switchTo', { agent: providerLabel[otherProvider(s.provider)] }), detail: t('palette.switchDetail'), icon: 'swap', run: () => requestSwitch(key) });
   if (s?.id) {
     const sid = s.id;
     items.push({ id: 'a:side', section: act, label: t('palette.sideQuestion'), detail: t('palette.sideQuestionDetail'), icon: 'chat', run: () => openDialog({ kind: 'sideQuestion', provider: s.provider, sessionId: sid }) });
