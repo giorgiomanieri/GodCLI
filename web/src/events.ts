@@ -3,8 +3,17 @@ import { createSignal, onCleanup } from 'solid-js';
 import type { ActivityState, Message, PermissionRequest, Provider } from '@/types';
 
 /** The events the server pushes on /api/events. */
-/** A question the CLI asks in its terminal that the chat can answer (trusting a new folder). */
-export type TerminalQuestion = { id: string; kind: 'trust'; folder: string };
+/** A question read from a CLI's screen: a menu, a field to fill, a link and a code. */
+export type ScreenPrompt = {
+  title: string;
+  lines: string[];
+  options: { label: string; description?: string }[];
+  selected: number;
+  input: boolean;
+  links: string[];
+};
+/** A question the CLI asks in its terminal that the chat can answer (trusting a new folder, signing in…). */
+export type TerminalQuestion = { id: string; kind: 'trust'; folder: string } | { id: string; kind: 'prompt'; folder: string; prompt: ScreenPrompt };
 
 export type ServerEvent =
   | { type: 'messages'; provider: Provider; sessionId: string; messages: Message[]; total: number }

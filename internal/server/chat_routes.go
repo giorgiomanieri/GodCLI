@@ -74,16 +74,32 @@ func (c *chatRoutes) interrupt(w http.ResponseWriter, r *http.Request) {
 
 func (c *chatRoutes) answerQuestion(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Choice string `json:"choice"`
+		Choice *json.RawMessage `json:"choice"`
+		Text   string           `json:"text"`
+		Cancel bool             `json:"cancel"`
 	}
-	if !readJSON(w, r, &body, 1024) {
+	if !readJSON(w, r, &body, 16<<10) {
 		return
 	}
-	if body.Choice != "yes" && body.Choice != "no" {
-		writeError(w, http.StatusBadRequest, "choice must be yes or no")
-		return
+	var a chat.Answer
+	a.Text, a.Cancel = body.Text, body.Cancel
+	if body.Choice != nil {
+		// "yes" / "no" for the trust question and to close; a number for a menu option.
+		var word string
+		var n int
+		switch {
+		case json.Unmarshal(*body.Choice, &word) == nil && word == "yes":
+			a.Yes = true
+		case word == "no":
+			a.No = true
+		case json.Unmarshal(*body.Choice, &n) == nil:
+			a.Choice = &n
+		default:
+			writeError(w, http.StatusBadRequest, "choice must be yes, no or an option number")
+			return
+		}
 	}
-	if err := c.svc.AnswerQuestion(r.PathValue("id"), body.Choice == "yes"); err != nil {
+	if err := c.svc.AnswerQuestion(r.PathValue("id"), a); err != nil {
 		writeError(w, http.StatusConflict, err.Error())
 		return
 	}

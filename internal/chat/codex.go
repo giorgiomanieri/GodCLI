@@ -232,56 +232,28 @@ func codexState(screen []byte) string {
 	return string(rest[:end])
 }
 
-// waitCodexReady waits until Codex is idle. If it is blocked on a question it
-// tells the interface to show the terminal and keeps waiting for the user.
+// waitCodexReady waits until Codex is idle, putting in the chat the questions
+// it asks before (trusting the folder, signing in). Codex announces its state
+// on screen (OSC 7501); older versions do not, and then a quiet screen with no
+// question on it means ready.
 func (s *Service) waitCodexReady(ctx context.Context, t *terminals.Terminal, k key, cwd string) bool {
-	sub, stop := t.Hub.Subscribe()
-	defer stop()
-	screen := t.Hub.Scrollback()
-	told := false
-	deadline := time.After(5 * time.Minute)
-	// Older Codex versions do not announce states: then a quiet screen means ready.
-	quiet := time.NewTimer(4 * time.Second)
-	sawState := false
-	for {
-		switch codexState(screen) {
+	done := make(chan struct{})
+	go func() {
+		select {
+		case <-ctx.Done():
+		case <-t.Hub.Done():
+		}
+		close(done)
+	}()
+	return s.watchStartup(done, t, k, cwd, 15*time.Minute, func(raw []byte, quiet time.Duration, asking bool) bool {
+		switch codexState(raw) {
 		case "idle":
 			return true
-		case "blocked":
-			sawState = true
-			if !told && asksTrust(screen) {
-				told = true
-				s.askTrust(t, k, cwd)
-			}
-			if !told {
-				told = true
-				s.Bus.Broadcast(Event{"type": "attention", "provider": "codex", "sessionId": publicID(k.session), "cwd": cwd,
-					"terminalId": t.ID, "reason": "Codex aspetta una risposta nel terminale"})
-			}
 		case "":
-		default:
-			sawState = true
+			return !asking && quiet > 4*time.Second
 		}
-		if len(screen) > 64<<10 {
-			screen = screen[len(screen)-64<<10:]
-		}
-		select {
-		case chunk, ok := <-sub.C:
-			if !ok {
-				return false
-			}
-			screen = append(screen, chunk...)
-			quiet.Reset(4 * time.Second)
-		case <-quiet.C:
-			if !sawState {
-				return true
-			}
-		case <-deadline:
-			return false
-		case <-ctx.Done():
-			return false
-		}
-	}
+		return false
+	})
 }
 
 // publicID hides the placeholder id of a Codex session not created yet.

@@ -247,18 +247,12 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 	// Claude is ready at its SessionStart hook; until then it may be asking
 	// something only the terminal can answer (trusting a new folder, a login),
 	// and a paste would answer it, so the interface is told to show the terminal.
-	go func() {
-		if s.watchClaudeStart(term, k, r.Cwd) {
-			return
-		}
+	go s.watchStartup(term.Hub.Done(), term, k, r.Cwd, 30*time.Minute, func([]byte, time.Duration, bool) bool {
 		s.mu.Lock()
-		waiting := s.running[k] != nil && !s.running[k].ready
-		s.mu.Unlock()
-		if waiting && !exited(term) {
-			s.Bus.Broadcast(Event{"type": "attention", "provider": provider, "sessionId": sessionID, "terminalId": term.ID,
-				"reason": "Claude aspetta una risposta nel terminale"})
-		}
-	}()
+		defer s.mu.Unlock()
+		l := s.running[k]
+		return l == nil || l.ready
+	})
 	return sessionID, term.ID, nil
 }
 
@@ -576,40 +570,4 @@ func newUUID() string {
 	b[6] = b[6]&0x0f | 0x40
 	b[8] = b[8]&0x3f | 0x80
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])
-}
-
-// watchClaudeStart watches a new Claude terminal until it is ready. It returns
-// true when that happened, or when the trust question was put in the chat.
-func (s *Service) watchClaudeStart(t *terminals.Terminal, k key, cwd string) bool {
-	sub, stop := t.Hub.Subscribe()
-	defer stop()
-	screen := t.Hub.Scrollback()
-	deadline := time.After(ReadyTimeout)
-	for {
-		s.mu.Lock()
-		l := s.running[k]
-		ready := l == nil || l.ready
-		s.mu.Unlock()
-		if ready {
-			return true
-		}
-		if asksTrust(screen) {
-			s.askTrust(t, k, cwd)
-			return true
-		}
-		if len(screen) > 64<<10 {
-			screen = screen[len(screen)-64<<10:]
-		}
-		select {
-		case chunk, ok := <-sub.C:
-			if !ok {
-				return true
-			}
-			screen = append(screen, chunk...)
-		case <-time.After(300 * time.Millisecond):
-			// Readiness comes from the hook, not the screen: look again.
-		case <-deadline:
-			return false
-		}
-	}
 }

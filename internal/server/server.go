@@ -44,6 +44,7 @@ func New(d Deps) http.Handler {
 	if d.AssetsDir != "" {
 		(&assetRoutes{auth: a, dir: d.AssetsDir}).register(mux)
 	}
+	(&openRoutes{auth: a}).register(mux)
 	if d.Chat != nil {
 		(&chatRoutes{auth: a, svc: d.Chat}).register(mux)
 	}

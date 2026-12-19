@@ -13,6 +13,7 @@ import { Icon } from '@/icons';
 import { MessageImages } from '@/MessageImages';
 import { MessageList } from '@/MessageList';
 import { PermissionDock } from '@/PermissionCard';
+import { ScreenQuestion } from '@/ScreenQuestion';
 import { tabByKey, updateTab } from '@/tabs';
 import { terminalFor } from '@/terminals';
 import type { Asset, ModelChoice, Provider, Session, SessionLinks } from '@/types';
@@ -36,6 +37,12 @@ export function Conversation(props: {
   const [pinned, setPinned] = createSignal(true);
   const c = props.c;
   const [answering, setAnswering] = createSignal(false);
+  /** A sign-in or first-run question read from the CLI's screen. */
+  const screenQuestion = () => {
+    const a = c.attention();
+    const q = a?.question;
+    return q?.kind === 'prompt' ? { q, terminalId: a!.terminalId } : undefined;
+  };
   /** Answers in the chat the question the CLI asks in its terminal. */
   const answerQuestion = async (id: string, choice: 'yes' | 'no') => {
     setAnswering(true);
@@ -170,7 +177,22 @@ export function Conversation(props: {
           </button>
         </Show>
         <div class="column dock-column">
-          <Show when={c.attention()}>
+          <Show when={screenQuestion()}>
+            {(sq) => (
+              <ScreenQuestion
+                id={sq().q.id}
+                agent={providerLabel[props.session.provider]}
+                prompt={sq().q.prompt}
+                onDone={(closed) => {
+                  c.dismissAttention();
+                  if (closed) c.setError(t('chat.sessionClosed'));
+                }}
+                onError={c.setError}
+                onOpenTerminal={() => props.onOpenTerminal(sq().terminalId)}
+              />
+            )}
+          </Show>
+          <Show when={c.attention()?.question?.kind !== 'prompt' && c.attention()}>
             {(a) => (
               <div class="banner attention" role="alert">
                 <Icon name="terminal" size={18} />
@@ -189,7 +211,7 @@ export function Conversation(props: {
                   }
                 >
                   {(q) => (
-                    <>
+                    <Show when={q().kind === 'trust'} fallback={<></>}>
                       <div class="banner-text">
                         <strong>{t('chat.trustTitle')}</strong>
                         <span>{t('chat.trustBody', { agent: providerLabel[props.session.provider], folder: q().folder })}</span>
@@ -203,7 +225,7 @@ export function Conversation(props: {
                       <button class="btn ghost" onClick={() => props.onOpenTerminal(a().terminalId)}>
                         {t('chat.openTerminal')}
                       </button>
-                    </>
+                    </Show>
                   )}
                 </Show>
                 <button class="icon-btn" aria-label={t('chat.dismissNotice')} title={t('common.hide')} onClick={() => c.dismissAttention()}>

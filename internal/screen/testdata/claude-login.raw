@@ -1,0 +1,22 @@
+[?9001h[?1004h[?25l[2J[m[H]0;claude[?25h[?2004h[?2031h[?1004h[>0q[?u]7501;?[?25l[38;2;215;119;87mWelcome[1Cto[1CClaude[1CCode[38;2;168;168;168m[1Cv2.1.353[m
+..........................................................[4;6H*[39C█████▓▓░[5;34H*[9C███▓░[5C░░[6;13H░░░░░░[24C███▓░[7;5H░░░[3C░░░░░░░░░░[22C███▓░[8;4H░░░░░░░░░░░░░░░░░░░[1m[4C*[22m[16C██▓░░[6C▓[9;46H░▓▓███▓▓░[38;2;168;168;168m
+ *[33C░░░░
+ [32C░░░░░░░░
+ [30C░░░░░░░░░░░░░░░░[38;2;215;119;87m[13;7H █████████[38;2;168;168;168m[40C*[38;2;215;119;87m[14;7H██▄█████▄██[m[1m[24C*[38;2;215;119;87m[22m[15;7H █████████[m[6C*
+.......[38;2;215;119;87m█[1C█[3C█[1C█[m..........................................[18;2HLet's[1Cget[1Cstarted.[1m[20;2HChoose[1Cthe[1Ctext[1Cstyle[1Cthat[1Clooks[1Cbest[1Cwith[1Cyour[1Cterminal[38;2;168;168;168m[22m[21;2HTo[1Cchange[1Cthis[1Clater,[1Crun[1C/theme[38;2;177;185;249m[23;2H❯[38;2;78;186;101m[1C✔[38;2;177;185;249m[1CAuto[1C(match[1Cterminal)[m[24;6HDark[1Cmode[25;6HLight[1Cmode[26;6HDark[1Cmode[1C(colorblind-friendly)[27;6HLight[1Cmode[1C(colorblind-friendly)[28;6HDark[1Cmode[1C(ANSI[1Ccolors[1Conly)[29;6HLight[1Cmode[1C(ANSI[1Ccolors[1Conly)[38;2;80;80;80m[31;2H╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌[m[2m[32;2H 1[38;2;102;217;239m[22m[2Cfunction[38;2;166;226;46m[1Cgreet[m()[1C{[38;2;225;115;115m[48;2;61;1;0m[33;2H 2 -  [38;2;248;248;242mconsole.log("Hello, [48;2;92;2;0mWorld[48;2;61;1;0m!");[81X[38;2;120;225;120m[48;2;2;40;0m[34;2H 2 +  [38;2;248;248;242mconsole.[38;2;166;226;46mlog[38;2;248;248;242m([38;2;230;219;116m"Hello, [48;2;4;71;0mClaude[48;2;2;40;0m!"[38;2;248;248;242m);[80X[m[2m[35;2H 3[22m[2C}[38;2;80;80;80m[36;2H╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌[38;2;168;168;168m[38;2H↑/↓[1Cto[1Cnavigate[1C·[1Center[1Cto[1Ccontinue[1C·[1Cctrl+t[1Cto[1Cdisable[1Chighlighting[m[?2004h[1m[18;2HClaude Code can be used with your Claude subscription or billed based on API usage through your Console account.[22m[20;2HSelect login method:[K[21;2H[K[38;2;177;185;249m
+❯[38;2;168;168;168m[1C1. [38;2;177;185;249mClaude account with subscription · [38;2;168;168;168mIndividual, Team, or Enterprise[m[23;2H [38;2;168;168;168m[1C2. [mAnthropic Console account[1C·[38;2;168;168;168m[1CAPI usage billing[24;4H3. [m3[1Cd-party[1Cplatform[1C·[38;2;168;168;168m[1CBedrock, Microsoft Foundry, Google Vertex AI[m
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K[120C

@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/giorgiomanieri/godcli/internal/screen"
 	"github.com/giorgiomanieri/godcli/internal/terminals"
 )
 
@@ -21,6 +23,19 @@ type termQuestion struct {
 	terminalID string
 	provider   string
 	folder     string
+	// kind is "trust" or "prompt" (any other question read from the screen).
+	kind   string
+	prompt *screen.Prompt
+}
+
+// Answer is the user's reply to a terminal question.
+type Answer struct {
+	// Yes and No answer the trust question; No also closes a terminal on any question.
+	Yes, No bool
+	// Choice picks a menu option (index), Text types into a field, Cancel presses Esc.
+	Choice *int
+	Text   string
+	Cancel bool
 }
 
 var ansi = regexp.MustCompile(`\x1b\[[0-9;?<>=]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b[()][0-9A-Za-z]|\x1b[=>78]`)
@@ -74,7 +89,7 @@ func (s *Service) askTrust(t *terminals.Terminal, k key, cwd string) {
 	}
 	b := make([]byte, 9)
 	_, _ = rand.Read(b)
-	q := &termQuestion{id: hex.EncodeToString(b), terminalID: t.ID, provider: k.provider, folder: cwd}
+	q := &termQuestion{id: hex.EncodeToString(b), terminalID: t.ID, provider: k.provider, folder: cwd, kind: "trust"}
 	s.questions[q.id] = q
 	s.mu.Unlock()
 	s.Bus.Broadcast(Event{"type": "attention", "provider": k.provider, "sessionId": publicID(k.session), "cwd": cwd, "terminalId": t.ID,
@@ -82,9 +97,48 @@ func (s *Service) askTrust(t *terminals.Terminal, k key, cwd string) {
 		"question": map[string]string{"id": q.id, "kind": "trust", "folder": cwd}})
 }
 
-// AnswerQuestion answers a terminal question from the chat. Trusting picks
-// the trust option in the terminal's menu; refusing closes that terminal.
-func (s *Service) AnswerQuestion(id string, yes bool) error {
+// askPrompt puts a question read from the screen in the chat, replacing the
+// terminal's previous one.
+func (s *Service) askPrompt(t *terminals.Terminal, k key, cwd string, p *screen.Prompt) {
+	b := make([]byte, 9)
+	_, _ = rand.Read(b)
+	q := &termQuestion{id: hex.EncodeToString(b), terminalID: t.ID, provider: k.provider, folder: cwd, kind: "prompt", prompt: p}
+	s.mu.Lock()
+	for id, old := range s.questions {
+		if old.terminalID == t.ID {
+			delete(s.questions, id)
+		}
+	}
+	s.questions[q.id] = q
+	s.mu.Unlock()
+	s.Bus.Broadcast(Event{"type": "attention", "provider": k.provider, "sessionId": publicID(k.session), "cwd": cwd, "terminalId": t.ID,
+		"reason": p.Title, "question": map[string]any{"id": q.id, "kind": "prompt", "folder": cwd, "prompt": p}})
+}
+
+func (s *Service) hasQuestion(terminalID string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, q := range s.questions {
+		if q.terminalID == terminalID {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Service) dropQuestions(terminalID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, q := range s.questions {
+		if q.terminalID == terminalID {
+			delete(s.questions, id)
+		}
+	}
+}
+
+// AnswerQuestion answers a terminal question from the chat, with the keyboard
+// in that terminal.
+func (s *Service) AnswerQuestion(id string, a Answer) error {
 	s.mu.Lock()
 	q := s.questions[id]
 	delete(s.questions, id)
@@ -96,7 +150,8 @@ func (s *Service) AnswerQuestion(id string, yes bool) error {
 	if err != nil {
 		return err
 	}
-	if !yes {
+	switch {
+	case a.No:
 		s.mu.Lock()
 		if k, ok := s.byTerminal[q.terminalID]; ok {
 			delete(s.running, k)
@@ -104,8 +159,141 @@ func (s *Service) AnswerQuestion(id string, yes bool) error {
 		}
 		s.mu.Unlock()
 		return s.terms.Kill(q.terminalID)
+	case q.kind == "trust" && a.Yes:
+		return chooseOption(t, trustOption)
+	case a.Cancel:
+		_, err := t.Write([]byte{0x1b})
+		return err
+	case a.Choice != nil:
+		if q.prompt == nil || *a.Choice < 0 || *a.Choice >= len(q.prompt.Options) {
+			return errors.New("unknown option")
+		}
+		return chooseIndex(t, *a.Choice)
+	case a.Text != "":
+		text := sanitize(a.Text)
+		if text == "" || len(text) > 8192 {
+			return errors.New("invalid text")
+		}
+		if _, err := t.Write([]byte("\x1b[200~" + text + "\x1b[201~")); err != nil {
+			return err
+		}
+		time.Sleep(80 * time.Millisecond)
+		_, err := t.Write([]byte("\r"))
+		return err
 	}
-	return chooseOption(t, trustOption)
+	return errors.New("empty answer")
+}
+
+// liveScreen rebuilds what a terminal shows from its recent output, once the
+// program has stopped drawing for a moment (a frame half drawn shows no menu).
+func liveScreen(t *terminals.Terminal) *screen.Screen {
+	raw := t.Hub.Scrollback()
+	for range 20 {
+		time.Sleep(150 * time.Millisecond)
+		next := t.Hub.Scrollback()
+		if bytes.Equal(next, raw) {
+			break
+		}
+		raw = next
+	}
+	scr := screen.New(screenCols, screenRows)
+	scr.Write(raw)
+	return scr
+}
+
+// chooseIndex moves a menu's cursor to an option and presses Enter.
+func chooseIndex(t *terminals.Terminal, want int) error {
+	misses := 0
+	for range 24 {
+		p := screen.Find(liveScreen(t))
+		if p == nil || len(p.Options) == 0 {
+			if misses++; misses > 6 {
+				return errors.New("the menu is no longer on screen")
+			}
+			continue
+		}
+		if p.Selected == want {
+			_, err := t.Write([]byte("\r"))
+			return err
+		}
+		key := "\x1b[B"
+		if p.Selected > want {
+			key = "\x1b[A"
+		}
+		if _, err := t.Write([]byte(key)); err != nil {
+			return err
+		}
+		time.Sleep(150 * time.Millisecond)
+	}
+	return errors.New("could not reach the option: answer in the terminal")
+}
+
+// The size GodCLI starts its terminals with.
+const screenCols, screenRows = 120, 40
+
+// watchStartup follows a CLI's screen until it is ready, putting in the chat
+// every question it asks meanwhile. ready gets the raw output, how long the
+// screen has been quiet and whether a question is on it.
+func (s *Service) watchStartup(done <-chan struct{}, t *terminals.Terminal, k key, cwd string, limit time.Duration,
+	ready func(raw []byte, quiet time.Duration, asking bool) bool) bool {
+	// The subscription replays the scrollback first, then every new chunk.
+	sub, stop := t.Hub.Subscribe()
+	defer stop()
+	var raw []byte
+	scr := screen.New(screenCols, screenRows)
+	start, lastChunk := time.Now(), time.Now()
+	lastKey, lastAsk := "", time.Time{}
+	asked, told := false, false
+	tick := time.NewTicker(250 * time.Millisecond)
+	defer tick.Stop()
+	deadline := time.After(limit)
+	for {
+		select {
+		case chunk, ok := <-sub.C:
+			if !ok {
+				return false
+			}
+			raw = append(raw, chunk...)
+			if len(raw) > 64<<10 {
+				raw = raw[len(raw)-64<<10:]
+			}
+			scr.Write(chunk)
+			lastChunk = time.Now()
+		case <-tick.C:
+		case <-deadline:
+			return false
+		case <-done:
+			return false
+		}
+		quiet := time.Since(lastChunk)
+		if quiet < 400*time.Millisecond {
+			continue
+		}
+		trust := asksTrust(raw)
+		var p *screen.Prompt
+		if !trust {
+			p = screen.Find(scr)
+		}
+		if ready(raw, quiet, trust || p != nil) {
+			s.dropQuestions(t.ID)
+			return true
+		}
+		switch {
+		case trust:
+			asked = true
+			s.askTrust(t, k, cwd)
+		case p != nil:
+			if key := p.Key(); key != lastKey || (!s.hasQuestion(t.ID) && time.Since(lastAsk) > 3*time.Second) {
+				asked, lastKey, lastAsk = true, key, time.Now()
+				s.askPrompt(t, k, cwd, p)
+			}
+		case !asked && !told && time.Since(start) > ReadyTimeout:
+			// Something only the terminal can answer, that GodCLI does not recognise.
+			told = true
+			s.Bus.Broadcast(Event{"type": "attention", "provider": k.provider, "sessionId": publicID(k.session), "cwd": cwd,
+				"terminalId": t.ID, "reason": agentName[k.provider] + " aspetta una risposta nel terminale"})
+		}
+	}
 }
 
 var trustOption = regexp.MustCompile(`(?i)yes, i trust|trust and continue|^\s*(1\.\s*)?yes\b`)
