@@ -646,7 +646,13 @@ textarea.input { resize: vertical; line-height: 1.45; }
 .composer { position: relative; }
 .composer.dragging { border-color: var(--accent); border-style: dashed; box-shadow: var(--ring); }
 .drop-hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: var(--s2); border-radius: 14px; background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--accent); font-weight: 600; pointer-events: none; }
-.composer-bar { flex-wrap: nowrap; }
+.composer-bar { flex-wrap: nowrap; min-width: 0; }
+/* On a narrow screen the composer never grows past the column: long queued messages and the
+   model name shrink with an ellipsis instead. */
+.composer { min-width: 0; max-width: 100%; }
+.composer-bar > * { flex-shrink: 0; }
+.composer-bar > .picker { flex-shrink: 1; min-width: 0; }
+.composer-bar > .picker .picker-btn { max-width: 100%; }
 .picker-btn { display: inline-flex; align-items: center; gap: 6px; max-width: 16rem; height: 28px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--r-sm); background: none; color: var(--text-2); font-size: var(--fs-xs); font-weight: 500; }
 .picker-btn:hover, .picker-btn[aria-expanded="true"] { background: var(--surface-2); border-color: var(--border); color: var(--text); }
 .picker-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
