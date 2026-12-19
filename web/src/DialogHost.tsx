@@ -31,7 +31,7 @@ function ClearDialog(props: { tabKey: string }) {
     setBusy(true);
     setError('');
     try {
-      await api('/chat/clear', { method: 'POST', json: { provider: 'claude', sessionId: session.id } });
+      await api('/chat/clear', { method: 'POST', json: { provider: 'claude', sessionId: session.id, cwd: session.cwd } });
       closeDialog();
     } catch (e) {
       setError(errorText(e));

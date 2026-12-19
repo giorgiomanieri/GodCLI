@@ -653,6 +653,8 @@ textarea.input { resize: vertical; line-height: 1.45; }
 .composer-bar > * { flex-shrink: 0; }
 .composer-bar > .picker { flex-shrink: 1; min-width: 0; }
 .composer-bar > .picker .picker-btn { max-width: 100%; }
+/* The hint stays on one line: with the queue, send and stop buttons it fades out at the edge instead of wrapping word by word. */
+.composer-bar > .composer-hint { flex: 1 1 0; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
 /* While the agent works, Accoda, Invia and Ferma share a phone's width: icons only. */
 @media (max-width: 720px) {
   .composer-bar .btn-label { display: none; }

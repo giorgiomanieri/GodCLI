@@ -85,9 +85,12 @@ func (s *Service) waitTurn(k key) (chan string, func()) {
 
 // Clear empties Claude's context: /clear in its terminal. The new session id
 // arrives with Claude's next hook (see HandleHook).
-func (s *Service) Clear(provider, sessionID string) error {
+func (s *Service) Clear(ctx context.Context, provider, sessionID, cwd string) error {
 	if provider != "claude" {
 		return errors.New("only Claude can clear its context")
+	}
+	if !validID(sessionID) {
+		return errors.New("invalid session id")
 	}
 	k := key{provider, sessionID}
 	if s.busy(k) {
@@ -96,10 +99,16 @@ func (s *Service) Clear(provider, sessionID string) error {
 	s.mu.Lock()
 	l := s.running[k]
 	s.mu.Unlock()
-	if l == nil || !l.ready {
-		return errors.New("the session is not running in GodCLI: send it a message first")
+	if l != nil && l.ready {
+		return s.paste(l.terminalID, "/clear")
 	}
-	return s.paste(l.terminalID, "/clear")
+	// Not running in GodCLI (or still starting): the session is resumed in its
+	// folder and /clear goes in as soon as Claude is ready, like a message.
+	if cwd == "" {
+		return errors.New("la cartella della sessione non è nota: riaprila dalla barra laterale e riprova")
+	}
+	_, _, err := s.deliver(ctx, SendRequest{Provider: provider, SessionID: sessionID, Cwd: cwd}, "/clear")
+	return err
 }
 
 // HandoffPrompt is what the old agent is asked to write.

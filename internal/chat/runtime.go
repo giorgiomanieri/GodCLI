@@ -67,6 +67,8 @@ type Service struct {
 	running    map[key]*live
 	byTerminal map[string]key
 	totals     map[key]int
+	// interruptSizes is each working Claude transcript's size at its last look (interrupt.go).
+	interruptSizes map[key]int64
 	// turnEnd receives the agent's last message when its turn ends (handoffs wait on it).
 	turnEnd   map[key][]chan string
 	handoffs  map[string]*handoff
@@ -312,8 +314,14 @@ func (s *Service) Interrupt(provider, sessionID string) error {
 	if err != nil {
 		return err
 	}
-	_, err = t.Write([]byte{0x1b})
-	return err
+	if _, err = t.Write([]byte{0x1b}); err != nil {
+		return err
+	}
+	if provider == "claude" {
+		// No Stop hook follows an interrupt: the turn ends here.
+		s.markInterrupted(key{provider, sessionID})
+	}
+	return nil
 }
 
 // TerminalOf returns the terminal running a session, if any.
@@ -491,6 +499,7 @@ func (s *Service) pollTranscripts(ctx context.Context) {
 		if path == "" {
 			continue
 		}
+		s.checkInterrupted(k, path)
 		total, err := s.cat.Total(path, k.provider, k.session)
 		if err != nil {
 			continue
@@ -517,6 +526,11 @@ func (s *Service) pollTranscripts(ctx context.Context) {
 	for k := range s.totals {
 		if !watched[[2]string{k.provider, k.session}] {
 			delete(s.totals, k)
+		}
+	}
+	for k := range s.interruptSizes {
+		if !watched[[2]string{k.provider, k.session}] {
+			delete(s.interruptSizes, k)
 		}
 	}
 	s.mu.Unlock()

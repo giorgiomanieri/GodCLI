@@ -112,11 +112,12 @@ func (c *chatRoutes) clear(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Provider  string `json:"provider"`
 		SessionID string `json:"sessionId"`
+		Cwd       string `json:"cwd"`
 	}
 	if !readJSON(w, r, &body, 4096) {
 		return
 	}
-	if err := c.svc.Clear(body.Provider, body.SessionID); err != nil {
+	if err := c.svc.Clear(r.Context(), body.Provider, body.SessionID, body.Cwd); err != nil {
 		writeError(w, http.StatusConflict, err.Error())
 		return
 	}
