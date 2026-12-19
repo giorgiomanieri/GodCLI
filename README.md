@@ -121,6 +121,9 @@ the CLIs themselves.
   the right line.
 - **Search**: Ctrl+P opens a file by name, Ctrl+Shift+F searches the contents (ripgrep when
   installed), respecting .gitignore.
+- **Tasks**: the project's task-master board (Alt+4), with drag and drop between columns, a
+  sortable list, the next task to do and *Start in the chat*; set-up and PRD parsing run the
+  task-master you installed.
 - **Git**: changes with coloured diffs, stage, unstage, discard, commit, paged history with
   each commit's diff, branches, fetch, fast-forward pull and push (never forced). GodCLI runs
   no git hooks and no command from the repository's own config.
@@ -148,7 +151,11 @@ the CLIs themselves.
 
 ### Phone, notifications and updates
 - **Remote access** through a Cloudflare tunnel on your own domain, set up from a panel in
-  three steps; see [below](#remote-access-from-your-phone).
+  three steps, or through **Tailscale**, visible only in your own tailnet (never Funnel); see
+  [below](#remote-access-from-your-phone).
+- **Import from CodeCLI and CloudCLI**: names, pins, archive, added projects, appearance,
+  language, pending scheduled messages, webhooks and voice settings, read without touching
+  the old program's files. Doing it twice adds nothing.
 - **Android app** paired with a QR code, with **push notifications** when an agent asks for
   permission, needs you, or finishes a long turn.
 - **Automatic updates** for the program and for the Android app, signed and verified.

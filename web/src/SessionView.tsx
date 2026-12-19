@@ -19,6 +19,7 @@ import { openInFiles, paneOf, setPane } from '@/workspaceState';
 // The Files and Git views load with their first use.
 const FilesPane = lazy(() => import('@/FilesPane').then((m) => ({ default: m.FilesPane })));
 const GitPane = lazy(() => import('@/GitPane').then((m) => ({ default: m.GitPane })));
+const TasksPane = lazy(() => import('@/TasksPane').then((m) => ({ default: m.TasksPane })));
 
 /** A tab's session: its header, and its chat or terminal, two views of the same thing. Kept while the tab is open. */
 export function SessionView(props: { tabKey: string; active: boolean }) {
@@ -31,9 +32,11 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
   // Each view is built the first time it is shown, then kept (open file, scroll, selection).
   const [filesUsed, setFilesUsed] = createSignal(false);
   const [gitUsed, setGitUsed] = createSignal(false);
+  const [tasksUsed, setTasksUsed] = createSignal(false);
   createEffect(() => {
     if (pane() === 'files') setFilesUsed(true);
     if (pane() === 'git') setGitUsed(true);
+    if (pane() === 'tasks') setTasksUsed(true);
   });
   const chatPaths = chatPathHandlers(
     () => session().cwd,
@@ -127,6 +130,21 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
           {(cwd) => (
             <div class="ws-pane" classList={{ hidden: pane() !== 'git' }}>
               <GitPane root={cwd} tabKey={props.tabKey} visible={props.active && pane() === 'git'} />
+            </div>
+          )}
+        </Show>
+        <Show when={tasksUsed() && session().cwd} keyed>
+          {(cwd) => (
+            <div class="ws-pane" classList={{ hidden: pane() !== 'tasks' }}>
+              <TasksPane
+                root={cwd}
+                visible={props.active && pane() === 'tasks'}
+                onStart={(text) => {
+                  setPane(props.tabKey, 'chat');
+                  setView('chat');
+                  void c.send(text);
+                }}
+              />
             </div>
           )}
         </Show>

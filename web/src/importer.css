@@ -1,1 +1,30 @@
 /* Styles of the import block (data from CodeCLI and CloudCLI). */
+
+.importer-sources { display: grid; gap: var(--s2); }
+.importer-source { display: flex; align-items: flex-start; gap: var(--s3); padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); cursor: pointer; min-width: 0; }
+.importer-source.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.importer-source input { margin-top: 3px; accent-color: var(--accent); }
+.importer-source .grow { display: grid; gap: 2px; min-width: 0; }
+.importer-source code { font-size: var(--fs-sm); word-break: break-all; }
+.importer-source .field-hint { font-size: var(--fs-xs); }
+.importer-source-kind { font-weight: 600; }
+
+.importer-other { display: flex; align-items: flex-end; gap: var(--s2); }
+.importer-other .field { display: grid; gap: 4px; min-width: 0; }
+
+.importer-cats, .importer-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1, 4px); }
+.importer-cat { display: flex; align-items: flex-start; gap: var(--s3); padding: 6px var(--s2); border-radius: var(--r); cursor: pointer; }
+.importer-cat:hover { background: var(--surface-2); }
+.importer-cat.off { cursor: default; color: var(--text-2); }
+.importer-cat.off:hover { background: none; }
+.importer-cat input { margin-top: 3px; accent-color: var(--accent); }
+.importer-cat .grow { display: grid; gap: 1px; min-width: 0; }
+.importer-cat .field-hint { font-size: var(--fs-sm); }
+.importer-count { font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; }
+.importer-list li { font-size: var(--fs-sm); color: var(--text-2); padding-left: var(--s2); border-left: 2px solid var(--border); }
+
+@media (max-width: 640px) {
+  .importer-other { flex-direction: column; align-items: stretch; }
+  .importer-cat { flex-wrap: wrap; }
+  .importer-count { white-space: normal; }
+}

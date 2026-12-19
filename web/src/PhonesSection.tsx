@@ -52,8 +52,8 @@ function PhoneRow(props: { phone: Phone; busy: boolean; onUnpair: () => Promise<
   );
 }
 
-/** "Telefoni": pair one with a QR code, see the paired ones, test notifications. */
-export function PhonesSection(props: { hostname: string }) {
+/** "Telefoni": pair one with a QR code, see the paired ones, test notifications. pair makes the code (Cloudflare's address by default). */
+export function PhonesSection(props: { hostname: string; pair?: () => Promise<Pairing> }) {
   const [phones, setPhones] = createSignal<Phone[]>();
   const [error, setError] = createSignal('');
   const [notice, setNotice] = createSignal('');
@@ -102,7 +102,7 @@ export function PhonesSection(props: { hostname: string }) {
   };
 
   const pair = () => run('pair', async () => {
-      setPairing(await remoteApi.pair());
+      setPairing(await (props.pair ?? remoteApi.pair)());
     });
   const unpair = (id: string) => run('unpair:' + id, async () => {
       setPhones(await remoteApi.unpair(id));

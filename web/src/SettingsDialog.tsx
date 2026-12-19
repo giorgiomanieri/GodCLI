@@ -7,6 +7,7 @@ import { closeDialog, type SettingsTab } from '@/dialogs';
 import { ApiKeysSettings, VoiceSettings, WebhookSettings } from '@/ExtrasSettings';
 import { PluginsSettings } from '@/PluginsSettings';
 import { errorText } from '@/format';
+import { ImportSettings } from '@/ImportSettings';
 import { lang, LANGS, setLang, t, type Key } from '@/i18n';
 import { Icon, Logo, type IconName } from '@/icons';
 import { RemotePanel } from '@/RemotePanel';
@@ -48,6 +49,7 @@ const TABS: { id: SettingsTab; icon: IconName; key: Key }[] = [
   { id: 'plugins', icon: 'panel', key: 'settings.tab.plugins' },
   { id: 'desktop', icon: 'monitor', key: 'settings.tab.desktop' },
   { id: 'browser', icon: 'globe', key: 'browser.tab' },
+  { id: 'import', icon: 'download', key: 'importer.tab' },
   { id: 'about', icon: 'info', key: 'settings.tab.about' },
 ];
 
@@ -629,6 +631,9 @@ export function SettingsDialog(props: { tab?: SettingsTab }) {
             </Match>
             <Match when={current() === 'browser'}>
               <BrowserSettings />
+            </Match>
+            <Match when={current() === 'import'}>
+              <ImportSettings />
             </Match>
             <Match when={current() === 'about'}>
               <AboutPane />

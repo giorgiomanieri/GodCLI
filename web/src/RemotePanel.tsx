@@ -4,7 +4,8 @@ import { closeDialog } from '@/dialogs';
 import { t, type Key } from '@/i18n';
 import { Icon } from '@/icons';
 import { PhonesSection } from '@/PhonesSection';
-import { cleanAddress, hasAddress, isMissing, isTransient, openExternal, remoteApi, remoteError, type TunnelState, type TunnelStatus } from '@/remote';
+import { cleanAddress, hasAddress, isMissing, isTransient, openExternal, remoteApi, remoteError, saveMethod, savedMethod, type RemoteMethod, type TunnelState, type TunnelStatus } from '@/remote';
+import { TailscalePanel } from '@/TailscalePanel';
 import { CopyLink, PanelFrame } from '@/ui';
 
 const STEPS: { state: TunnelState; key: Key }[] = [
@@ -12,6 +13,30 @@ const STEPS: { state: TunnelState; key: Key }[] = [
   { state: 'signed-out', key: 'remote.stepSignin' },
   { state: 'no-address', key: 'remote.stepAddress' },
 ];
+
+const METHODS: { id: RemoteMethod; key: Key }[] = [
+  { id: 'cloudflare', key: 'tailscale.cloudflare' },
+  { id: 'tailscale', key: 'tailscale.tailscale' },
+];
+
+/** Cloudflare (an address of the user's own domain) or Tailscale (the user's private network). */
+function MethodChoice(props: { value: RemoteMethod; onChange: (m: RemoteMethod) => void }) {
+  return (
+    <fieldset class="remote-method">
+      <legend>{t('tailscale.methodAria')}</legend>
+      <div class="seg">
+        <For each={METHODS}>
+          {(m) => (
+            <label class="seg-opt" classList={{ on: props.value === m.id }}>
+              <input type="radio" name="remote-method" value={m.id} checked={props.value === m.id} onChange={() => props.onChange(m.id)} />
+              <span>{t(m.key)}</span>
+            </label>
+          )}
+        </For>
+      </div>
+    </fieldset>
+  );
+}
 
 const STATE_LABEL: Partial<Record<TunnelState, Key>> = { off: 'remote.state.off', connecting: 'remote.state.connecting', on: 'remote.state.on' };
 
@@ -216,8 +241,10 @@ function TunnelCard(props: { status: TunnelStatus; busy: string; onToggle: () =>
   );
 }
 
-/** "Accesso remoto": the Cloudflare tunnel, step by step, and the paired phones. */
+/** "Accesso remoto": the Cloudflare tunnel or Tailscale, step by step, and the paired phones. */
 export function RemotePanel(props: { embedded?: boolean }) {
+  const [method, setMethod] = createSignal<RemoteMethod>(savedMethod());
+  let refreshTailscale: (() => void) | undefined;
   const [status, setStatus] = createSignal<TunnelStatus>();
   const [error, setError] = createSignal('');
   const [missing, setMissing] = createSignal(false);
@@ -229,7 +256,7 @@ export function RemotePanel(props: { embedded?: boolean }) {
   /** Asks again in 2 s while the state is changing by itself. */
   const schedule = () => {
     clearTimeout(timer);
-    if (alive && !missing() && isTransient(status())) timer = setTimeout(() => void load(true), 2000);
+    if (alive && method() === 'cloudflare' && !missing() && isTransient(status())) timer = setTimeout(() => void load(true), 2000);
   };
 
   const load = async (quiet = false) => {
@@ -262,7 +289,16 @@ export function RemotePanel(props: { embedded?: boolean }) {
     }
   };
 
-  onMount(() => void load());
+  const choose = (m: RemoteMethod) => {
+    setMethod(m);
+    saveMethod(m);
+    clearTimeout(timer);
+    if (m === 'cloudflare') void load(!!status());
+  };
+
+  onMount(() => {
+    if (method() === 'cloudflare') void load();
+  });
   onCleanup(() => {
     alive = false;
     clearTimeout(timer);
@@ -283,7 +319,7 @@ export function RemotePanel(props: { embedded?: boolean }) {
           <h2>{t('remote.title')}</h2>
           <p class="muted">{t('remote.subtitle')}</p>
         </div>
-        <button type="button" class="icon-btn" onClick={() => void load()} disabled={loading() || !!busy()} aria-label={t('remote.refresh')} title={t('remote.refresh')}>
+        <button type="button" class="icon-btn" onClick={() => (method() === 'cloudflare' ? void load() : refreshTailscale?.())} disabled={loading() || !!busy()} aria-label={t('remote.refresh')} title={t('remote.refresh')}>
           <Icon name="refresh" size={16} />
         </button>
         <Show when={!props.embedded}>
@@ -293,68 +329,71 @@ export function RemotePanel(props: { embedded?: boolean }) {
         </Show>
       </header>
       <div class="dialog-body">
-        <Show when={error()}>
-          <div class="banner error" role="alert">
-            <Icon name="alert" size={18} />
-            <span class="banner-text">{error()}</span>
-          </div>
-        </Show>
-        <Show
-          when={!missing()}
-          fallback={
-            <div class="banner attention" role="status">
+        <MethodChoice value={method()} onChange={choose} />
+        <Show when={method() === 'cloudflare'} fallback={<TailscalePanel bindRefresh={(f) => (refreshTailscale = f)} />}>
+          <Show when={error()}>
+            <div class="banner error" role="alert">
               <Icon name="alert" size={18} />
-              <span class="banner-text">{t('remote.unavailable')}</span>
+              <span class="banner-text">{error()}</span>
             </div>
-          }
-        >
-          <Show when={status()} fallback={<Show when={!error()}><p class="muted"><span class="spinner" aria-hidden="true" /> {t('remote.checking')}</p></Show>}>
-            {(s) => (
-              <>
-                <Show when={step() < STEPS.length}>
-                  <ol class="remote-steps" aria-label={t('remote.stepsAria')}>
-                    <For each={STEPS}>
-                      {(st, i) => (
-                        <li classList={{ done: i() < step(), current: i() === step() }} aria-current={i() === step() ? 'step' : undefined}>
-                          <span class="remote-step-n">
-                            <Show when={i() < step()} fallback={i() + 1}>
-                              <Icon name="check" size={12} />
-                            </Show>
-                          </span>
-                          {t(st.key)}
-                        </li>
-                      )}
-                    </For>
-                  </ol>
-                </Show>
-                <Switch>
-                  <Match when={s().state === 'not-installed'}>
-                    <InstallStep status={s()} busy={busy()} onInstall={() => void act('install', remoteApi.install)} />
-                  </Match>
-                  <Match when={s().state === 'signed-out'}>
-                    <SigninStep status={s()} busy={busy()} onSignIn={(other) => void act('signin', () => remoteApi.signIn(other))} />
-                  </Match>
-                  <Match when={s().state === 'no-address'}>
-                    <AddressStep
-                      busy={busy()}
-                      onCreate={(name, onError) => void act('address', () => remoteApi.createAddress(name), onError)}
-                      onOtherDomain={() => void act('signin', () => remoteApi.signIn(true))}
-                    />
-                  </Match>
-                  <Match when={hasAddress(s())}>
-                    <TunnelCard
-                      status={s()}
-                      busy={busy()}
-                      onToggle={() => void act('toggle', s().state === 'off' ? remoteApi.enable : remoteApi.disable)}
-                      onRemove={() => void act('remove', remoteApi.remove)}
-                    />
-                  </Match>
-                </Switch>
-                <Show when={hasAddress(s()) && s().hostname} keyed>
-                  {(host) => <PhonesSection hostname={host} />}
-                </Show>
-              </>
-            )}
+          </Show>
+          <Show
+            when={!missing()}
+            fallback={
+              <div class="banner attention" role="status">
+                <Icon name="alert" size={18} />
+                <span class="banner-text">{t('remote.unavailable')}</span>
+              </div>
+            }
+          >
+            <Show when={status()} fallback={<Show when={!error()}><p class="muted"><span class="spinner" aria-hidden="true" /> {t('remote.checking')}</p></Show>}>
+              {(s) => (
+                <>
+                  <Show when={step() < STEPS.length}>
+                    <ol class="remote-steps" aria-label={t('remote.stepsAria')}>
+                      <For each={STEPS}>
+                        {(st, i) => (
+                          <li classList={{ done: i() < step(), current: i() === step() }} aria-current={i() === step() ? 'step' : undefined}>
+                            <span class="remote-step-n">
+                              <Show when={i() < step()} fallback={i() + 1}>
+                                <Icon name="check" size={12} />
+                              </Show>
+                            </span>
+                            {t(st.key)}
+                          </li>
+                        )}
+                      </For>
+                    </ol>
+                  </Show>
+                  <Switch>
+                    <Match when={s().state === 'not-installed'}>
+                      <InstallStep status={s()} busy={busy()} onInstall={() => void act('install', remoteApi.install)} />
+                    </Match>
+                    <Match when={s().state === 'signed-out'}>
+                      <SigninStep status={s()} busy={busy()} onSignIn={(other) => void act('signin', () => remoteApi.signIn(other))} />
+                    </Match>
+                    <Match when={s().state === 'no-address'}>
+                      <AddressStep
+                        busy={busy()}
+                        onCreate={(name, onError) => void act('address', () => remoteApi.createAddress(name), onError)}
+                        onOtherDomain={() => void act('signin', () => remoteApi.signIn(true))}
+                      />
+                    </Match>
+                    <Match when={hasAddress(s())}>
+                      <TunnelCard
+                        status={s()}
+                        busy={busy()}
+                        onToggle={() => void act('toggle', s().state === 'off' ? remoteApi.enable : remoteApi.disable)}
+                        onRemove={() => void act('remove', remoteApi.remove)}
+                      />
+                    </Match>
+                  </Switch>
+                  <Show when={hasAddress(s()) && s().hostname} keyed>
+                    {(host) => <PhonesSection hostname={host} />}
+                  </Show>
+                </>
+              )}
+            </Show>
           </Show>
         </Show>
       </div>

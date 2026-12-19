@@ -22,11 +22,24 @@ func phoneFrom(r *http.Request) (phones.Identity, bool) {
 
 type tunnelKey struct{}
 
-// fromTunnel reports whether a request came through the Cloudflare tunnel.
+// fromTunnel reports whether a request came from outside this computer: through
+// a gate (the Cloudflare tunnel's or Tailscale's), or with the headers tailscaled
+// adds to what "tailscale serve" passes on. Those reach the main listener only
+// if the user pointed serve at it by hand; from loopback, they are still never local.
 func fromTunnel(r *http.Request) bool {
-	v, _ := r.Context().Value(tunnelKey{}).(bool)
-	return v
+	if v, _ := r.Context().Value(tunnelKey{}).(bool); v {
+		return true
+	}
+	for _, h := range tailscaleHeaders {
+		if r.Header.Get(h) != "" {
+			return true
+		}
+	}
+	return false
 }
+
+// tailscaleHeaders are set by tailscaled on the requests "tailscale serve" passes on.
+var tailscaleHeaders = []string{"Tailscale-User-Login", "Tailscale-User-Name", "Tailscale-User-Profile-Pic", "Tailscale-Funnel-Request", "Tailscale-Headers-Info"}
 
 const claimPath = "/api/phones/claim"
 
@@ -77,7 +90,7 @@ func cleanPath(raw string) string {
 	return p
 }
 
-// Gate is the server only the Cloudflare tunnel reaches. Paired phones go on
+// Gate is the server only the Cloudflare tunnel (and, behind tailscaleGate, Tailscale) reaches. Paired phones go on
 // to the same handler as the window; to anyone else nothing seems to be here.
 func Gate(ph *phones.Service, next http.Handler) http.Handler {
 	notFound := func(w http.ResponseWriter) {

@@ -104,7 +104,11 @@ func random(n int) string {
 
 // CreatePairing makes the link of the QR code; the one before stops working.
 func (s *Service) CreatePairing(userID int64) (string, time.Time, error) {
-	host := s.Hostname()
+	return s.CreatePairingAt(userID, s.Hostname())
+}
+
+// CreatePairingAt is CreatePairing for another address of this computer (Tailscale's).
+func (s *Service) CreatePairingAt(userID int64, host string) (string, time.Time, error) {
 	if host == "" {
 		return "", time.Time{}, ErrNoAddress
 	}

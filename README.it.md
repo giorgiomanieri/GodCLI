@@ -127,6 +127,9 @@ CLI stesse.
   aprono il file alla riga giusta.
 - **Ricerca**: Ctrl+P apre un file per nome, Ctrl+Maiusc+F cerca nel contenuto (con ripgrep se
   c'è), rispettando .gitignore.
+- **Compiti**: la bacheca task-master del progetto (Alt+4), con trascinamento tra le colonne,
+  elenco ordinabile, il prossimo compito da fare e *Avvia in chat*; configurazione e lettura del
+  PRD usano il task-master che hai installato.
 - **Git**: modifiche con le differenze colorate, prepara, togli, scarta, commit, cronologia a
   pagine con le differenze di ogni commit, rami, fetch, pull in avanzamento rapido e push (mai
   forzato). GodCLI non esegue hook di git né comandi presi dalla configurazione del repository.
@@ -157,7 +160,11 @@ CLI stesse.
 
 ### Telefono, notifiche e aggiornamenti
 - **Accesso remoto** tramite un tunnel Cloudflare sul tuo dominio, configurato da un pannello
-  in tre passaggi; vedi [più sotto](#accesso-remoto-dal-telefono).
+  in tre passaggi, oppure tramite **Tailscale**, visibile solo nella tua tailnet (mai Funnel);
+  vedi [più sotto](#accesso-remoto-dal-telefono).
+- **Importazione da CodeCLI e CloudCLI**: nomi, fissati, archivio, progetti aggiunti, aspetto,
+  lingua, messaggi programmati non ancora inviati, webhook e impostazioni della voce, letti senza
+  toccare i file del vecchio programma. Rifarla non aggiunge nulla.
 - **App Android** abbinata con un codice QR, con **notifiche push** quando un agente chiede un
   permesso, ha bisogno di te o finisce un turno lungo.
 - **Aggiornamenti automatici** del programma e dell'app Android, firmati e verificati.

@@ -19,6 +19,40 @@ export type Phone = { id: string; name: string; createdAt: string | number; last
 
 export type Pairing = { uri: string; expiresAt: number };
 
+/** Where Tailscale stands on this computer (docs/TAILSCALE.md). */
+export type TailscaleState = 'not-installed' | 'not-running' | 'signed-out' | 'needs-approval' | 'stopped' | 'starting' | 'no-https' | 'off' | 'on';
+
+export type TailscaleStatus = {
+  state: TailscaleState;
+  machine?: string;
+  hostname?: string;
+  tailnet?: string;
+  ips?: string[];
+  url?: string;
+  actionUrl?: string;
+  portBusy: boolean;
+  downloadUrl: string;
+  lastError?: string;
+};
+
+/** How the phone reaches GodCLI; the choice is remembered on this computer. */
+export type RemoteMethod = 'cloudflare' | 'tailscale';
+const METHOD_KEY = 'godcli.remote.method';
+export function savedMethod(): RemoteMethod {
+  try {
+    return localStorage.getItem(METHOD_KEY) === 'tailscale' ? 'tailscale' : 'cloudflare';
+  } catch {
+    return 'cloudflare';
+  }
+}
+export function saveMethod(m: RemoteMethod) {
+  try {
+    localStorage.setItem(METHOD_KEY, m);
+  } catch {
+    /* not saved: the choice lasts until the panel closes */
+  }
+}
+
 /** The routes answer the value itself; a {"data": …} envelope, as the phone-only routes use, is opened too. */
 function unwrap<T>(body: unknown): T {
   return (isRecord(body) && 'data' in body && Object.keys(body).length === 1 ? body.data : body) as T;
@@ -46,6 +80,21 @@ export const remoteApi = {
   test: async () => Number((await call<{ sent: number }>('/phones/test', { method: 'POST' }))?.sent ?? 0),
 };
 
+export const tailscaleApi = {
+  status: () => call<TailscaleStatus>('/remote/tailscale'),
+  enable: () => call<TailscaleStatus>('/remote/tailscale/enable', { method: 'POST' }),
+  disable: () => call<TailscaleStatus>('/remote/tailscale/disable', { method: 'POST' }),
+  /** A pairing code whose QR carries Tailscale's address of this computer. */
+  pair: async (): Promise<Pairing> => {
+    const p = await call<Pairing>('/remote/tailscale/pairing', { method: 'POST' });
+    return { uri: p.uri, expiresAt: toMs(Number(p.expiresAt)) };
+  },
+};
+
+/** True while Tailscale's state is about to change by itself (the user is on one of its pages, or it is starting). */
+export const isTailscaleTransient = (s: TailscaleStatus | undefined) =>
+  !!s && (s.state === 'starting' || s.state === 'not-running' || s.state === 'signed-out' || s.state === 'needs-approval' || s.state === 'stopped' || (s.state === 'off' && !!s.actionUrl));
+
 /** True when the server does not have this route yet (an older GodCLI). */
 export const isMissing = (e: unknown) => e instanceof ApiError && e.status === 404;
 
@@ -55,6 +104,12 @@ const CODES: Record<string, Key> = {
   CLOUDFLARE_WRONG_DOMAIN: 'remote.err.wrongDomain',
   CLOUDFLARE_COMMAND_FAILED: 'remote.err.commandFailed',
   PHONE_NO_ADDRESS: 'remote.err.noAddress',
+  TAILSCALE_NOT_INSTALLED: 'tailscale.err.notInstalled',
+  TAILSCALE_NOT_CONNECTED: 'tailscale.err.notConnected',
+  TAILSCALE_NO_HTTPS: 'tailscale.err.noHttps',
+  TAILSCALE_PORT_BUSY: 'tailscale.err.portBusy',
+  TAILSCALE_NOT_ON: 'tailscale.err.notOn',
+  TAILSCALE_COMMAND_FAILED: 'tailscale.err.commandFailed',
 };
 
 /** A failure told in plain words: by its code when known, else the server's message. */

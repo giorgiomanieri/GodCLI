@@ -1,1 +1,8 @@
 /* Styles of the Tailscale block (remote access over Tailscale). */
+.remote-method { display: grid; gap: var(--s2); margin: 0; padding: 0; border: 0; min-width: 0; }
+.remote-method legend { padding: 0; margin-bottom: var(--s1); font-size: var(--fs-sm); color: var(--text-2); }
+.ts-panel { display: grid; gap: var(--s4); }
+.ts-notice { display: grid; gap: var(--s3); }
+.ts-details { display: grid; grid-template-columns: max-content 1fr; gap: var(--s1) var(--s4); margin: 0; font-size: var(--fs-sm); }
+.ts-details dt { color: var(--text-2); }
+.ts-details dd { margin: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); }

@@ -35,7 +35,7 @@ function StatePill(props: { state: HeaderState }) {
   );
 }
 
-type Choice = { id: string; label: string; icon: 'chat' | 'terminal' | 'folder' | 'list'; title: string; disabled: boolean; pressed: boolean; pick: () => void };
+type Choice = { id: string; label: string; icon: 'chat' | 'terminal' | 'folder' | 'list' | 'check'; title: string; disabled: boolean; pressed: boolean; pick: () => void };
 
 /** On a phone the four views are a menu instead of buttons. */
 function ViewMenu(props: { choices: Choice[]; label: string }) {
@@ -111,6 +111,7 @@ export function SessionHeader(props: {
     },
     { id: 'files', label: t('ws.files'), icon: 'folder', title: t('ws.filesTitle'), disabled: !canFiles(), pressed: props.pane === 'files', pick: () => props.onPane('files') },
     { id: 'git', label: 'Git', icon: 'list', title: t('ws.gitTitle'), disabled: !canFiles(), pressed: props.pane === 'git', pick: () => props.onPane('git') },
+    { id: 'tasks', label: t('taskmaster.tab'), icon: 'check', title: t('taskmaster.tabTitle'), disabled: !canFiles(), pressed: props.pane === 'tasks', pick: () => props.onPane('tasks') },
   ];
   const [editing, setEditing] = createSignal(false);
   // "Rinomina" from the palette: its dialog gives focus back first, so wait a moment.

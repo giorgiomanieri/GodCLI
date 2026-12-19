@@ -19,6 +19,7 @@ import { Modal } from '@/ui';
 
 const TerminalView = lazy(() => import('@/TerminalView').then((m) => ({ default: m.TerminalView })));
 const BrowserPanel = lazy(() => import('@/BrowserPanel').then((m) => ({ default: m.BrowserPanel })));
+const TasksDialog = lazy(() => import('@/TasksPane').then((m) => ({ default: m.TasksDialog })));
 
 /** "Azzera contesto": Claude goes on in the same terminal with a new, empty session. */
 function ClearDialog(props: { tabKey: string }) {
@@ -122,6 +123,9 @@ export function DialogHost() {
       </Match>
       <Match when={dialog()?.kind === 'browser'}>
         <BrowserPanel onClose={closeDialog} />
+      </Match>
+      <Match when={(() => { const d = dialog(); return d?.kind === 'taskmaster' ? d : undefined; })()} keyed>
+        {(d) => <TasksDialog root={d.root} onClose={closeDialog} />}
       </Match>
       <Match when={dialog()?.kind === 'workQueue'}>
         <QueuePanel onClose={closeDialog} />

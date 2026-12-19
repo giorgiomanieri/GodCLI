@@ -3,8 +3,8 @@ import { createSignal } from 'solid-js';
 import { wsApi } from '@/workspaceApi';
 import { activeTab, tabs } from '@/tabs';
 
-/** What a session's tab shows: the conversation (chat or terminal), its files, or git. */
-export type Pane = 'chat' | 'files' | 'git';
+/** What a session's tab shows: the conversation (chat or terminal), its files, git, or its tasks (task-master). */
+export type Pane = 'chat' | 'files' | 'git' | 'tasks';
 
 const KEY = 'godcli.panes';
 
@@ -13,7 +13,7 @@ function load(): Record<string, Pane> {
     const raw: unknown = JSON.parse(localStorage.getItem(KEY) ?? '{}');
     if (!raw || typeof raw !== 'object') return {};
     const out: Record<string, Pane> = {};
-    for (const [k, v] of Object.entries(raw)) if (v === 'files' || v === 'git') out[k] = v;
+    for (const [k, v] of Object.entries(raw)) if (v === 'files' || v === 'git' || v === 'tasks') out[k] = v;
     return out;
   } catch {
     return {};
