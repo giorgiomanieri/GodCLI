@@ -89,6 +89,7 @@ func New(d Deps) http.Handler {
 	registerAgentConfig(mux, a, d)
 	registerExtras(mux, a, d)
 	registerMore(mux, a, d)
+	registerBrowser(mux, a, d)
 	mux.Handle("/", spa(d.Web))
 	return secure(sameOrigin(mux))
 }
