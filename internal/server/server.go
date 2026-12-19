@@ -2,6 +2,8 @@
 package server
 
 import (
+	"context"
+	"database/sql"
 	"encoding/json"
 	"io/fs"
 	"net/http"
@@ -35,6 +37,11 @@ type Deps struct {
 	// Settings are the user's settings; Desktop the program on this computer (nil: not available).
 	Settings *settings.Store
 	Desktop  Desktop
+	// DB is the database, DataDir the data folder (~/.godcli) and Ctx lives as long as
+	// the server: the blocks below build their own services from them.
+	DB      *sql.DB
+	DataDir string
+	Ctx     context.Context
 }
 
 // New builds the HTTP handler: the API under /api and the interface everywhere else.
@@ -75,6 +82,10 @@ func New(d Deps) http.Handler {
 	if d.Terminals != nil {
 		(&terminalRoutes{auth: a, mgr: d.Terminals}).register(mux)
 	}
+	// Each block registers its routes in its own file.
+	registerWorkspace(mux, a, d)
+	registerAgentConfig(mux, a, d)
+	registerExtras(mux, a, d)
 	mux.Handle("/", spa(d.Web))
 	return secure(sameOrigin(mux))
 }

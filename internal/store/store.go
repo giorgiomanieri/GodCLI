@@ -111,7 +111,11 @@ func Open(dataDir string) (*sql.DB, error) {
 	}
 	// SQLite serialises writers; one connection avoids "database is locked" and keeps memory low.
 	db.SetMaxOpenConns(1)
-	if err := migrate(db); err != nil {
+	err = migrate(db)
+	if err == nil {
+		err = migrateNamed(db)
+	}
+	if err != nil {
 		db.Close()
 		return nil, err
 	}

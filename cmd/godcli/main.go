@@ -223,7 +223,7 @@ func run(serverOnly, hidden bool) error {
 	handler := server.New(server.Deps{Web: web.Files(), Auth: authSvc, Terminals: terms, Catalog: cat, Chat: chatSvc, Agents: agentSvc, AssetsDir: assetsDir,
 		Remote: &server.Remote{Tunnel: tunnel, Phones: phoneSvc, Notifier: notifier, VAPID: vapid},
 		Update: updater, Restart: func() { restarting.Store(true); stop() },
-		Settings: settingsStore, Desktop: desk})
+		Settings: settingsStore, Desktop: desk, DB: db, DataDir: cfg.DataDir, Ctx: ctx})
 	srv.Handler = handler
 	tunnelListener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

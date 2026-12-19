@@ -1,7 +1,10 @@
-import type { Dict } from './it';
+import * as agentcfg from './ext/agentcfg';
+import * as extras from './ext/extras';
+import * as workspace from './ext/workspace';
+import type { BaseDict, Dict } from './it';
 
 /** Spanish dictionary: a missing or extra key is a type error. */
-export const es: Dict = {
+const base: BaseDict = {
   'key.ctrl': 'Ctrl',
   'key.enter': 'Intro',
   'key.shift': 'Mayús',
@@ -498,3 +501,5 @@ export const es: Dict = {
   'about.repo': 'Repositorio en GitHub',
   'about.license': 'Licencia AGPL-3.0',
 };
+
+export const es: Dict = { ...base, ...workspace.es, ...agentcfg.es, ...extras.es };

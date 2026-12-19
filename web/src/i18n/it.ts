@@ -1,5 +1,9 @@
+import * as agentcfg from './ext/agentcfg';
+import * as extras from './ext/extras';
+import * as workspace from './ext/workspace';
+
 /** Italian: the source of truth. Its keys define the `Key` type every other language must fully provide. */
-export const it = {
+const base = {
   'key.ctrl': 'Ctrl',
   'key.enter': 'Invio',
   'key.shift': 'Maiusc',
@@ -497,5 +501,9 @@ export const it = {
   'about.license': 'Licenza AGPL-3.0',
 } as const;
 
+/** The whole dictionary: the base strings plus those of each block. */
+export const it = { ...base, ...workspace.it, ...agentcfg.it, ...extras.it } as const;
+
+export type BaseDict = Record<keyof typeof base, string>;
 export type Key = keyof typeof it;
 export type Dict = Record<Key, string>;
