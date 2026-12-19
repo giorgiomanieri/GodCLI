@@ -7,16 +7,26 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/giorgiomanieri/godcli/internal/auth"
 )
 
+// Deps are the services the handlers use.
+type Deps struct {
+	Web  fs.FS
+	Auth *auth.Service
+}
+
 // New builds the HTTP handler: the API under /api and the interface everywhere else.
-func New(web fs.FS) http.Handler {
+func New(d Deps) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "time": time.Now().UTC()})
 	})
-	mux.Handle("/", spa(web))
-	return secure(mux)
+	a := &authRoutes{svc: d.Auth}
+	a.register(mux)
+	mux.Handle("/", spa(d.Web))
+	return secure(sameOrigin(mux))
 }
 
 // spa serves the built interface, and index.html for client-side routes.
@@ -50,8 +60,49 @@ func secure(next http.Handler) http.Handler {
 	})
 }
 
+// sameOrigin refuses requests that change something, and WebSocket upgrades,
+// sent by a page of another site: with the session in a cookie, that page
+// could otherwise act as the user (cross-site request forgery).
+func sameOrigin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		unsafe := r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions
+		upgrade := strings.EqualFold(r.Header.Get("Upgrade"), "websocket")
+		if (unsafe || upgrade) && !originMatches(r) {
+			writeError(w, http.StatusForbidden, "cross-site request refused")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func originMatches(r *http.Request) bool {
+	origin := r.Header.Get("Origin")
+	if origin == "" {
+		// Not a browser page (the phone app, curl): the session token is not a cookie there.
+		return r.Header.Get("Sec-Fetch-Site") == "" || r.Header.Get("Sec-Fetch-Site") == "same-origin" || r.Header.Get("Sec-Fetch-Site") == "none"
+	}
+	host := strings.TrimPrefix(strings.TrimPrefix(origin, "http://"), "https://")
+	return host == r.Host
+}
+
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, map[string]string{"error": message})
+}
+
+// readJSON decodes a small JSON body into v, refusing bodies over limit bytes and unknown fields.
+func readJSON(w http.ResponseWriter, r *http.Request, v any, limit int64) bool {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return false
+	}
+	return true
 }

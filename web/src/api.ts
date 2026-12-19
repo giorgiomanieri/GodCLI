@@ -1,0 +1,22 @@
+/** A failed API call, with the server's message. */
+export class ApiError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+/** Calls the GodCLI API; the session cookie goes along by itself. */
+export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+  const { json, ...rest } = init;
+  const res = await fetch(`/api${path}`, {
+    ...rest,
+    credentials: 'same-origin',
+    headers: json === undefined ? rest.headers : { 'Content-Type': 'application/json', ...rest.headers },
+    body: json === undefined ? rest.body : JSON.stringify(json),
+  });
+  const body = res.headers.get('Content-Type')?.includes('application/json') ? await res.json() : null;
+  if (!res.ok) throw new ApiError(res.status, body?.error ?? res.statusText);
+  return body as T;
+}
+
+export type AuthStatus = { needsSetup: boolean; signedIn: boolean };

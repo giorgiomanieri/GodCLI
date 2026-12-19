@@ -12,8 +12,10 @@ import (
 	"os/signal"
 	"time"
 
+	"github.com/giorgiomanieri/godcli/internal/auth"
 	"github.com/giorgiomanieri/godcli/internal/config"
 	"github.com/giorgiomanieri/godcli/internal/server"
+	"github.com/giorgiomanieri/godcli/internal/store"
 	"github.com/giorgiomanieri/godcli/web"
 )
 
@@ -32,12 +34,20 @@ func run(serverOnly bool) error {
 	if err != nil {
 		return err
 	}
+	db, err := store.Open(cfg.DataDir)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	authSvc := auth.New(db)
+	_ = authSvc.PruneExpired(context.Background())
+
 	listener, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {
 		return err
 	}
 	srv := &http.Server{
-		Handler:           server.New(web.Files()),
+		Handler:           server.New(server.Deps{Web: web.Files(), Auth: authSvc}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	slog.Info("godcli listening", "addr", listener.Addr().String(), "data", cfg.DataDir)
@@ -48,8 +58,13 @@ func run(serverOnly bool) error {
 	go func() { errs <- srv.Serve(listener) }()
 
 	if !serverOnly {
+		launch, err := authSvc.NewLaunchToken()
+		if err != nil {
+			return err
+		}
+		local := "http://127.0.0.1:" + portOf(listener.Addr())
 		go func() {
-			openWindow("http://" + listener.Addr().String())
+			openWindow(local + "/api/auth/launch?t=" + launch)
 			stop()
 		}()
 	}
@@ -64,4 +79,9 @@ func run(serverOnly bool) error {
 	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	return srv.Shutdown(shutdown)
+}
+
+func portOf(addr net.Addr) string {
+	_, port, _ := net.SplitHostPort(addr.String())
+	return port
 }
