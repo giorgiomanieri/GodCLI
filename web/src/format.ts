@@ -1,4 +1,4 @@
-import { relativeTime, t } from '@/i18n';
+import { formatNumber, relativeTime, t } from '@/i18n';
 
 /** How long ago an ISO time was, short and in the current language: "now", "5 min", "3 h", "yesterday". */
 export const ago = (iso: string): string => relativeTime(iso);
@@ -42,4 +42,11 @@ export function stringify(value: unknown): string {
   if (value === undefined || value === null) return '';
   if (typeof value === 'string') return value;
   return JSON.stringify(value, null, 2);
+}
+
+/** A token count, short: 340, 1.2k, 124k (digits follow the current language). */
+export function tokens(n: number): string {
+  if (n < 1000) return formatNumber(n);
+  const k = n / 1000;
+  return formatNumber(k, { maximumFractionDigits: k < 10 ? 1 : 0 }) + 'k';
 }

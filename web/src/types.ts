@@ -1,4 +1,13 @@
-export type Project = { path: string; name: string; sessionCount: number; lastActivity: string };
+export type Project = {
+  path: string;
+  /** What to show: the custom name when set, else the folder name. */
+  name: string;
+  customName?: string;
+  sessionCount: number;
+  lastActivity: string;
+  pinned?: boolean;
+  archived?: boolean;
+};
 
 export type Provider = 'claude' | 'codex';
 
@@ -12,6 +21,9 @@ export type Session = {
   model: string;
   firstTimestamp: string;
   lastActivity: string;
+  customTitle?: string;
+  pinned?: boolean;
+  archived?: boolean;
 };
 
 export type MessageImage = { data?: string; mediaType?: string; url?: string };
@@ -34,9 +46,41 @@ export type Message = {
   /** The subagent a Task/Agent tool call started (Claude). */
   agentId?: string;
   summary?: string;
+  /** Tokens of the response this message belongs to: input, output, cache read, cache creation. */
+  responseUsage?: Record<string, unknown>;
 };
 
-export type Page = { messages: Message[]; total: number; hasMore: boolean; offset: number; limit: number };
+/** Tokens in the context window after the newest response. */
+export type ContextInfo = { used: number; total: number };
+/** When the newest response was made and how long its prompt cache lives. */
+export type CacheInfo = { lastRequestAt: number; ttlMs: number };
+
+export type Page = {
+  messages: Message[];
+  total: number;
+  hasMore: boolean;
+  offset: number;
+  limit: number;
+  context?: ContextInfo;
+  cache?: CacheInfo;
+  serverNow?: number;
+};
+
+/** One result of GET /api/search; the matched words of snippet sit between U+E000 and U+E001. */
+export type SearchHit = {
+  provider: Provider;
+  id: string;
+  title: string;
+  cwd: string;
+  projectName: string;
+  lastActivity: string;
+  archived: boolean;
+  snippet: string;
+};
+export type SearchResponse = { results: SearchHit[]; indexing: boolean };
+
+/** What GET /api/archived gives. */
+export type ArchivedList = { projects: Project[]; sessions: Session[] };
 
 /** A tool call waiting for the user's decision. */
 export type PermissionRequest = {

@@ -7,6 +7,8 @@ import { errorText } from '@/format';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { RemotePanel } from '@/RemotePanel';
+import { ArchivedPanel, DeleteSessionDialog } from '@/SessionDialogs';
+import { dismissNotice, notice } from '@/sessionActions';
 import { SwitchDialog } from '@/SwitchDialog';
 import { tabByKey } from '@/tabs';
 import { sessionTitle } from '@/titles';
@@ -105,12 +107,19 @@ function TerminalDialog(props: { terminalId: string; title: string }) {
 /** Whichever dialog is open. */
 export function DialogHost() {
   return (
+    <>
     <Switch>
       <Match when={dialog()?.kind === 'clear' && dialog()} keyed>
         {(d) => d.kind === 'clear' && <ClearDialog tabKey={d.tabKey} />}
       </Match>
       <Match when={dialog()?.kind === 'switch' && dialog()} keyed>
         {(d) => d.kind === 'switch' && <SwitchDialog tabKey={d.tabKey} to={d.to} choice={d.choice} />}
+      </Match>
+      <Match when={dialog()?.kind === 'deleteSession' && dialog()} keyed>
+        {(d) => d.kind === 'deleteSession' && <DeleteSessionDialog session={d.session} back={d.back} />}
+      </Match>
+      <Match when={dialog()?.kind === 'archived'}>
+        <ArchivedPanel />
       </Match>
       <Match when={dialog()?.kind === 'agents'}>
         <AgentsPanel />
@@ -125,5 +134,17 @@ export function DialogHost() {
         {(d) => d.kind === 'terminal' && <TerminalDialog terminalId={d.terminalId} title={d.title} />}
       </Match>
     </Switch>
+    <Show when={notice()}>
+      {(n) => (
+        <div class={'notice banner ' + n().kind} role={n().kind === 'error' ? 'alert' : 'status'}>
+          <Icon name={n().kind === 'error' ? 'alert' : 'check'} size={16} />
+          <span class="banner-text">{n().text}</span>
+          <button type="button" class="icon-btn sm" onClick={dismissNotice} aria-label={t('common.close')}>
+            <Icon name="close" size={14} />
+          </button>
+        </div>
+      )}
+    </Show>
+    </>
   );
 }

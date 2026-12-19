@@ -51,6 +51,14 @@ the CLIs themselves.
   (**Ctrl+K**) to jump to any session, project or command.
 - **Home screen** with the recent sessions of every project and one click to start a new
   Claude or Codex session in a folder you pick.
+- **Organise**: rename, pin to the top and archive sessions and projects from a menu on
+  each row (or a right-click); archived items wait in **Archived**, ready to be restored.
+  Deleting a session erases its transcript for good, after a confirmation.
+- **Search inside conversations**: from two letters on, the sidebar and the palette also
+  find the words in every message ever exchanged, accents ignored, with the matching
+  passage highlighted. The index is built in the background and kept up to date.
+- **Context and cache at a glance**: the session header shows how full the context window
+  is and how long the prompt cache stays warm; every answer shows its tokens in and out.
 - **Tabs**: keep several sessions open; each tab shows whether it is working or needs your
   reply. Ctrl+N opens a new one, Ctrl+W or a middle-click closes it.
 - **Long transcripts open at once**: transcripts are read from the end, a page at a time,

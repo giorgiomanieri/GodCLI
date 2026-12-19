@@ -3,7 +3,8 @@ import { refreshCatalog } from '@/catalog';
 import { ago, folderName } from '@/format';
 import { fuzzy } from '@/fuzzy';
 import type { IconName } from '@/icons';
-import { canClear, canSwitch, openAgents, openRemote, requestClear, requestSwitch } from '@/dialogs';
+import { canClear, canSwitch, openAgents, openArchived, openRemote, requestClear, requestSwitch } from '@/dialogs';
+import { archiveSession, liveSession, pinSession, requestRename } from '@/sessionActions';
 import { controls, goHome, logout, openPalette, session, setHelp, startNew, toggleSidebar, toggleView, view } from '@/store';
 import { activeKey, closeTab, tabs } from '@/tabs';
 import { otherProvider, PROVIDERS, providerLabel, type Project, type Provider, type Session } from '@/types';
@@ -13,6 +14,8 @@ export type PaletteItem = {
   section: string;
   label: string;
   detail?: string;
+  /** A search snippet with the matched words between U+E000 and U+E001, shown under the label. */
+  snippet?: string;
   icon: IconName;
   provider?: Provider;
   shortcut?: string;
@@ -43,7 +46,16 @@ export function actionItems(): PaletteItem[] {
     items.push({ id: 'a:clear', section: act, label: t('common.clearContext'), detail: t('palette.clearDetail'), icon: 'eraser', shortcut: '/clear', run: () => requestClear(key) });
   if (s && canSwitch(key))
     items.push({ id: 'a:switch', section: act, label: t('palette.switchTo', { agent: providerLabel[otherProvider(s.provider)] }), detail: t('palette.switchDetail'), icon: 'swap', run: () => requestSwitch(key) });
+  if (s?.id) {
+    const live = liveSession(s);
+    items.push(
+      { id: 'a:rename', section: act, label: t('palette.rename'), icon: 'edit', run: () => requestRename(key) },
+      { id: 'a:pin', section: act, label: live.pinned ? t('palette.unpin') : t('palette.pin'), icon: 'pin', run: () => void pinSession(live, !live.pinned) },
+      { id: 'a:archive', section: act, label: t('palette.archive'), icon: 'archive', run: () => void archiveSession(live, true) },
+    );
+  }
   if (key && tabs().length) items.push({ id: 'a:close', section: act, label: t('palette.closeTab'), icon: 'close', shortcut: 'Ctrl+W', run: () => closeTab(key) });
+  items.push({ id: 'a:archived', section: act, label: t('archive.title'), detail: t('archive.hint'), icon: 'archive', run: openArchived });
   items.push({ id: 'a:agents', section: act, label: t('common.agentsAndModels'), detail: t('palette.agentsDetail'), icon: 'settings', run: openAgents });
   items.push({ id: 'a:remote', section: act, label: t('remote.title'), detail: t('palette.remoteDetail'), icon: 'phone', run: openRemote });
   if (s) items.push({ id: 'a:home', section: act, label: t('palette.goHome'), icon: 'home', run: goHome });

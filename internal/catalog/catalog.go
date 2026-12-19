@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/giorgiomanieri/godcli/internal/transcript"
@@ -48,14 +49,26 @@ type Session struct {
 	Model        string `json:"model"`
 	FirstMessage string `json:"firstTimestamp"`
 	LastActivity string `json:"lastActivity"`
+	// CustomTitle is the title the user gave; Title already shows it when set.
+	CustomTitle string `json:"customTitle"`
+	Pinned      bool   `json:"pinned"`
+	Archived    bool   `json:"archived"`
+
+	pinnedAt int64
 }
 
 // Project is a folder the sessions ran in.
 type Project struct {
-	Path         string `json:"path"`
+	Path string `json:"path"`
+	// Name is what to show: CustomName when set, otherwise the folder name.
 	Name         string `json:"name"`
+	CustomName   string `json:"customName"`
 	Sessions     int    `json:"sessionCount"`
 	LastActivity string `json:"lastActivity"`
+	Pinned       bool   `json:"pinned"`
+	Archived     bool   `json:"archived"`
+
+	pinnedAt int64
 }
 
 // Catalog is the index of sessions and the cache of opened transcripts.
@@ -76,6 +89,10 @@ type Catalog struct {
 
 	namesMu sync.Mutex
 	names   threadNames
+
+	searchMu    sync.Mutex  // one indexing pass at a time
+	searchBusy  atomic.Bool // a background pass is running
+	searchReady atomic.Bool // the first pass has finished
 }
 
 type cachedIndex struct {
@@ -159,6 +176,7 @@ func (c *Catalog) Run(ctx context.Context, interval time.Duration) {
 	defer t.Stop()
 	for {
 		_, _ = c.Scan(ctx)
+		c.indexSearchInBackground(ctx)
 		select {
 		case <-ctx.Done():
 			return
@@ -206,33 +224,77 @@ func (c *Catalog) walk() []found {
 	return out
 }
 
-// Projects lists the folders sessions ran in, most recently active first.
+// Projects lists the folders sessions ran in that are not archived: pinned first (most recently
+// pinned first), then by last activity. A folder whose sessions are all archived is left out.
 func (c *Catalog) Projects(ctx context.Context) ([]Project, error) {
-	rows, err := c.db.QueryContext(ctx, `SELECT cwd, COUNT(DISTINCT provider || session_id), MAX(last_ts) FROM transcripts
-		WHERE subagent = 0 AND cwd != '' GROUP BY cwd ORDER BY MAX(last_ts) DESC`)
+	all, err := c.projectRows(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	out := []Project{}
+	for _, p := range all {
+		if !p.Archived && p.Sessions > 0 {
+			out = append(out, p)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if a.Pinned != b.Pinned {
+			return a.Pinned
+		}
+		if a.Pinned && a.pinnedAt != b.pinnedAt {
+			return a.pinnedAt > b.pinnedAt
+		}
+		return a.LastActivity > b.LastActivity
+	})
+	return out, nil
+}
+
+// projectRows aggregates the folders (only path when it is not empty). The count and the last
+// activity leave archived sessions out.
+func (c *Catalog) projectRows(ctx context.Context, path string) ([]Project, error) {
+	q := `SELECT t.cwd,
+		COUNT(DISTINCT CASE WHEN sp.archived_at IS NULL THEN t.provider || char(31) || t.session_id END),
+		COALESCE(MAX(CASE WHEN sp.archived_at IS NULL THEN t.last_ts END), MAX(t.last_ts)),
+		COALESCE(pp.name, ''), COALESCE(pp.pinned_at, 0), pp.archived_at IS NOT NULL
+		FROM transcripts t
+		LEFT JOIN session_prefs sp ON sp.provider = t.provider AND sp.session_id = t.session_id
+		LEFT JOIN project_prefs pp ON pp.path = t.cwd
+		WHERE t.subagent = 0 AND t.cwd != ''`
+	var args []any
+	if path != "" {
+		q += " AND t.cwd = ?"
+		args = append(args, path)
+	}
+	rows, err := c.db.QueryContext(ctx, q+" GROUP BY t.cwd", args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := []Project{}
+	var out []Project
 	for rows.Next() {
 		var p Project
-		if err := rows.Scan(&p.Path, &p.Sessions, &p.LastActivity); err != nil {
+		if err := rows.Scan(&p.Path, &p.Sessions, &p.LastActivity, &p.CustomName, &p.pinnedAt, &p.Archived); err != nil {
 			return nil, err
 		}
-		p.Name = filepath.Base(p.Path)
+		p.Pinned = p.pinnedAt != 0
+		p.Name = p.CustomName
+		if p.Name == "" {
+			p.Name = filepath.Base(p.Path)
+		}
 		out = append(out, p)
 	}
 	return out, rows.Err()
 }
 
-// Sessions lists the sessions of one project folder, most recent first.
-func (c *Catalog) Sessions(ctx context.Context, project string, limit int) ([]Session, error) {
-	if limit <= 0 || limit > 500 {
-		limit = 100
-	}
-	rows, err := c.db.QueryContext(ctx, `SELECT provider, session_id, title, cwd, model, first_ts, MAX(last_ts) FROM transcripts
-		WHERE cwd = ? AND subagent = 0 GROUP BY provider, session_id ORDER BY MAX(last_ts) DESC LIMIT ?`, project, limit)
+// sessionSelect reads sessions with what the user chose for them; the plain columns come from
+// the session's newest transcript.
+const sessionSelect = `SELECT t.provider, t.session_id, t.title, t.cwd, t.model, t.first_ts, MAX(t.last_ts),
+	COALESCE(sp.title, ''), COALESCE(sp.pinned_at, 0), sp.archived_at IS NOT NULL
+	FROM transcripts t LEFT JOIN session_prefs sp ON sp.provider = t.provider AND sp.session_id = t.session_id`
+
+func (c *Catalog) querySessions(ctx context.Context, rest string, args ...any) ([]Session, error) {
+	rows, err := c.db.QueryContext(ctx, sessionSelect+" "+rest, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -240,9 +302,10 @@ func (c *Catalog) Sessions(ctx context.Context, project string, limit int) ([]Se
 	out := []Session{}
 	for rows.Next() {
 		var s Session
-		if err := rows.Scan(&s.Provider, &s.ID, &s.Title, &s.Cwd, &s.Model, &s.FirstMessage, &s.LastActivity); err != nil {
+		if err := rows.Scan(&s.Provider, &s.ID, &s.Title, &s.Cwd, &s.Model, &s.FirstMessage, &s.LastActivity, &s.CustomTitle, &s.pinnedAt, &s.Archived); err != nil {
 			return nil, err
 		}
+		s.Pinned = s.pinnedAt != 0
 		out = append(out, s)
 	}
 	if err := rows.Err(); err != nil {
@@ -250,17 +313,45 @@ func (c *Catalog) Sessions(ctx context.Context, project string, limit int) ([]Se
 	}
 	var names map[string]string
 	for i := range out {
-		if out[i].Provider != string(transcript.ProviderCodex) {
+		s := &out[i]
+		if s.CustomTitle != "" {
+			s.Title = s.CustomTitle
+			continue
+		}
+		if s.Provider != string(transcript.ProviderCodex) {
 			continue
 		}
 		if names == nil {
 			names = c.codexThreadNames()
 		}
-		if n := names[out[i].ID]; n != "" {
-			out[i].Title = n
+		if n := names[s.ID]; n != "" {
+			s.Title = n
 		}
 	}
 	return out, nil
+}
+
+// Sessions lists the sessions of one project folder that are not archived: pinned first (most
+// recently pinned first), then by last activity.
+func (c *Catalog) Sessions(ctx context.Context, project string, limit int) ([]Session, error) {
+	if limit <= 0 || limit > 500 {
+		limit = 100
+	}
+	return c.querySessions(ctx, `WHERE t.cwd = ? AND t.subagent = 0 AND sp.archived_at IS NULL
+		GROUP BY t.provider, t.session_id
+		ORDER BY sp.pinned_at IS NULL, sp.pinned_at DESC, MAX(t.last_ts) DESC LIMIT ?`, project, limit)
+}
+
+// session returns one session, or ErrNotFound.
+func (c *Catalog) session(ctx context.Context, provider, id string) (Session, error) {
+	out, err := c.querySessions(ctx, "WHERE t.provider = ? AND t.session_id = ? AND t.subagent = 0 GROUP BY t.provider, t.session_id", provider, id)
+	if err != nil {
+		return Session{}, err
+	}
+	if len(out) == 0 {
+		return Session{}, ErrNotFound
+	}
+	return out[0], nil
 }
 
 // IndexFile reads one transcript into the catalog now, without waiting for the

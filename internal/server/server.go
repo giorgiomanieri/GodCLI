@@ -42,7 +42,11 @@ func New(d Deps) http.Handler {
 	a := &authRoutes{svc: d.Auth}
 	a.register(mux)
 	if d.Catalog != nil {
-		(&catalogRoutes{auth: a, cat: d.Catalog}).register(mux)
+		cr := &catalogRoutes{auth: a, cat: d.Catalog}
+		if d.Chat != nil {
+			cr.running = func(provider, id string) bool { return d.Chat.TerminalOf(provider, id) != "" }
+		}
+		cr.register(mux)
 	}
 	if d.Agents != nil && d.Terminals != nil {
 		(&agentRoutes{auth: a, svc: d.Agents, terms: d.Terminals}).register(mux)

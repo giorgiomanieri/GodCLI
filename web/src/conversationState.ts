@@ -5,9 +5,12 @@ import { unwatch, useEvent, useReconnect, watch } from '@/events';
 import { errorText } from '@/format';
 import { sessionCreated } from '@/store';
 import { attentionFor, attentionForNew, clearAttention, clearAttentionForNew, rememberTerminal } from '@/terminals';
-import type { ActivityState, Asset, Message, Page, PermissionAnswer, PermissionRequest, SendResult, Session } from '@/types';
+import type { ActivityState, Asset, CacheInfo, ContextInfo, Message, Page, PermissionAnswer, PermissionRequest, SendResult, Session } from '@/types';
 
 const PAGE = 50;
+
+/** What the newest page says about the session: context fill and prompt cache, with when it arrived (to correct the clock by serverNow). */
+export type PageMeta = { context?: ContextInfo; cache?: CacheInfo; serverNow?: number; at: number };
 
 /** What a send may add: model and effort for a CLI it starts, and a pending handoff. */
 export type SendExtras = { model?: string; effort?: string; handoffId?: string };
@@ -44,6 +47,7 @@ export function useConversation(session: () => Session, active: () => boolean, t
   const [hasMore, setHasMore] = createSignal(false);
   const [loading, setLoading] = createSignal(false);
   const [error, setError] = createSignal('');
+  const [meta, setMeta] = createSignal<PageMeta>();
 
   const id = () => session().id;
   const provider = () => session().provider;
@@ -58,6 +62,20 @@ export function useConversation(session: () => Session, active: () => boolean, t
     const sent = new Set(incoming.filter((m) => m.role === 'user' && m.kind === 'text').map((m) => (m.content ?? '').trim()));
     if (sent.size) setPending((list) => list.filter((m) => !sent.has((m.content ?? '').trim())));
   };
+
+  const readMeta = (page: Page) => setMeta({ context: page.context, cache: page.cache, serverNow: page.serverNow, at: Date.now() });
+
+  /** After a new answer: asks for the newest message alone, which brings the current context and cache. */
+  let metaTimer: ReturnType<typeof setTimeout> | undefined;
+  const refreshMeta = (sessionId: string) => {
+    clearTimeout(metaTimer);
+    metaTimer = setTimeout(() => {
+      api<Page>('/sessions/' + provider() + '/' + sessionId + '/messages?limit=1&offset=0')
+        .then((page) => id() === sessionId && readMeta(page))
+        .catch(() => undefined);
+    }, 900);
+  };
+  onCleanup(() => clearTimeout(metaTimer));
 
   /** The newest page and the open permission requests, merged with what is already shown. */
   const refresh = async (sessionId: string) => {
@@ -75,6 +93,7 @@ export function useConversation(session: () => Session, active: () => boolean, t
       if (page) {
         receive(page.messages, 'prepend');
         setHasMore(page.hasMore);
+        readMeta(page);
       }
       setPermissions(open ?? []);
     } catch (e) {
@@ -94,6 +113,7 @@ export function useConversation(session: () => Session, active: () => boolean, t
         setActivity({ state: 'idle' });
         setHasMore(false);
         setError('');
+        setMeta(undefined);
       }
       // Watch first, then load: whatever arrives in between is merged by id.
       if (active()) watch(provider(), current || undefined);
@@ -113,7 +133,11 @@ export function useConversation(session: () => Session, active: () => boolean, t
   );
   onCleanup(() => id() && unwatch(provider(), id()));
 
-  useEvent('messages', (e) => isMine(e.provider, e.sessionId) && receive(e.messages, 'append'));
+  useEvent('messages', (e) => {
+    if (!isMine(e.provider, e.sessionId)) return;
+    receive(e.messages, 'append');
+    if (e.messages.some((m) => m.role === 'assistant')) refreshMeta(e.sessionId);
+  });
   useEvent('permission', (e) => {
     if (!isMine(e.request.provider, e.request.sessionId)) return;
     setPermissions((list) => [...list.filter((p) => p.id !== e.request.id), e.request]);
@@ -198,7 +222,7 @@ export function useConversation(session: () => Session, active: () => boolean, t
   /** The user has something to answer: a request, a question in the terminal, or the CLI says it waits. */
   const needsYou = () => permissions().length > 0 || !!attention() || activity().state === 'waiting';
 
-  return { messages, pending, permissions, activity, hasMore, loading, error, setError, attention, dismissAttention, needsYou, send, stop, answer, older };
+  return { meta, messages, pending, permissions, activity, hasMore, loading, error, setError, attention, dismissAttention, needsYou, send, stop, answer, older };
 }
 
 export type ConversationState = ReturnType<typeof useConversation>;

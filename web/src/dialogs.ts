@@ -2,7 +2,7 @@ import { createSignal } from 'solid-js';
 
 import { modelChoice } from '@/agents';
 import { activeTab, tabByKey } from '@/tabs';
-import { otherProvider, type ModelChoice, type Provider } from '@/types';
+import { otherProvider, type ModelChoice, type Provider, type Session } from '@/types';
 
 /** The dialog over the workspace, at most one at a time. */
 export type DialogState =
@@ -10,6 +10,8 @@ export type DialogState =
   | { kind: 'switch'; tabKey: string; to: Provider; choice: ModelChoice }
   | { kind: 'agents' }
   | { kind: 'remote' }
+  | { kind: 'deleteSession'; session: Session; back?: boolean }
+  | { kind: 'archived' }
   | { kind: 'terminal'; terminalId: string; title: string }
   | { kind: 'image'; src: string; alt: string };
 
@@ -44,4 +46,7 @@ export function requestSwitch(tabKey = activeTab()?.key, to?: Provider, choice?:
 export const openTerminalDialog = (terminalId: string, title: string) => openDialog({ kind: 'terminal', terminalId, title });
 export const openAgents = () => openDialog({ kind: 'agents' });
 export const openRemote = () => openDialog({ kind: 'remote' });
+/** Asks to confirm deleting a session for good; back reopens the archive afterwards. */
+export const requestDelete = (session: Session, back = false) => openDialog({ kind: 'deleteSession', session, back });
+export const openArchived = () => openDialog({ kind: 'archived' });
 export const openImage = (src: string, alt: string) => openDialog({ kind: 'image', src, alt });

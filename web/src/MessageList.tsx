@@ -4,6 +4,7 @@ import { clip, stringify } from '@/format';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { renderMarkdown } from '@/markdown';
+import { UsageLine } from '@/SessionMeters';
 import { MessageImages } from '@/MessageImages';
 import { SubagentThread } from '@/SubagentThread';
 import { toolLabel } from '@/tools';
@@ -165,6 +166,7 @@ function MessageView(props: { message: Message }) {
         {/* sanitized by DOMPurify in renderMarkdown */}
         <div class="msg assistant markdown" classList={{ error: !!m().isError }} innerHTML={renderMarkdown(m().content ?? '')} />
         <MessageImages images={m().images} />
+        <UsageLine usage={m().responseUsage} />
       </Match>
     </Switch>
   );

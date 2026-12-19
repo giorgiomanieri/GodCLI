@@ -17,6 +17,15 @@ func (ix *Index) ReadPage(limit, offset int) (Page, error) {
 	ix.mu.Lock()
 	defer ix.mu.Unlock()
 	ix.finalize()
+	page, err := ix.readPage(limit, offset)
+	if err == nil {
+		ix.fillContext(&page)
+	}
+	return page, err
+}
+
+// readPage cuts the page; callers hold ix.mu and have finalized the index.
+func (ix *Index) readPage(limit, offset int) (Page, error) {
 	if offset < 0 {
 		offset = 0
 	}
@@ -80,11 +89,6 @@ func (ix *Index) ReadPage(limit, offset int) (Page, error) {
 	hi := min(lo+(end-start), len(all))
 	page.Messages = all[lo:hi:hi]
 	ix.attachResults(f, page.Messages)
-	if ix.provider == ProviderCodex && ix.tokenRow > 0 {
-		if line, err := ix.readLineAt(f, ix.tokenRow-1); err == nil {
-			page.TokenUsage = tokenUsageIn(line)
-		}
-	}
 	return page, nil
 }
 

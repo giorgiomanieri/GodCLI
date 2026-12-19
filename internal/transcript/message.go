@@ -153,6 +153,10 @@ type Page struct {
 	Limit int `json:"limit"`
 	// TokenUsage is the session's latest context usage, when the transcript records it (Codex).
 	TokenUsage *TokenUsage `json:"tokenUsage,omitempty"`
+	// Context is how many tokens fill the context window after the newest response; nil when unknown.
+	Context *TokenUsage `json:"context,omitempty"`
+	// Cache is when the newest response was made and how long its prompt cache lives (Claude).
+	Cache *CacheInfo `json:"cache,omitempty"`
 }
 
 // Meta is what the head and the tail of a transcript say about its session.

@@ -52,6 +52,14 @@ CLI stesse.
   dei comandi (**Ctrl+K**) per andare a qualsiasi sessione, progetto o comando.
 - **Schermata iniziale** con le sessioni recenti di ogni progetto e un clic per avviare una
   nuova sessione Claude o Codex in una cartella a tua scelta.
+- **Ordine**: rinomina, fissa in alto e archivia sessioni e progetti dal menu di ogni riga
+  (o con il clic destro); gli elementi archiviati restano in **Archiviati**, pronti da
+  ripristinare. Eliminare una sessione cancella per sempre la sua conversazione, dopo una conferma.
+- **Ricerca nelle conversazioni**: da due lettere in su, la barra laterale e la palette trovano
+  anche le parole dentro tutti i messaggi, ignorando gli accenti, con il passaggio evidenziato.
+  L'indice si costruisce in background e resta aggiornato.
+- **Contesto e cache a colpo d'occhio**: l'intestazione mostra quanto è pieno il contesto e
+  quanto resta alla cache; ogni risposta mostra i suoi token in entrata e in uscita.
 - **Schede**: tieni aperte più sessioni; ogni scheda indica se sta lavorando o aspetta la tua
   risposta. Ctrl+N ne apre una nuova, Ctrl+W o il clic centrale la chiude.
 - **Le trascrizioni lunghe si aprono subito**: le trascrizioni si leggono dalla fine, una

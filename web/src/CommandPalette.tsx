@@ -1,10 +1,12 @@
 import { createEffect, createMemo, createSignal, For, on, onMount, Show } from 'solid-js';
 
 import { allSessions, loadMany, loadSessions, projects, recentSessions, sessionsOf } from '@/catalog';
-import { folderName } from '@/format';
+import { ago, folderName } from '@/format';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { actionItems, projectItems, rank, sessionItems, type PaletteItem } from '@/paletteItems';
+import { sessionOfHit, useSearch } from '@/search';
+import { Snippet } from '@/Snippet';
 import { closePalette, lastProvider, openPalette, selectSession, startNew, type PaletteMode } from '@/store';
 import { PROVIDERS, providerLabel, type Provider } from '@/types';
 import { Kbd, Modal, ProviderBadge } from '@/ui';
@@ -37,7 +39,26 @@ export function CommandPalette(props: { mode: PaletteMode }) {
       ...projectItems(projects() ?? []),
     ];
   });
-  const shown = createMemo(() => rank(items(), query()));
+  const ranking = createMemo(() => rank(items(), query()));
+  const search = useSearch(() => (props.mode.mode === 'all' ? query() : ''));
+  /** Matches in the text of the conversations, after the ones by name (a session already listed is not repeated). */
+  const hitItems = createMemo((): PaletteItem[] => {
+    const ranked = new Set(ranking().map((i) => i.id));
+    return search
+      .results()
+      .filter((h) => !ranked.has('s:' + h.provider + ':' + h.id))
+      .map((h) => ({
+        id: 'h:' + h.provider + ':' + h.id,
+        section: t('search.section'),
+        label: h.title || h.id.slice(0, 8),
+        detail: h.projectName + ' · ' + ago(h.lastActivity),
+        snippet: h.snippet,
+        icon: 'chat' as const,
+        provider: h.provider,
+        run: () => selectSession(sessionOfHit(h)),
+      }));
+  });
+  const shown = createMemo(() => [...ranking(), ...hitItems()]);
 
   createEffect(on(query, () => setActive(0), { defer: true }));
   createEffect(() => list.querySelector<HTMLElement>('[data-index="' + active() + '"]')?.scrollIntoView({ block: 'nearest' }));
@@ -81,6 +102,7 @@ export function CommandPalette(props: { mode: PaletteMode }) {
     return '';
   };
   const showSections = () => !query().trim();
+  const hitSection = () => t('search.section');
 
   return (
     <Modal label={t('common.commands')} class="palette" onClose={closePalette}>
@@ -119,7 +141,7 @@ export function CommandPalette(props: { mode: PaletteMode }) {
         <For each={shown()} fallback={<li class="palette-empty">{t('palette.empty')}</li>}>
           {(item, i) => (
             <>
-              <Show when={showSections() && (i() === 0 || shown()[i() - 1]?.section !== item.section)}>
+              <Show when={(showSections() || item.section === hitSection()) && (i() === 0 || shown()[i() - 1]?.section !== item.section)}>
                 <li class="palette-section" role="presentation">
                   {item.section}
                 </li>
@@ -137,10 +159,15 @@ export function CommandPalette(props: { mode: PaletteMode }) {
                 <span class="pi-icon">
                   <Icon name={item.icon} />
                 </span>
-                <span class="pi-text">
+                <span class="pi-text" classList={{ 'has-snippet': !!item.snippet }}>
                   <span class="pi-label">{item.label}</span>
                   <Show when={item.detail}>
                     <span class="pi-detail">{item.detail}</span>
+                  </Show>
+                  <Show when={item.snippet}>
+                    <span class="pi-snippet">
+                      <Snippet text={item.snippet ?? ''} />
+                    </span>
                   </Show>
                 </span>
                 <Show when={item.provider}>{(p) => <ProviderBadge provider={p()} />}</Show>
@@ -149,6 +176,11 @@ export function CommandPalette(props: { mode: PaletteMode }) {
             </>
           )}
         </For>
+        <Show when={search.active() && search.indexing()}>
+          <li class="palette-section" role="presentation">
+            {t('search.indexing')}
+          </li>
+        </Show>
       </ul>
       <footer class="palette-foot">
         <span>

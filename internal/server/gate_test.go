@@ -113,10 +113,16 @@ func TestTunnelGate(t *testing.T) {
 		{"POST", "/api/open", `{"url":"https://example.com"}`},
 		{"POST", "/api/hooks/Stop", "{}"},
 		{"GET", "/api/auth/launch?t=x", ""},
+		{"DELETE", "/api/sessions/claude/11111111-1111-1111-1111-111111111111", ""},
+		{"DELETE", "/API/Sessions/codex/x", ""},
 	} {
 		if rec := do(gate, c.method, c.path, c.body, key); rec.Code != 404 {
 			t.Fatalf("%s %s from the phone: %d", c.method, c.path, rec.Code)
 		}
+	}
+	// Renaming, pinning and archiving a session work from the phone (only deleting does not).
+	if rec := do(gate, "PATCH", "/api/sessions/claude/x", `{"pinned":true}`, key); rec.Code == 404 {
+		t.Fatalf("patch of a session from the phone: %d", rec.Code)
 	}
 	// Reading the settings through the tunnel finds nothing either.
 	if rec := do(gate, "GET", "/api/remote/tunnel", "", key); rec.Code != 404 {

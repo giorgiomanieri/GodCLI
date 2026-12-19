@@ -36,6 +36,9 @@ var internalPaths = []string{"/api/hooks", "/api/open", "/api/auth/launch", "/ap
 // Changed only from the computer: a phone may read them, not change them.
 var managedPaths = []string{"/api/remote", "/api/phones", "/api/update"}
 
+// Deleted only from the computer.
+var deleteOnlyLocal = []string{"/api/sessions"}
+
 // What the app itself changes among those.
 var appPaths = []string{claimPath, "/api/phones/push"}
 
@@ -106,6 +109,11 @@ func Gate(ph *phones.Service, next http.Handler) http.Handler {
 		}
 		change := r.Method != http.MethodGet && r.Method != http.MethodHead
 		if change && isUnder(path, managedPaths) && !isUnder(path, appPaths) {
+			notFound(w)
+			return
+		}
+		// Deleting a session for good is done only from the computer.
+		if r.Method == http.MethodDelete && isUnder(path, deleteOnlyLocal) {
 			notFound(w)
 			return
 		}

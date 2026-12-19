@@ -64,6 +64,35 @@ var migrations = []string{
 		push_auth     TEXT,
 		can_dismiss   INTEGER NOT NULL DEFAULT 0
 	)`,
+	// What the user chose for sessions and projects (title, pin, archive), and the text search:
+	// search_text holds the words of each transcript, search_files which version of a file it holds.
+	`CREATE TABLE session_prefs (
+		provider    TEXT NOT NULL,
+		session_id  TEXT NOT NULL,
+		title       TEXT NOT NULL DEFAULT '',
+		pinned_at   INTEGER,
+		archived_at INTEGER,
+		PRIMARY KEY (provider, session_id)
+	);
+	CREATE TABLE project_prefs (
+		path        TEXT PRIMARY KEY,
+		name        TEXT NOT NULL DEFAULT '',
+		pinned_at   INTEGER,
+		archived_at INTEGER
+	);
+	CREATE VIRTUAL TABLE search_text USING fts5(
+		provider UNINDEXED, session_id UNINDEXED, path UNINDEXED, title, body,
+		tokenize = 'unicode61 remove_diacritics 2'
+	);
+	CREATE TABLE search_files (
+		path       TEXT PRIMARY KEY,
+		provider   TEXT NOT NULL,
+		session_id TEXT NOT NULL,
+		mtime_ns   INTEGER NOT NULL,
+		size       INTEGER NOT NULL,
+		doc_id     INTEGER NOT NULL
+	);
+	CREATE INDEX search_files_session ON search_files(provider, session_id);`,
 }
 
 // Open opens (or creates) godcli.db in dataDir and applies pending migrations.

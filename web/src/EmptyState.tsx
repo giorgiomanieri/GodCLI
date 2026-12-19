@@ -1,6 +1,6 @@
 import { For, onMount, Show } from 'solid-js';
 
-import { loadingMany, loadMany, recentSessions } from '@/catalog';
+import { loadingMany, loadMany, projects, recentSessions } from '@/catalog';
 import { ago, folderName } from '@/format';
 import { t } from '@/i18n';
 import { Icon, Logo } from '@/icons';
@@ -63,7 +63,7 @@ export function EmptyState() {
                       <span class="recent-title">{s.title || s.id.slice(0, 8)}</span>
                       <span class="recent-project" title={s.cwd}>
                         <Icon name="folder" size={13} />
-                        {folderName(s.cwd)}
+                        {projects()?.find((p) => p.path === s.cwd)?.name || folderName(s.cwd)}
                       </span>
                       <span class="recent-ago">{ago(s.lastActivity)}</span>
                     </button>

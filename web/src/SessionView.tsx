@@ -75,6 +75,8 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
         state={state()}
         view={view()}
         onView={setView}
+        meta={c.meta()}
+        active={props.active}
         subagents={subagents().length}
         panelOpen={panel() !== undefined}
         onSubagents={() => setPanel(panel() === undefined ? '' : undefined)}

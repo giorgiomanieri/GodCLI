@@ -149,3 +149,14 @@ export function clearTabStatus(key: string) {
   const { [key]: _, ...rest } = statuses();
   setStatuses(rest);
 }
+
+/** Changes the session of every tab that shows it (a rename, pin or archive). */
+export function patchSession(provider: Provider, id: string, patch: Partial<Session>) {
+  if (!tabs().some((t) => t.session.provider === provider && t.session.id === id)) return;
+  setTabs(tabs().map((t) => (t.session.provider === provider && t.session.id === id ? { ...t, session: { ...t.session, ...patch } } : t)));
+}
+
+/** Closes the tabs of a session that no longer exists. */
+export function closeSessionTabs(provider: Provider, id: string) {
+  for (const t of tabs().filter((x) => x.session.provider === provider && x.session.id === id)) closeTab(t.key);
+}
