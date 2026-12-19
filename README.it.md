@@ -60,6 +60,13 @@ CLI stesse.
   L'indice si costruisce in background e resta aggiornato.
 - **Contesto e cache a colpo d'occhio**: l'intestazione mostra quanto è pieno il contesto e
   quanto resta alla cache; ogni risposta mostra i suoi token in entrata e in uscita.
+- **Impostazioni** (ingranaggio o Ctrl+,): cinque tavolozze chiare e scure, un colore di
+  accento a scelta, caratteri, dimensione del testo e larghezza della chat; quali notifiche
+  arrivano al computer e al telefono. Salvate sul computer, valgono su ogni dispositivo.
+- **Vive nella tray**: un solo GodCLI alla volta, chiudere la finestra lo lascia nella tray,
+  avvio con Windows a scelta, notifiche di Windows che aprono la sessione giusta.
+  "Installa GodCLI" lo copia tra i programmi con una voce nel menu Start, e si disinstalla
+  dalle app installate di Windows come ogni altro programma.
 - **Schede**: tieni aperte più sessioni; ogni scheda indica se sta lavorando o aspetta la tua
   risposta. Ctrl+N ne apre una nuova, Ctrl+W o il clic centrale la chiude.
 - **Le trascrizioni lunghe si aprono subito**: le trascrizioni si leggono dalla fine, una

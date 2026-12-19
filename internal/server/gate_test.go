@@ -12,8 +12,10 @@ import (
 	"testing/fstest"
 
 	"github.com/giorgiomanieri/godcli/internal/auth"
+	"github.com/giorgiomanieri/godcli/internal/desktop"
 	"github.com/giorgiomanieri/godcli/internal/phones"
 	"github.com/giorgiomanieri/godcli/internal/remote"
+	"github.com/giorgiomanieri/godcli/internal/settings"
 	"github.com/giorgiomanieri/godcli/internal/store"
 )
 
@@ -35,7 +37,8 @@ func TestTunnelGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	main := New(Deps{Web: fstest.MapFS{"index.html": {Data: []byte("app")}}, Auth: authSvc,
-		Remote: &Remote{Tunnel: remote.NewTunnel(dir), Phones: ph, Notifier: phones.NewNotifier(ph, vapid), VAPID: vapid}})
+		Remote:   &Remote{Tunnel: remote.NewTunnel(dir), Phones: ph, Notifier: phones.NewNotifier(ph, vapid), VAPID: vapid},
+		Settings: settings.NewStore(db), Desktop: &fakeDesktop{info: desktop.Info{Available: true}, relaunch: make(chan string, 1)}})
 	gate := Gate(ph, main)
 
 	do := func(h http.Handler, method, path, body, key string) *httptest.ResponseRecorder {
@@ -115,6 +118,11 @@ func TestTunnelGate(t *testing.T) {
 		{"GET", "/api/auth/launch?t=x", ""},
 		{"DELETE", "/api/sessions/claude/11111111-1111-1111-1111-111111111111", ""},
 		{"DELETE", "/API/Sessions/codex/x", ""},
+		{"GET", "/api/desktop", ""},
+		{"GET", "/API/Desktop/", ""},
+		{"POST", "/api/desktop/install", ""},
+		{"POST", "/api/desktop/reveal", `{"path":"C:\\Windows"}`},
+		{"POST", "/api/%64esktop/install", ""},
 	} {
 		if rec := do(gate, c.method, c.path, c.body, key); rec.Code != 404 {
 			t.Fatalf("%s %s from the phone: %d", c.method, c.path, rec.Code)
@@ -123,6 +131,14 @@ func TestTunnelGate(t *testing.T) {
 	// Renaming, pinning and archiving a session work from the phone (only deleting does not).
 	if rec := do(gate, "PATCH", "/api/sessions/claude/x", `{"pinned":true}`, key); rec.Code == 404 {
 		t.Fatalf("patch of a session from the phone: %d", rec.Code)
+	}
+	// The user's settings work from the phone, but not how GodCLI starts on the computer.
+	if rec := do(gate, "PUT", "/api/settings", `{"appearance":{"theme":"light"},"desktop":{"startWithWindows":true}}`, key); rec.Code != 200 ||
+		!strings.Contains(rec.Body.String(), `"theme":"light"`) || !strings.Contains(rec.Body.String(), `"startWithWindows":false`) {
+		t.Fatalf("settings from the phone: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(gate, "GET", "/api/settings", "", key); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"theme":"light"`) {
+		t.Fatalf("settings read from the phone: %d", rec.Code)
 	}
 	// Reading the settings through the tunnel finds nothing either.
 	if rec := do(gate, "GET", "/api/remote/tunnel", "", key); rec.Code != 404 {

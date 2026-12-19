@@ -52,6 +52,19 @@ export function CopyLink(props: { value: string; label: string }) {
   );
 }
 
+/** A panel shown as its own dialog, or as a section inside another one (the settings window). */
+export function PanelFrame(props: { embedded?: boolean; label: string; class: string; onClose: () => void; children: JSX.Element }) {
+  return props.embedded ? (
+    <section class={'panel-embedded ' + props.class} aria-label={props.label}>
+      {props.children}
+    </section>
+  ) : (
+    <Modal label={props.label} class={'dialog ' + props.class} onClose={props.onClose}>
+      {props.children}
+    </Modal>
+  );
+}
+
 const FOCUSABLE = 'input, textarea, button:not(:disabled), [href], [tabindex]:not([tabindex="-1"])';
 
 /** A dialog over the page: Esc or a click outside closes it, Tab stays inside, focus returns where it was. */

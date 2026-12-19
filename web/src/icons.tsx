@@ -4,10 +4,29 @@ export type IconName =
   | 'plus' | 'search' | 'folder' | 'chevron' | 'terminal' | 'chat' | 'edit' | 'file' | 'globe' | 'list' | 'bot'
   | 'tool' | 'stop' | 'send' | 'menu' | 'close' | 'keyboard' | 'logout' | 'sparkle' | 'alert' | 'command'
   | 'sidebar' | 'arrowDown' | 'refresh' | 'home' | 'check' | 'settings' | 'more' | 'image' | 'paperclip' | 'swap'
-  | 'eraser' | 'link' | 'arrowLeft' | 'panel' | 'download' | 'phone' | 'bell' | 'copy' | 'pin' | 'archive' | 'trash';
+  | 'eraser' | 'link' | 'arrowLeft' | 'panel' | 'download' | 'phone' | 'bell' | 'copy' | 'pin' | 'archive' | 'trash'
+  | 'palette' | 'info' | 'monitor';
 
 const shapes: Record<IconName, () => JSX.Element> = {
   plus: () => <path d="M12 5v14M5 12h14" />,
+  palette: () => (
+    <>
+      <path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.1-.9-1.5-.9-2.5 0-.9.7-1.6 1.6-1.6h2.1a3.9 3.9 0 0 0 3.9-3.9c0-4-3.8-7.3-8.5-7.3z" />
+      <path d="M7.8 11.5h.01M10 7.6h.01M14.3 7.6h.01M16.6 11h.01" stroke-width="2.6" />
+    </>
+  ),
+  info: () => (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 11v5.5M12 7.8h.01" />
+    </>
+  ),
+  monitor: () => (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="11.5" rx="2" />
+      <path d="M9 20h6M12 16v4" />
+    </>
+  ),
   search: () => (
     <>
       <circle cx="11" cy="11" r="6.5" />

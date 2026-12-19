@@ -3,13 +3,15 @@ import { createEffect, createSignal, For, onCleanup, onMount, Show } from 'solid
 import { loadProjects, refreshCatalog } from '@/catalog';
 import { CommandPalette } from '@/CommandPalette';
 import { DialogHost } from '@/DialogHost';
+import { openSettings } from '@/dialogs';
 import { EmptyState } from '@/EmptyState';
 import { useEvent, watch } from '@/events';
 import { isEditable } from '@/format';
 import { SessionView } from '@/SessionView';
 import { ShortcutSheet } from '@/ShortcutSheet';
 import { Sidebar } from '@/Sidebar';
-import { closePalette, drawerOpen, help, narrow, openPalette, palette, setControls, setDrawerOpen, setHelp, sidebarOpen, toggleSidebar, toggleView } from '@/store';
+import { loadSettings } from '@/settings';
+import { closePalette, drawerOpen, help, narrow, openPalette, openSessionById, palette, setControls, setDrawerOpen, setHelp, sidebarOpen, toggleSidebar, toggleView } from '@/store';
 import { TabBar } from '@/TabBar';
 import { activeKey, closeTab, cycleTab, jumpTab, moveSession, tabKeys, tabs } from '@/tabs';
 import { useTerminalEvents } from '@/terminals';
@@ -22,7 +24,12 @@ export function Workspace() {
   useEvent('session_started', (e) => {
     if (e.previousSessionId && e.reason === 'clear') moveSession(e.provider, e.previousSessionId, e.sessionId);
   });
-  onMount(() => void loadProjects());
+  // A click on a Windows notification asks to show its session.
+  useEvent('open_session', (e) => void openSessionById(e.provider, e.sessionId));
+  onMount(() => {
+    void loadProjects();
+    void loadSettings();
+  });
 
   // A tab's view is built the first time it is shown, then kept (scroll, draft, terminal).
   const [visited, setVisited] = createSignal<ReadonlySet<string>>(new Set());
@@ -69,6 +76,11 @@ export function Workspace() {
     } else if (mod && !e.shiftKey && !e.altKey && key === 'w' && activeKey()) {
       e.preventDefault();
       closeTab(activeKey() ?? '');
+    } else if (mod && !e.shiftKey && !e.altKey && e.key === ',') {
+      e.preventDefault();
+      closePalette();
+      setHelp(false);
+      openSettings();
     } else if (mod && !e.shiftKey && !e.altKey && key === 'b') {
       e.preventDefault();
       toggleSidebar();

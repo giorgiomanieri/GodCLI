@@ -2,6 +2,7 @@ import { createEffect, createMemo, createSignal, onCleanup, Show } from 'solid-j
 
 import { isRecord, tokens } from '@/format';
 import { formatNumber, t } from '@/i18n';
+import { appearance } from '@/settings';
 import type { CacheInfo, ContextInfo, Message } from '@/types';
 
 /** A small ring that fills to a fraction. */
@@ -100,7 +101,7 @@ export function readUsage(raw: Message['responseUsage']) {
 
 /** "↑1.2k ↓340 · cache 18k": what a response cost, small under the answer. */
 export function UsageLine(props: { usage: Message['responseUsage'] }) {
-  const usage = () => readUsage(props.usage);
+  const usage = () => (appearance().showUsage ? readUsage(props.usage) : undefined);
   return (
     <Show when={usage()}>
       {(u) => (

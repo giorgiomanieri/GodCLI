@@ -59,6 +59,13 @@ the CLIs themselves.
   passage highlighted. The index is built in the background and kept up to date.
 - **Context and cache at a glance**: the session header shows how full the context window
   is and how long the prompt cache stays warm; every answer shows its tokens in and out.
+- **Settings** (gear icon or Ctrl+,): five palettes in light and dark, your own accent
+  colour, fonts, text size and chat width; which notifications reach the computer and the
+  phone. Saved on the computer, so every device follows them.
+- **Lives in the tray**: one GodCLI at a time, closing the window keeps it running in the
+  tray, optional start with Windows, Windows notifications that open the right session.
+  "Install GodCLI" copies it to your programs with a Start menu entry, and it uninstalls
+  from Windows' installed apps like any other program.
 - **Tabs**: keep several sessions open; each tab shows whether it is working or needs your
   reply. Ctrl+N opens a new one, Ctrl+W or a middle-click closes it.
 - **Long transcripts open at once**: transcripts are read from the end, a page at a time,

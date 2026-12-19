@@ -7,7 +7,7 @@ import { errorText } from '@/format';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { providerLabel, type AgentInfo, type Provider } from '@/types';
-import { Modal, ProviderBadge } from '@/ui';
+import { PanelFrame, ProviderBadge } from '@/ui';
 
 const TerminalView = lazy(() => import('@/TerminalView').then((m) => ({ default: m.TerminalView })));
 
@@ -53,7 +53,7 @@ function AgentCard(props: { agent: AgentInfo; updating: boolean; onUpdate: () =>
 }
 
 /** "Agenti": versions, updates and models of Claude and Codex. */
-export function AgentsPanel() {
+export function AgentsPanel(props: { embedded?: boolean }) {
   const [terminal, setTerminal] = createSignal<{ id: string; provider: Provider; done: string }>();
   const [error, setError] = createSignal('');
   const [starting, setStarting] = createSignal(false);
@@ -78,7 +78,7 @@ export function AgentsPanel() {
   };
 
   return (
-    <Modal label={t('agents.title')} class="dialog agents" onClose={closeDialog}>
+    <PanelFrame embedded={props.embedded} label={t('agents.title')} class="agents" onClose={closeDialog}>
       <header class="dialog-head">
         <span class="dialog-icon">
           <Icon name="settings" size={18} />
@@ -90,9 +90,11 @@ export function AgentsPanel() {
         <button type="button" class="icon-btn" onClick={() => void loadAgents(true)} disabled={agentsLoading()} aria-label={t('agents.recheck')} title={t('agents.recheckTitle')}>
           <Icon name="refresh" size={16} />
         </button>
-        <button type="button" class="icon-btn" onClick={closeDialog} aria-label={t('common.close')}>
-          <Icon name="close" />
-        </button>
+        <Show when={!props.embedded}>
+          <button type="button" class="icon-btn" onClick={closeDialog} aria-label={t('common.close')}>
+            <Icon name="close" />
+          </button>
+        </Show>
       </header>
       <div class="dialog-body">
         <Show when={agentsError() || error()}>
@@ -123,6 +125,6 @@ export function AgentsPanel() {
           )}
         </Show>
       </div>
-    </Modal>
+    </PanelFrame>
   );
 }

@@ -5,7 +5,7 @@ import { t, type Key } from '@/i18n';
 import { Icon } from '@/icons';
 import { PhonesSection } from '@/PhonesSection';
 import { cleanAddress, hasAddress, isMissing, isTransient, openExternal, remoteApi, remoteError, type TunnelState, type TunnelStatus } from '@/remote';
-import { CopyLink, Modal } from '@/ui';
+import { CopyLink, PanelFrame } from '@/ui';
 
 const STEPS: { state: TunnelState; key: Key }[] = [
   { state: 'not-installed', key: 'remote.stepInstall' },
@@ -217,7 +217,7 @@ function TunnelCard(props: { status: TunnelStatus; busy: string; onToggle: () =>
 }
 
 /** "Accesso remoto": the Cloudflare tunnel, step by step, and the paired phones. */
-export function RemotePanel() {
+export function RemotePanel(props: { embedded?: boolean }) {
   const [status, setStatus] = createSignal<TunnelStatus>();
   const [error, setError] = createSignal('');
   const [missing, setMissing] = createSignal(false);
@@ -274,7 +274,7 @@ export function RemotePanel() {
   };
 
   return (
-    <Modal label={t('remote.title')} class="dialog remote" onClose={closeDialog}>
+    <PanelFrame embedded={props.embedded} label={t('remote.title')} class="remote" onClose={closeDialog}>
       <header class="dialog-head">
         <span class="dialog-icon">
           <Icon name="phone" size={18} />
@@ -286,9 +286,11 @@ export function RemotePanel() {
         <button type="button" class="icon-btn" onClick={() => void load()} disabled={loading() || !!busy()} aria-label={t('remote.refresh')} title={t('remote.refresh')}>
           <Icon name="refresh" size={16} />
         </button>
-        <button type="button" class="icon-btn" onClick={closeDialog} aria-label={t('common.close')}>
-          <Icon name="close" />
-        </button>
+        <Show when={!props.embedded}>
+          <button type="button" class="icon-btn" onClick={closeDialog} aria-label={t('common.close')}>
+            <Icon name="close" />
+          </button>
+        </Show>
       </header>
       <div class="dialog-body">
         <Show when={error()}>
@@ -356,6 +358,6 @@ export function RemotePanel() {
           </Show>
         </Show>
       </div>
-    </Modal>
+    </PanelFrame>
   );
 }

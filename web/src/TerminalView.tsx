@@ -17,7 +17,7 @@ export function TerminalView(props: { id: string; visible: boolean; onClosed?: (
   onMount(() => {
     const t = new Terminal({
       cursorBlink: true,
-      fontFamily: '"Cascadia Mono", "Cascadia Code", Consolas, monospace',
+      fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--mono').trim() || '"Cascadia Mono", "Cascadia Code", Consolas, monospace',
       fontSize: 13,
       lineHeight: 1.15,
       scrollback: 5000,

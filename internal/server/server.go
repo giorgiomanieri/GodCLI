@@ -12,6 +12,7 @@ import (
 	"github.com/giorgiomanieri/godcli/internal/auth"
 	"github.com/giorgiomanieri/godcli/internal/catalog"
 	"github.com/giorgiomanieri/godcli/internal/chat"
+	"github.com/giorgiomanieri/godcli/internal/settings"
 	"github.com/giorgiomanieri/godcli/internal/terminals"
 	"github.com/giorgiomanieri/godcli/internal/update"
 )
@@ -31,6 +32,9 @@ type Deps struct {
 	// Update keeps GodCLI up to date; Restart closes it so the new version starts.
 	Update  *update.Service
 	Restart func()
+	// Settings are the user's settings; Desktop the program on this computer (nil: not available).
+	Settings *settings.Store
+	Desktop  Desktop
 }
 
 // New builds the HTTP handler: the API under /api and the interface everywhere else.
@@ -61,6 +65,10 @@ func New(d Deps) http.Handler {
 	if d.Update != nil {
 		(&updateRoutes{auth: a, svc: d.Update, restart: d.Restart}).register(mux)
 	}
+	if d.Settings != nil {
+		(&settingsRoutes{auth: a, store: d.Settings}).register(mux)
+	}
+	(&desktopRoutes{auth: a, svc: d.Desktop}).register(mux)
 	if d.Chat != nil {
 		(&chatRoutes{auth: a, svc: d.Chat}).register(mux)
 	}

@@ -4,12 +4,14 @@ import { modelChoice } from '@/agents';
 import { activeTab, tabByKey } from '@/tabs';
 import { otherProvider, type ModelChoice, type Provider, type Session } from '@/types';
 
+/** The sections of the settings window, in order. */
+export type SettingsTab = 'appearance' | 'notifications' | 'agents' | 'remote' | 'language' | 'desktop' | 'about';
+
 /** The dialog over the workspace, at most one at a time. */
 export type DialogState =
   | { kind: 'clear'; tabKey: string }
   | { kind: 'switch'; tabKey: string; to: Provider; choice: ModelChoice }
-  | { kind: 'agents' }
-  | { kind: 'remote' }
+  | { kind: 'settings'; tab?: SettingsTab }
   | { kind: 'deleteSession'; session: Session; back?: boolean }
   | { kind: 'archived' }
   | { kind: 'terminal'; terminalId: string; title: string }
@@ -44,8 +46,10 @@ export function requestSwitch(tabKey = activeTab()?.key, to?: Provider, choice?:
 }
 
 export const openTerminalDialog = (terminalId: string, title: string) => openDialog({ kind: 'terminal', terminalId, title });
-export const openAgents = () => openDialog({ kind: 'agents' });
-export const openRemote = () => openDialog({ kind: 'remote' });
+/** The settings window, on one section (Aspetto by default). */
+export const openSettings = (tab?: SettingsTab) => openDialog({ kind: 'settings', tab });
+export const openAgents = () => openSettings('agents');
+export const openRemote = () => openSettings('remote');
 /** Asks to confirm deleting a session for good; back reopens the archive afterwards. */
 export const requestDelete = (session: Session, back = false) => openDialog({ kind: 'deleteSession', session, back });
 export const openArchived = () => openDialog({ kind: 'archived' });

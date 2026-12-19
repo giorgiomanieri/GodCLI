@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
 
 import { hasSessions, loadMany, loadSessions, projects, projectsError, sessionsOf } from '@/catalog';
 import { ago } from '@/format';
-import { openAgents, openArchived, openRemote, requestDelete } from '@/dialogs';
+import { openArchived, openRemote, openSettings, requestDelete } from '@/dialogs';
 import { fuzzy } from '@/fuzzy';
 import { t } from '@/i18n';
 import { Icon, Logo } from '@/icons';
@@ -328,7 +328,7 @@ export function Sidebar() {
           <span class="grow">{t('common.commands')}</span>
           <Kbd keys="Ctrl+K" />
         </button>
-        <button class="icon-btn" onClick={openAgents} aria-label={t('common.agentsAndModels')} title={t('sidebar.agentsTitle')}>
+        <button class="icon-btn" onClick={() => openSettings()} aria-label={t('settings.title')} title={t('sidebar.settingsTitle')} aria-keyshortcuts="Control+Comma">
           <Icon name="settings" size={17} />
         </button>
         <button class="icon-btn" onClick={openRemote} aria-label={t('remote.title')} title={t('sidebar.remoteTitle')}>

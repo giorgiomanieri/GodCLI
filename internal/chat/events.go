@@ -16,6 +16,20 @@ type Client struct {
 	mu                sync.Mutex
 	provider, session string
 	closed            bool
+	local             bool
+}
+
+// SetLocal marks the client as an interface on this computer (the window, a browser here).
+func (c *Client) SetLocal() {
+	c.mu.Lock()
+	c.local = true
+	c.mu.Unlock()
+}
+
+func (c *Client) isLocal() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.local
 }
 
 // Watch sets the session this client shows ("" for none).
@@ -73,6 +87,9 @@ func (b *Bus) ToWatchers(provider, session string, e Event) {
 		return p == provider && s == session
 	})
 }
+
+// ToLocal sends an event to the interfaces on this computer.
+func (b *Bus) ToLocal(e Event) { b.send(e, (*Client).isLocal) }
 
 // Watched returns the sessions some client shows, as provider/session pairs.
 func (b *Bus) Watched() map[[2]string]bool {

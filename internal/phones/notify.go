@@ -5,9 +5,10 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
-	"strings"
-	"sync"
 	"time"
+
+	"github.com/giorgiomanieri/godcli/internal/notify"
+	"github.com/giorgiomanieri/godcli/internal/settings"
 )
 
 // Notifier sends the phones what needs the user: a permission to give, a
@@ -17,13 +18,14 @@ type Notifier struct {
 	vapid  *VAPID
 	client *http.Client
 
-	mu      sync.Mutex
-	working map[string]time.Time // provider:session → since when it works
+	tracker *notify.Tracker
+	// Prefs, when set, returns the user's notification settings.
+	Prefs func() settings.Notifications
 }
 
 // NewNotifier returns a notifier that signs with vapid.
 func NewNotifier(svc *Service, vapid *VAPID) *Notifier {
-	return &Notifier{svc: svc, vapid: vapid, client: &http.Client{Timeout: 15 * time.Second}, working: map[string]time.Time{}}
+	return &Notifier{svc: svc, vapid: vapid, client: &http.Client{Timeout: 15 * time.Second}, tracker: notify.NewTracker()}
 }
 
 // Message is one notification.
@@ -38,92 +40,35 @@ type Message struct {
 	} `json:"data"`
 }
 
-var agentNames = map[string]string{"claude": "Claude", "codex": "Codex"}
-
-func agent(p string) string {
-	if n := agentNames[p]; n != "" {
-		return n
+// messageFor is the phone's payload for a notification.
+func messageFor(n notify.Note) Message {
+	var m Message
+	if n.Kind == notify.Dismiss {
+		m.Type = "dismiss"
+		m.Data.SessionID = n.SessionID
+		return m
 	}
-	return "GodCLI"
+	m.Title, m.Body = n.Title, n.Body
+	m.Data.Provider, m.Data.SessionID, m.Data.Tag = n.Provider, n.SessionID, n.Tag
+	return m
 }
 
-func cut(s string, n int) string {
-	s = strings.Join(strings.Fields(s), " ")
-	if r := []rune(s); len(r) > n {
-		return string(r[:n-1]) + "…"
+// wants reports whether the user wants this notification on the phones.
+func (n *Notifier) wants(note notify.Note) bool {
+	if note.Kind == notify.Dismiss || n.Prefs == nil {
+		return true
 	}
-	return s
+	p := n.Prefs()
+	return p.Phone && p.Wants(note.Kind)
 }
 
 // Run reads the chat's events from ch until it closes.
 func (n *Notifier) Run(ch <-chan []byte) {
 	for data := range ch {
-		var e map[string]any
-		if json.Unmarshal(data, &e) != nil {
-			continue
-		}
-		if m, ok := n.message(e); ok {
-			go n.Send(context.Background(), m)
+		if note, ok := n.tracker.FromJSON(data); ok && n.wants(note) {
+			go n.Send(context.Background(), messageFor(note))
 		}
 	}
-}
-
-// message turns a chat event into a notification, when it is worth one.
-func (n *Notifier) message(e map[string]any) (Message, bool) {
-	str := func(k string) string { s, _ := e[k].(string); return s }
-	var m Message
-	switch str("type") {
-	case "permission":
-		req, _ := e["request"].(map[string]any)
-		provider, _ := req["provider"].(string)
-		session, _ := req["sessionId"].(string)
-		tool, _ := req["toolName"].(string)
-		m.Title = agent(provider) + " chiede un permesso"
-		m.Body = "Strumento: " + cut(tool, 80)
-		if in, ok := req["input"].(map[string]any); ok {
-			for _, k := range []string{"command", "file_path", "url", "description"} {
-				if v, _ := in[k].(string); v != "" {
-					m.Body = cut(tool+": "+v, 160)
-					break
-				}
-			}
-		}
-		m.Data.Provider, m.Data.SessionID, m.Data.Tag = provider, session, provider+":"+session+":permission"
-	case "permission_resolved":
-		m.Type = "dismiss"
-		m.Data.SessionID = str("sessionId")
-		return m, m.Data.SessionID != ""
-	case "attention":
-		m.Title = agent(str("provider")) + " ha bisogno di te"
-		m.Body = cut(str("reason"), 160)
-		m.Data.Provider, m.Data.SessionID, m.Data.Tag = str("provider"), str("sessionId"), str("provider")+":"+str("sessionId")+":attention"
-	case "activity":
-		k := str("provider") + ":" + str("sessionId")
-		n.mu.Lock()
-		defer n.mu.Unlock()
-		switch str("state") {
-		case "working":
-			if _, ok := n.working[k]; !ok {
-				n.working[k] = time.Now()
-			}
-			return m, false
-		case "idle":
-			since, ok := n.working[k]
-			delete(n.working, k)
-			// Only a turn that took a while: a quick answer was read while it came.
-			if !ok || time.Since(since) < 20*time.Second {
-				return m, false
-			}
-			m.Title = agent(str("provider")) + " ha finito"
-			m.Body = "La risposta è pronta."
-			m.Data.Provider, m.Data.SessionID, m.Data.Tag = str("provider"), str("sessionId"), k+":turn"
-		default:
-			return m, false
-		}
-	default:
-		return m, false
-	}
-	return m, true
 }
 
 // Send delivers a notification to every phone that receives them; it returns how many got it.

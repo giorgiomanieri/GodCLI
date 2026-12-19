@@ -11,8 +11,11 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -21,10 +24,12 @@ import (
 	"github.com/giorgiomanieri/godcli/internal/catalog"
 	"github.com/giorgiomanieri/godcli/internal/chat"
 	"github.com/giorgiomanieri/godcli/internal/config"
+	"github.com/giorgiomanieri/godcli/internal/desktop"
 	"github.com/giorgiomanieri/godcli/internal/hookcli"
 	"github.com/giorgiomanieri/godcli/internal/phones"
 	"github.com/giorgiomanieri/godcli/internal/remote"
 	"github.com/giorgiomanieri/godcli/internal/server"
+	"github.com/giorgiomanieri/godcli/internal/settings"
 	"github.com/giorgiomanieri/godcli/internal/store"
 	"github.com/giorgiomanieri/godcli/internal/terminals"
 	"github.com/giorgiomanieri/godcli/internal/update"
@@ -42,18 +47,97 @@ func main() {
 		return
 	}
 	serverOnly := flag.Bool("server", false, "run the server without opening the window")
+	hidden := flag.Bool("hidden", false, "start in the tray without showing the window (Windows)")
+	install := flag.Bool("install", false, "install GodCLI for this Windows user and start the installed copy")
+	uninstall := flag.Bool("uninstall", false, "remove the installed GodCLI (what Windows' installed apps run)")
 	flag.Parse()
 
-	if err := run(*serverOnly); err != nil {
+	var err error
+	switch {
+	case *install:
+		err = installCmd()
+	case *uninstall:
+		err = uninstallCmd()
+	default:
+		err = run(*serverOnly, *hidden)
+	}
+	if err != nil {
 		slog.Error("godcli stopped", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run(serverOnly bool) error {
+// installCmd is --install: the running GodCLI closes, this program is
+// copied to the install folder and the installed copy starts.
+func installCmd() error {
 	cfg, err := config.Load()
 	if err != nil {
 		return err
+	}
+	desk := desktop.New(version, true)
+	if !desk.Available() {
+		return errors.New("--install works only on Windows")
+	}
+	if desk.Installed() {
+		slog.Info("GodCLI is already installed", "dir", desktop.InstallDir())
+		return nil
+	}
+	closeRunning(cfg.DataDir)
+	exe, err := desk.Install()
+	if err != nil {
+		return err
+	}
+	slog.Info("GodCLI installed", "exe", exe)
+	return startExe(exe, nil)
+}
+
+// uninstallCmd is --uninstall, what Windows' installed apps run.
+func uninstallCmd() error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	closeRunning(cfg.DataDir)
+	return desktop.Uninstall(cfg.DataDir)
+}
+
+// startExe starts exe with args, as a new GodCLI that waits for this one to let go.
+func startExe(exe string, args []string) error {
+	cmd := exec.Command(exe, args...)
+	cmd.Env = append(os.Environ(), "GODCLI_UPDATED=1")
+	return cmd.Start()
+}
+
+// restartArgs are the arguments for the next start: in the tray only when the window is hidden now.
+func restartArgs(app *desktopApp) []string {
+	args := slices.Clone(os.Args[1:])
+	if app != nil && app.visible() {
+		args = slices.DeleteFunc(args, func(a string) bool { return a == "--hidden" || a == "-hidden" })
+	}
+	return args
+}
+
+func run(serverOnly, hidden bool) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	window := !serverOnly
+	if window {
+		// One GodCLI at a time: a second start brings the first one to the front.
+		var wait time.Duration
+		if os.Getenv("GODCLI_UPDATED") == "1" {
+			wait = 20 * time.Second // the previous version is closing
+		}
+		first, release := claimInstance(cfg.DataDir, wait)
+		if !first {
+			if !hidden {
+				showRunning(cfg.DataDir)
+			}
+			slog.Info("GodCLI is already running")
+			return nil
+		}
+		defer release()
 	}
 	db, err := store.Open(cfg.DataDir)
 	if err != nil {
@@ -70,6 +154,8 @@ func run(serverOnly bool) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	var restarting atomic.Bool
+	var relaunchMu sync.Mutex
+	relaunchExe := ""
 	updater := update.New(version, cfg.DataDir)
 	updater.Cleanup()
 	listener, err := listen(cfg.Addr)
@@ -106,13 +192,38 @@ func run(serverOnly bool) error {
 	if err != nil {
 		return err
 	}
+	settingsStore := settings.NewStore(db)
+	prefs := func() settings.Notifications { return settingsStore.Owner(context.Background()).Notifications }
+	desk := desktop.New(version, window)
+	desk.SetRelaunch(func(exe string) {
+		relaunchMu.Lock()
+		relaunchExe = exe
+		relaunchMu.Unlock()
+		stop()
+	})
+	settingsStore.OnChange = func(old, next settings.Settings) {
+		if old.Desktop.StartWithWindows != next.Desktop.StartWithWindows && desk.Available() {
+			if err := desk.SetStartWithWindows(next.Desktop.StartWithWindows); err != nil {
+				slog.Warn("start with Windows not changed", "error", err)
+			}
+		}
+	}
+	if desk.Available() {
+		desk.RefreshEntry()
+		// The registry is what counts: the user may have turned it off in Windows' settings.
+		if reg := desk.StartWithWindows(); settingsStore.Owner(ctx).Desktop.StartWithWindows != reg {
+			_, _ = settingsStore.UpdateOwner(ctx, map[string]any{"desktop": map[string]any{"startWithWindows": reg}})
+		}
+	}
 	notifier := phones.NewNotifier(phoneSvc, vapid)
+	notifier.Prefs = prefs
 	events, leave := chatSvc.Bus.Connect()
 	defer leave()
 	go notifier.Run(events.Out)
 	handler := server.New(server.Deps{Web: web.Files(), Auth: authSvc, Terminals: terms, Catalog: cat, Chat: chatSvc, Agents: agentSvc, AssetsDir: assetsDir,
 		Remote: &server.Remote{Tunnel: tunnel, Phones: phoneSvc, Notifier: notifier, VAPID: vapid},
-		Update: updater, Restart: func() { restarting.Store(true); stop() }})
+		Update: updater, Restart: func() { restarting.Store(true); stop() },
+		Settings: settingsStore, Desktop: desk})
 	srv.Handler = handler
 	tunnelListener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -134,14 +245,27 @@ func run(serverOnly bool) error {
 	errs := make(chan error, 1)
 	go func() { errs <- srv.Serve(listener) }()
 
-	if !serverOnly {
-		launch, err := authSvc.NewLaunchToken()
-		if err != nil {
-			return err
-		}
+	var app *desktopApp
+	if window {
 		local := "http://127.0.0.1:" + portOf(listener.Addr())
+		launchURL := func() string {
+			t, err := authSvc.NewLaunchToken()
+			if err != nil {
+				return local
+			}
+			return local + "/api/auth/launch?t=" + t
+		}
+		app = &desktopApp{url: launchURL(), launchURL: launchURL, hidden: hidden, dataDir: cfg.DataDir, ctx: ctx,
+			settings: settingsStore, desk: desk, updater: updater, bus: chatSvc.Bus, done: make(chan struct{})}
+		if desk.Available() {
+			// Windows notifications from the tray, while the window is not in front.
+			dn := desktop.NewNotifier(app, prefs)
+			devents, dleave := chatSvc.Bus.Connect()
+			defer dleave()
+			go dn.Run(devents.Out)
+		}
 		go func() {
-			openWindow(local + "/api/auth/launch?t=" + launch)
+			app.run()
 			stop()
 		}()
 	}
@@ -153,14 +277,25 @@ func run(serverOnly bool) error {
 		}
 	case <-ctx.Done():
 	}
+	if app != nil {
+		app.close()
+	}
 	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	err = srv.Shutdown(shutdown)
 	tunnelSrv.Close()
+	relaunchMu.Lock()
+	next := relaunchExe
+	relaunchMu.Unlock()
 	switch {
+	case next != "":
+		// Installed: the installed copy starts once this one has let go of the port.
+		if rerr := startExe(next, restartArgs(app)); rerr != nil {
+			slog.Error("installed copy did not start", "error", rerr)
+		}
 	case restarting.Load():
 		// The new version starts once this one has let go of the port.
-		if rerr := updater.Restart(os.Args[1:]); rerr != nil {
+		if rerr := updater.Restart(restartArgs(app)); rerr != nil {
 			slog.Error("update failed", "error", rerr)
 		}
 	case updater.Status().State == "ready":

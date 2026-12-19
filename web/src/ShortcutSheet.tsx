@@ -12,6 +12,7 @@ const GROUPS: [Key, [string, Key][]][] = [
       ['Ctrl+K', 'common.searchAll'],
       ['Ctrl+N', 'common.newSession'],
       ['Ctrl+B', 'common.toggleSidebar'],
+      ['Ctrl+,', 'settings.title'],
       ['?', 'sheet.thisGuide'],
     ],
   ],

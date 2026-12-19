@@ -21,12 +21,14 @@ export type ServerEvent =
   | { type: 'permission_resolved'; id: string; sessionId: string }
   | { type: 'activity'; provider: Provider; sessionId: string; state: ActivityState; tool?: string }
   | { type: 'session_started'; provider: Provider; sessionId: string; terminalId: string; previousSessionId?: string; reason?: string }
-  | { type: 'attention'; provider: Provider; sessionId: string; terminalId: string; reason: string; cwd?: string; question?: TerminalQuestion };
+  | { type: 'attention'; provider: Provider; sessionId: string; terminalId: string; reason: string; cwd?: string; question?: TerminalQuestion }
+  /** A click on a Windows notification: show that session. */
+  | { type: 'open_session'; provider: Provider; sessionId: string };
 
 export type EventType = ServerEvent['type'];
 export type EventOf<T extends EventType> = Extract<ServerEvent, { type: T }>;
 
-const KNOWN: ReadonlySet<string> = new Set<EventType>(['messages', 'permission', 'permission_resolved', 'activity', 'session_started', 'attention']);
+const KNOWN: ReadonlySet<string> = new Set<EventType>(['messages', 'permission', 'permission_resolved', 'activity', 'session_started', 'attention', 'open_session']);
 
 function parse(data: unknown): ServerEvent | undefined {
   if (typeof data !== 'string') return undefined;

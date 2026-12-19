@@ -1,7 +1,8 @@
 import { createSignal } from 'solid-js';
 
 import { api } from '@/api';
-import { activeTab, focusTab, openNew, openSession, tabByKey, updateTab, type View } from '@/tabs';
+import { allSessions, loadMany } from '@/catalog';
+import { activeTab, focusTab, openNew, openSession, tabByKey, tabs, updateTab, type View } from '@/tabs';
 import type { Provider, Session } from '@/types';
 
 export type { View };
@@ -61,6 +62,20 @@ export function selectSession(s: Session) {
   openSession(s);
   expandProject(s.cwd);
   setDrawerOpen(false);
+}
+
+/** Opens a session known only by agent and id (a click on a notification): from the tabs, else the catalog, loading more of it if needed. */
+export async function openSessionById(provider: Provider, id: string) {
+  if (!id) return;
+  const find = () =>
+    tabs().find((t) => t.session.provider === provider && t.session.id === id)?.session ??
+    allSessions().find((s) => s.provider === provider && s.id === id);
+  let s = find();
+  if (!s) {
+    await loadMany(200);
+    s = find();
+  }
+  if (s) selectSession(s);
 }
 
 /** An empty conversation for a folder, in a tab: its first message creates the session. */

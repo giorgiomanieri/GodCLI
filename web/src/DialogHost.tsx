@@ -1,14 +1,13 @@
 import { createSignal, lazy, Match, Show, Switch } from 'solid-js';
 
-import { AgentsPanel } from '@/AgentsPanel';
 import { api } from '@/api';
 import { closeDialog, dialog } from '@/dialogs';
 import { errorText } from '@/format';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
-import { RemotePanel } from '@/RemotePanel';
 import { ArchivedPanel, DeleteSessionDialog } from '@/SessionDialogs';
 import { dismissNotice, notice } from '@/sessionActions';
+import { SettingsDialog } from '@/SettingsDialog';
 import { SwitchDialog } from '@/SwitchDialog';
 import { tabByKey } from '@/tabs';
 import { sessionTitle } from '@/titles';
@@ -121,11 +120,8 @@ export function DialogHost() {
       <Match when={dialog()?.kind === 'archived'}>
         <ArchivedPanel />
       </Match>
-      <Match when={dialog()?.kind === 'agents'}>
-        <AgentsPanel />
-      </Match>
-      <Match when={dialog()?.kind === 'remote'}>
-        <RemotePanel />
+      <Match when={dialog()?.kind === 'settings' && dialog()} keyed>
+        {(d) => d.kind === 'settings' && <SettingsDialog tab={d.tab} />}
       </Match>
       <Match when={dialog()?.kind === 'image' && dialog()} keyed>
         {(d) => d.kind === 'image' && <Lightbox src={d.src} alt={d.alt} />}

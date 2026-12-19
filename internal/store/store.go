@@ -93,6 +93,12 @@ var migrations = []string{
 		doc_id     INTEGER NOT NULL
 	);
 	CREATE INDEX search_files_session ON search_files(provider, session_id);`,
+	// The user's settings (docs/SETTINGS.md), one JSON object per user.
+	`CREATE TABLE user_settings (
+		user_id    INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+		data       TEXT NOT NULL,
+		updated_at INTEGER NOT NULL
+	)`,
 }
 
 // Open opens (or creates) godcli.db in dataDir and applies pending migrations.

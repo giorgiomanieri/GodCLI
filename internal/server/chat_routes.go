@@ -201,6 +201,9 @@ func (c *chatRoutes) events(w http.ResponseWriter, r *http.Request) {
 	defer conn.CloseNow()
 	client, disconnect := c.svc.Bus.Connect()
 	defer disconnect()
+	if isLoopback(r) {
+		client.SetLocal()
+	}
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
 

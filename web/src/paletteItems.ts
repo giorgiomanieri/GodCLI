@@ -3,7 +3,7 @@ import { refreshCatalog } from '@/catalog';
 import { ago, folderName } from '@/format';
 import { fuzzy } from '@/fuzzy';
 import type { IconName } from '@/icons';
-import { canClear, canSwitch, openAgents, openArchived, openRemote, requestClear, requestSwitch } from '@/dialogs';
+import { canClear, canSwitch, openAgents, openArchived, openRemote, openSettings, requestClear, requestSwitch } from '@/dialogs';
 import { archiveSession, liveSession, pinSession, requestRename } from '@/sessionActions';
 import { controls, goHome, logout, openPalette, session, setHelp, startNew, toggleSidebar, toggleView, view } from '@/store';
 import { activeKey, closeTab, tabs } from '@/tabs';
@@ -56,7 +56,10 @@ export function actionItems(): PaletteItem[] {
   }
   if (key && tabs().length) items.push({ id: 'a:close', section: act, label: t('palette.closeTab'), icon: 'close', shortcut: 'Ctrl+W', run: () => closeTab(key) });
   items.push({ id: 'a:archived', section: act, label: t('archive.title'), detail: t('archive.hint'), icon: 'archive', run: openArchived });
-  items.push({ id: 'a:agents', section: act, label: t('common.agentsAndModels'), detail: t('palette.agentsDetail'), icon: 'settings', run: openAgents });
+  items.push({ id: 'a:settings', section: act, label: t('settings.title'), detail: t('palette.settingsDetail'), icon: 'settings', shortcut: 'Ctrl+,', run: () => openSettings() });
+  items.push({ id: 'a:appearance', section: act, label: t('settings.tab.appearance'), detail: t('palette.appearanceDetail'), icon: 'palette', run: () => openSettings('appearance') });
+  items.push({ id: 'a:notifications', section: act, label: t('settings.tab.notifications'), detail: t('palette.notificationsDetail'), icon: 'bell', run: () => openSettings('notifications') });
+  items.push({ id: 'a:agents', section: act, label: t('common.agentsAndModels'), detail: t('palette.agentsDetail'), icon: 'bot', run: openAgents });
   items.push({ id: 'a:remote', section: act, label: t('remote.title'), detail: t('palette.remoteDetail'), icon: 'phone', run: openRemote });
   if (s) items.push({ id: 'a:home', section: act, label: t('palette.goHome'), icon: 'home', run: goHome });
   items.push(
