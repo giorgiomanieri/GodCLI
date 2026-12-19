@@ -5,7 +5,8 @@ import { ago, errorText, folderName } from '@/format';
 import { fuzzy } from '@/fuzzy';
 import { t, type Key } from '@/i18n';
 import { Icon } from '@/icons';
-import { archiveSessions, deleteSessions, showNotice, type BulkFailure } from '@/sessionActions';
+import { loadSessions, sessionsOf } from '@/catalog';
+import { archiveProject, archiveSessions, deleteSessions, showNotice, type BulkFailure } from '@/sessionActions';
 import {
   clampWidth,
   clearSelection,
@@ -13,6 +14,7 @@ import {
   currentWidth,
   descendantsOf,
   dropSelected,
+  dropSelectedProjects,
   keyOf,
   maxWidth,
   MIN_WIDTH,
@@ -20,13 +22,15 @@ import {
   PROJECT_COLORS,
   projectColor,
   selected,
+  selectedProjects,
   setProjectColor,
   setSidebarWidth,
+  worktreesOf,
   type ProjectColor,
   type RowStatus,
 } from '@/sidebarState';
 import { sessionTitle } from '@/titles';
-import type { Session } from '@/types';
+import type { Project, Session } from '@/types';
 import { Modal, ProviderDot } from '@/ui';
 
 // --- Sessions on screen, for Shift+click and drag and drop ---
@@ -232,16 +236,25 @@ function NestPickerDialog(props: { session: Session; candidates: Session[]; onCl
 const [confirmDelete, setConfirmDelete] = createSignal(false);
 
 export function SelectionBar() {
-  const count = () => selected().size;
+  const count = () => selected().size + selectedProjects().size;
   const list = () => [...selected().values()];
+  const projectList = () => [...selectedProjects().values()];
   const [busy, setBusy] = createSignal(false);
   const archive = async () => {
     if (busy() || !count()) return;
     setBusy(true);
     const chosen = list();
-    const failures = await archiveSessions(chosen);
+    const chosenProjects = projectList();
+    // A project is archived as its menu does it: out of the list, its files stay.
+    for (const pr of chosenProjects) await archiveProject(pr);
+    dropSelectedProjects(chosenProjects.map((pr) => pr.path));
+    const failures = chosen.length ? await archiveSessions(chosen) : [];
     setBusy(false);
-    reportBulk(chosen, failures, 'sidebar.select.archived', 'sidebar.select.archiveFailed');
+    if (chosen.length) reportBulk(chosen, failures, 'sidebar.select.archived', 'sidebar.select.archiveFailed');
+    else {
+      clearSelection();
+      showNotice(t('sidebar.select.projectsArchived', { count: chosenProjects.length }));
+    }
   };
   return (
     <div class="select-bar" role="toolbar" aria-label={t('sidebar.select.barAria')} title={t('sidebar.select.hint')}>
@@ -262,7 +275,7 @@ export function SelectionBar() {
         </button>
       </div>
       <Show when={confirmDelete()}>
-        <BulkDeleteDialog sessions={list()} onClose={() => setConfirmDelete(false)} />
+        <BulkDeleteDialog sessions={list()} projects={projectList()} onClose={() => setConfirmDelete(false)} />
       </Show>
     </div>
   );
@@ -281,17 +294,27 @@ function reportBulk(chosen: Session[], failures: BulkFailure[], done: Key, faile
   showNotice(t(failed, { count: failures.length, list: names }), 'error');
 }
 
-function BulkDeleteDialog(props: { sessions: Session[]; onClose: () => void }) {
+function BulkDeleteDialog(props: { sessions: Session[]; projects: Project[]; onClose: () => void }) {
   const [busy, setBusy] = createSignal(false);
   const [failures, setFailures] = createSignal<BulkFailure[]>([]);
-  const count = props.sessions.length;
+  const count = props.sessions.length + props.projects.length;
   const confirm = async () => {
     if (busy()) return;
     setBusy(true);
-    const out = await deleteSessions(props.sessions);
-    setBusy(false);
+    // A chosen project takes all its sessions (its worktrees' too) with it, then leaves the list.
+    const folders = (pr: Project) => [pr.path, ...worktreesOf(pr.path)];
+    await Promise.all(props.projects.flatMap(folders).map((f) => loadSessions(f)));
+    const all = new Map(props.sessions.map((s) => [keyOf(s), s]));
+    for (const pr of props.projects) for (const f of folders(pr)) for (const s of sessionsOf(f)) all.set(keyOf(s), s);
+    const out = await deleteSessions([...all.values()]);
     const bad = new Set(out.map((f) => keyOf(f.session)));
-    dropSelected(props.sessions.map(keyOf).filter((k) => !bad.has(k)));
+    for (const pr of props.projects) {
+      const left = folders(pr).some((f) => sessionsOf(f).some((s) => bad.has(keyOf(s))));
+      if (!left) await archiveProject(pr);
+    }
+    setBusy(false);
+    dropSelectedProjects(props.projects.filter((pr) => !folders(pr).some((f) => sessionsOf(f).some((s) => bad.has(keyOf(s))))).map((pr) => pr.path));
+    dropSelected([...all.keys()].filter((k) => !bad.has(k)));
     if (!out.length) {
       clearSelection();
       props.onClose();
@@ -311,8 +334,18 @@ function BulkDeleteDialog(props: { sessions: Session[]; onClose: () => void }) {
         </div>
       </header>
       <p class="dialog-text">{t('sidebar.select.deleteText', { count })}</p>
+      <Show when={props.projects.length}>
+        <p class="dialog-text">{t('sidebar.select.deleteProjectsText', { count: props.projects.length })}</p>
+      </Show>
       <ul class="bulk-list">
-        <For each={props.sessions.slice(0, 8)}>{(s) => <li>{sessionTitle(s)}</li>}</For>
+        <For each={props.projects.slice(0, 8)}>
+          {(pr) => (
+            <li>
+              <Icon name="folder" size={13} /> {pr.name}
+            </li>
+          )}
+        </For>
+        <For each={props.sessions.slice(0, Math.max(0, 8 - props.projects.length))}>{(s) => <li>{sessionTitle(s)}</li>}</For>
         <Show when={count > 8}>
           <li class="muted">…</li>
         </Show>

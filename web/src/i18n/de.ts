@@ -283,6 +283,7 @@ const base: BaseDict = {
   'att.remove': 'Entfernen',
   'att.imageOnly': '{name}: nur PNG-, JPEG-, WebP- oder GIF-Bilder.',
   'att.tooBig': '{name}: überschreitet 10 MB.',
+  'att.compressed': '{name}: war {from}, auf {to} komprimiert, damit sie angehängt werden kann.',
   'att.image': 'Bild',
   'img.alt': 'Bild {n}',
   'img.enlarge': 'Bild {n} vergrößern',

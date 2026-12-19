@@ -24,6 +24,7 @@ import {
   collapsed,
   favouriteFolders,
   isRunning,
+  isProjectSelected,
   isSelected,
   keyOf,
   mainOf,
@@ -44,6 +45,7 @@ import {
   startNested,
   startSelecting,
   toggleCollapsed,
+  toggleProjectSelected,
   toggleSelected,
   unnestSession,
   useLiveActivity,
@@ -298,6 +300,7 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
   const entries = (): MenuEntry[] => [
     { icon: 'plus', label: t('sidebar.project.newSession'), run: () => setChoosing(true) },
     { icon: 'star', label: props.project.pinned ? t('sidebar.fav.remove') : t('sidebar.fav.add'), run: () => void pinProject(props.project, !props.project.pinned) },
+    { icon: 'checkSquare', label: t('sidebar.project.selectThis'), run: () => (startSelecting(), !isProjectSelected(props.project) && toggleProjectSelected(props.project)) },
     { icon: 'checkSquare', label: t('sidebar.project.select'), run: () => void selectSessions() },
     { icon: 'copy', label: t('sidebar.project.copyPath'), run: () => void copyProjectPath(props.project) },
     { icon: 'branch', label: t('wt.menu'), run: () => openWorktrees(path(), props.project.name) },
@@ -313,7 +316,7 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
   /** A nested session dropped on the project's row goes back to the top level. */
   const canUnnest = () => !!dragging() && parentOf().has(dragging()) && all().some((s) => keyOf(s) === dragging());
   return (
-    <li class="tree-project" classList={{ colored: !!color() }} style={{ '--proj-color': colorValue(color()) }}>
+    <li class="tree-project" classList={{ colored: !!color(), 'proj-selected': isProjectSelected(props.project), checking: selecting() }} style={{ '--proj-color': colorValue(color()) }}>
       <div
         class="tree-row"
         classList={{ 'drop-over': dropTop() }}
@@ -342,7 +345,29 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
             </div>
           }
         >
-          <button class="tree-head" aria-expanded={open()} onClick={toggle} title={path()}>
+          <Show when={selecting()}>
+            <input
+              type="checkbox"
+              class="proj-check"
+              checked={isProjectSelected(props.project)}
+              aria-label={t('sidebar.select.aria', { name: props.project.name })}
+              onChange={() => toggleProjectSelected(props.project)}
+            />
+          </Show>
+          <button
+            class="tree-head"
+            aria-expanded={open()}
+            onClick={(e) => {
+              // Ctrl/Cmd+click chooses the project instead of opening it.
+              if (e.ctrlKey || e.metaKey) {
+                e.preventDefault();
+                toggleProjectSelected(props.project);
+                return;
+              }
+              toggle();
+            }}
+            title={path()}
+          >
             <Icon name="chevron" size={14} class="chev" />
             <Icon name="folder" size={15} class="folder" />
             <span class="tree-name">{props.project.name}</span>

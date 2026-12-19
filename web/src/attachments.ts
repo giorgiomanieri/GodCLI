@@ -3,6 +3,7 @@ import { createSignal, onCleanup } from 'solid-js';
 import { upload } from '@/api';
 import { errorText } from '@/format';
 import { t } from '@/i18n';
+import { compressImage } from '@/imageOps';
 import type { Asset } from '@/types';
 
 /** The images the chat shows and the editor opens; any other file is attached as data. */
@@ -43,7 +44,9 @@ export function useAttachments() {
   const add = (files: Iterable<File>) => {
     setNotice('');
     for (const f of files) {
-      if (f.size > MAX_BYTES) {
+      // An image over the limit is made smaller on this device, not refused.
+      const shrink = f.size > MAX_BYTES && isImageType(f.type);
+      if (f.size > MAX_BYTES && !shrink) {
         setNotice(t('att.tooBig', { name: f.name }));
         continue;
       }
@@ -53,7 +56,8 @@ export function useAttachments() {
       }
       const item = make(f);
       setItems((list) => [...list, item]);
-      send(item.id, f);
+      if (shrink) void shrinkAndSend(item.id, f);
+      else send(item.id, f);
     }
   };
 
@@ -72,6 +76,16 @@ export function useAttachments() {
     upload<UploadedAsset>('/assets', f)
       .then((asset) => patch(id, { asset }))
       .catch((e: unknown) => patch(id, { error: errorText(e) }));
+  };
+  const shrinkAndSend = async (id: number, f: File) => {
+    try {
+      const small = await compressImage(f, MAX_BYTES);
+      patch(id, { name: small.name, type: small.type, size: small.size });
+      setNotice(t('att.compressed', { name: f.name, from: formatSize(f.size), to: formatSize(small.size) }));
+      send(id, small);
+    } catch {
+      patch(id, { error: t('att.tooBig', { name: f.name }) });
+    }
   };
   const revoke = (a: Attachment) => a.preview && URL.revokeObjectURL(a.preview);
 

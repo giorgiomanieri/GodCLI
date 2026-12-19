@@ -14,6 +14,7 @@ import { toolLabel } from '@/tools';
 import type { Message } from '@/types';
 import { SpeakButton } from '@/ComposerExtras';
 import { isTodoTool, isWorkflowTool } from '@/chatView';
+import { AgentBadge } from '@/AgentBadge';
 import { ChatViewLazyRow } from '@/ChatViewRow';
 import { ChatViewCitations, ChatViewTodoBody, ChatViewWorkflow, todoSummary } from '@/ChatViewTools';
 
@@ -198,7 +199,8 @@ function MessageView(props: { message: Message; ctx: ListContext }) {
         </Show>
       </Match>
       <Match when={m().kind === 'text'}>
-        <div class="msg-block assistant" {...press}>
+        <div class="msg-block assistant with-agent" {...press}>
+          <AgentBadge provider={m().provider} />
           <MessageMarkdown class={'msg assistant markdown' + (m().isError ? ' error' : '')} text={m().content ?? ''} cwd={props.ctx.cwd} />
           <ChatViewCitations message={m()} />
           <MessageImages images={m().images} />
@@ -211,6 +213,9 @@ function MessageView(props: { message: Message; ctx: ListContext }) {
     </Switch>
   );
 }
+
+/** The newest rows of the chat are always drawn, wherever the view is. */
+const KEEP_LAST = 10;
 
 /**
  * The conversation's messages, with runs of tool calls grouped and folded.
@@ -253,8 +258,8 @@ export function MessageList(props: { messages: Message[]; cwd: string; sessionId
   });
   return (
     <For each={items()}>
-      {(it) => (
-        <ChatViewLazyRow timestamp={it.kind === 'work' ? it.messages[0]?.timestamp : it.message.timestamp}>
+      {(it, i) => (
+        <ChatViewLazyRow keep={i() >= items().length - KEEP_LAST} timestamp={it.kind === 'work' ? it.messages[0]?.timestamp : it.message.timestamp}>
           {it.kind === 'work' ? <WorkGroup item={it} ctx={ctx} open={open} /> : <MessageView message={it.message} ctx={ctx} />}
         </ChatViewLazyRow>
       )}

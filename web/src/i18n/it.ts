@@ -282,6 +282,7 @@ const base = {
   'att.remove': 'Rimuovi',
   'att.imageOnly': '{name}: solo immagini PNG, JPEG, WebP o GIF.',
   'att.tooBig': '{name}: supera i 10 MB.',
+  'att.compressed': '{name}: era {from}, compressa a {to} per poterla allegare.',
   'att.image': 'immagine',
   'img.alt': 'Immagine {n}',
   'img.enlarge': 'Ingrandisci l’immagine {n}',

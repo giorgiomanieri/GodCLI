@@ -212,7 +212,27 @@ let anchor = '';
 export { selected, selectMode };
 
 export const isSelected = (s: Session) => selected().has(keyOf(s));
-export const selecting = () => selectMode() || selected().size > 0;
+
+/** Projects chosen with the sessions (by path): archived or deleted together. */
+const [selectedProjects, setSelectedProjects] = createSignal<Map<string, Project>>(new Map());
+export { selectedProjects };
+export const isProjectSelected = (p: Project) => selectedProjects().has(p.path);
+export const selecting = () => selectMode() || selected().size > 0 || selectedProjects().size > 0;
+
+/** Ctrl/Cmd+click on a project, or its box in selection mode. */
+export function toggleProjectSelected(p: Project) {
+  const next = new Map(selectedProjects());
+  if (next.has(p.path)) next.delete(p.path);
+  else next.set(p.path, p);
+  setSelectedProjects(next);
+}
+
+/** Drops from the selection the projects no longer listed. */
+export function dropSelectedProjects(paths: string[]) {
+  const next = new Map(selectedProjects());
+  for (const p of paths) next.delete(p);
+  setSelectedProjects(next);
+}
 
 /** Ctrl/Cmd+click, or a click in selection mode: adds or takes away one session. */
 export function toggleSelected(s: Session) {
@@ -255,6 +275,7 @@ export function selectRange(s: Session, ordered: Session[]) {
 
 export function clearSelection() {
   setSelected(new Map());
+  setSelectedProjects(new Map());
   setSelectMode(false);
   anchor = '';
 }

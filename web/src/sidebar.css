@@ -71,6 +71,9 @@ body.side-resizing iframe, body.side-resizing .xterm { pointer-events: none; }
 
 /* Multiple selection: checkboxes, the chosen rows, and the bar of actions. */
 .sess-check { position: absolute; left: calc(30px + var(--indent, 0px)); top: 50%; z-index: 1; width: 15px; height: 15px; margin: -7.5px 0 0; accent-color: var(--accent); }
+.tree-project.checking > .tree-row { padding-left: 22px; position: relative; }
+.proj-check { position: absolute; left: 6px; top: 50%; z-index: 1; width: 15px; height: 15px; margin: -7.5px 0 0; accent-color: var(--accent); }
+.tree-project.proj-selected > .tree-row { background: color-mix(in srgb, var(--accent) 16%, transparent); border-radius: var(--r-sm, 6px); }
 .sess-row.selected .tree-session { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); }
 .sess-row.selected .tree-session.active { background: var(--accent-soft); }
 .select-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; margin: 0 var(--s3) var(--s2); padding: 6px 6px 6px var(--s3); border-radius: var(--r); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); font-size: var(--fs-sm); animation: rise .15s ease-out; }

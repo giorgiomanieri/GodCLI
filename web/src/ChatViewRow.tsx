@@ -10,7 +10,7 @@ import { formatDate } from '@/i18n';
  * the height it had, so scrolling, jumping to the latest message and loading
  * older pages see the same geometry. The box keeps `data-message-timestamp`.
  */
-export function ChatViewLazyRow(props: { timestamp?: string; children: JSX.Element }) {
+export function ChatViewLazyRow(props: { timestamp?: string; keep?: boolean; children: JSX.Element }) {
   let el!: HTMLDivElement;
   const [near, setNear] = createSignal(true);
   const [height, setHeight] = createSignal<number>();
@@ -29,7 +29,8 @@ export function ChatViewLazyRow(props: { timestamp?: string; children: JSX.Eleme
     onCleanup(stop);
   });
   // Find in chat and a quote's jump read the page: every row keeps its content meanwhile.
-  const shown = () => near() || lazyPaused();
+  // The newest rows (keep) are always there.
+  const shown = () => near() || !!props.keep || lazyPaused();
   return (
     <div ref={el} class="cv-row" data-message-timestamp={props.timestamp || undefined} style={shown() ? undefined : { height: (height() ?? 0) + 'px' }}>
       <Show when={shown()}>{props.children}</Show>

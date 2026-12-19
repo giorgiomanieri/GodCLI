@@ -332,6 +332,47 @@ export async function exportImage(c: HTMLCanvasElement, maxBytes: number): Promi
   throw new Error('TOO_BIG');
 }
 
+/**
+ * An image file made to fit in maxBytes: drawn smaller (at most 4096 px on its
+ * longest side, then smaller again while it does not fit) and saved as JPEG on
+ * white. Throws 'TOO_BIG' when even a small copy does not fit, 'ENCODE' when it
+ * cannot be read.
+ */
+export async function compressImage(f: File, maxBytes: number): Promise<File> {
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(f);
+  } catch {
+    throw new Error('ENCODE');
+  }
+  try {
+    let scale = Math.min(1, 4096 / Math.max(bitmap.width, bitmap.height));
+    for (let pass = 0; pass < 8; pass++) {
+      const w = Math.max(1, Math.round(bitmap.width * scale));
+      const h = Math.max(1, Math.round(bitmap.height * scale));
+      const c = newCanvas(w, h);
+      const g = c.getContext('2d');
+      if (!g) throw new Error('ENCODE');
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, 0, w, h);
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(bitmap, 0, 0, w, h);
+      for (const q of [0.9, 0.8, 0.7]) {
+        const jpg = await toBlob(c, 'image/jpeg', q);
+        if (!jpg) throw new Error('ENCODE');
+        if (jpg.size <= maxBytes) {
+          const name = (f.name || 'image').replace(/\.[^.]+$/, '') + '.jpg';
+          return new File([jpg], name, { type: 'image/jpeg', lastModified: Date.now() });
+        }
+      }
+      scale *= 0.75;
+    }
+    throw new Error('TOO_BIG');
+  } finally {
+    bitmap.close();
+  }
+}
+
 /** A pan offset kept so the picture (content pixels wide) covers the view; a smaller one stays centred. */
 export function clampPan(t: number, content: number, view: number): number {
   const m = Math.max(0, (content - view) / 2);
