@@ -42,4 +42,15 @@
     <string name="camera_blocked">Android non permette all’app di usare la fotocamera: consentila nelle impostazioni dell’app sul telefono.</string>
     <string name="about">Informazioni sull’app</string>
     <string name="share_failed">Non è stato possibile leggere una foto.</string>
+    <string name="update_title">Nuova versione dell’app</string>
+    <string name="update_text">È già scaricata. Per aggiornarsi l’app si chiude: poi riaprila.</string>
+    <string name="update_now">Aggiorna</string>
+    <string name="update_later">Più tardi</string>
+    <string name="update_failed">L’aggiornamento non è stato installato. L’app riproverà.</string>
+    <string name="update_auto">Cerca aggiornamenti all’avvio</string>
+    <string name="update_auto_text">All’apertura dell’app, al massimo una volta all’ora. Una nuova versione ti viene proposta prima di installarla.</string>
+    <string name="update_check">Cerca aggiornamenti</string>
+    <string name="update_checking">Ricerca degli aggiornamenti…</string>
+    <string name="update_none">L’app è aggiornata (versione %1$s).</string>
+    <string name="update_unreachable">Non è stato possibile cercare gli aggiornamenti: controlla la connessione e riprova.</string>
 </resources>

@@ -1,31 +1,227 @@
-# GodCLI
+<p align="center">
+  <img src="docs/logo.svg" width="96" alt="GodCLI logo">
+</p>
 
-A local-first interface for Claude Code and Codex, rewritten from CodeCLI to use a
-fraction of the memory: one Go executable that holds the server, the window (WebView2)
-and the tray icon. No Node.js at run time.
+<h1 align="center">GodCLI</h1>
 
-**Status:** early. The plan and what is done are in [docs/PLAN.md](docs/PLAN.md).
+<p align="center">
+  <b>Claude Code and Codex in one chat window.</b><br>
+  One small Windows program, your real CLIs underneath, your phone as a remote.
+</p>
 
-## Targets
+<p align="center">
+  <a href="https://github.com/giorgiomanieri/GodCLI/releases/latest">Download</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#remote-access-from-your-phone">Phone</a> ·
+  <a href="#security">Security</a> ·
+  <a href="README.it.md">Italiano</a>
+</p>
 
-| | CodeCLI 1.57 | GodCLI |
+![GodCLI with a Claude session](docs/screenshots/claude.png)
+
+GodCLI is a desktop interface for the **Claude Code** and **Codex** command-line agents. It
+runs the real `claude` and `codex` programs in terminals it owns and shows their work as a
+clean chat: messages, tool steps, diffs, permission requests and questions, all with buttons
+instead of keystrokes. Your settings, MCP servers, hooks, skills and accounts stay exactly
+as the CLIs use them, because the CLIs are the ones doing the work.
+
+It is a single 22.0 MB executable (Go server + WebView2 window), with no Node.js or other
+runtime to install. Everything stays on your computer; nothing is sent anywhere except by
+the CLIs themselves.
+
+## Contents
+
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Install](#install)
+- [Remote access from your phone](#remote-access-from-your-phone)
+- [Updates](#updates)
+- [Security](#security)
+- [Performance](#performance)
+- [Build from source](#build-from-source)
+- [Releasing](#releasing)
+- [License](#license)
+
+## Features
+
+### Projects and sessions
+- **Every session you ever had**, from `~/.claude/projects` and `~/.codex/sessions`, grouped
+  by project folder in the sidebar, newest first, with the time of the last activity.
+- **Instant search**: filter projects and sessions as you type, or open the command palette
+  (**Ctrl+K**) to jump to any session, project or command.
+- **Home screen** with the recent sessions of every project and one click to start a new
+  Claude or Codex session in a folder you pick.
+- **Tabs**: keep several sessions open; each tab shows whether it is working or needs your
+  reply. Ctrl+N opens a new one, Ctrl+W or a middle-click closes it.
+- **Long transcripts open at once**: transcripts are read from the end, a page at a time,
+  and only the messages on screen are in the page. Earlier parts load as you scroll up,
+  including the parts before a `/clear`.
+
+### The chat
+- **Real CLIs, chat on top**: new messages are typed into the real interactive `claude` or
+  `codex` running in a terminal; the chat mirrors the transcript, the hooks and the screen.
+- **Tool steps grouped and readable**: reads, searches, edits, commands and plans fold into
+  one line ("5 steps · Read · Grep · Edit · Bash") that opens into each step, with the command,
+  its output and the diff of every edit.
+- **Markdown** with code blocks, tables, lists and links, and a copy button on messages.
+- **Permission cards**: when the agent wants to run a command or edit a file, you get *Allow*,
+  *Always allow* and *Deny* (with an optional reason), with the exact command or diff.
+- **Question cards**: when the agent asks you something, its choices become buttons
+  (single or multiple choice, plus a free answer).
+- **Terminal questions in the chat**: the sign-in menus, theme choice, folder-trust question
+  and any other menu the CLI shows on its screen become a card with buttons or a text field.
+  Sign-in links and device codes are shown with a copy button. You never need to look at
+  the terminal, but it is one click away (**Chat / Terminal** switch) when you want it.
+- **Composer**: Enter sends, Shift+Enter adds a line, bulleted and numbered lists continue on
+  their own, `/clear` clears the context, and the model and reasoning effort are chosen
+  from a menu.
+- **Attachments and images**: drop or paste files and screenshots; images in the transcript
+  are shown inline and open full size.
+- **Subagents**: work done by subagents is listed under the step that started it and opens
+  with its own messages.
+- **Live status**: *Idle*, *Working*, *Waiting for you* on every session and tab, so you see
+  at a glance which one needs an answer.
+
+### Two agents, one place
+- **Claude Code and Codex side by side**, each with its colour, in the same list.
+- **Switch agent with handoff**: move a conversation from Claude to Codex (or back); GodCLI
+  writes a summary of the work so far and starts the other agent with it, in the same folder.
+- **Agents panel**: see which CLIs are installed and their version, install or update them
+  with one click, and see the models each one offers.
+
+### Phone, notifications and updates
+- **Remote access** through a Cloudflare tunnel on your own domain, set up from a panel in
+  three steps; see [below](#remote-access-from-your-phone).
+- **Android app** paired with a QR code, with **push notifications** when an agent asks for
+  permission, needs you, or finishes a long turn.
+- **Automatic updates** for the program and for the Android app, signed and verified.
+
+### Comfort
+- **Light and dark theme**, following Windows.
+- **Five languages**: English, Italiano, Français, Español, Deutsch.
+- **Keyboard first**: Ctrl+K palette, Ctrl+N new session, **?** shows every shortcut.
+- **Responsive**: the same interface works in the window, in a browser and on a phone.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Home](docs/screenshots/home.png) | ![Codex session, light theme](docs/screenshots/codex-light.png) |
+| **Home**: every project and recent session. | **Codex** in the light theme, with its steps opened. |
+| ![Command palette](docs/screenshots/palette.png) | ![Remote access](docs/screenshots/remote.png) |
+| **Command palette** (Ctrl+K): sessions, projects, commands. | **Remote access**: tunnel set-up in three steps. |
+
+*The screenshots use made-up projects.*
+
+## Install
+
+1. Download `godcli-windows-amd64.exe` from the
+   [latest release](https://github.com/giorgiomanieri/GodCLI/releases/latest).
+2. Put it in a folder of your choice and run it. Windows may ask to confirm, since the
+   program is not signed with a Microsoft certificate.
+3. On first start, create the local account that protects GodCLI (it is only on this computer).
+
+Requirements:
+- Windows 10 or 11 (64-bit). WebView2 is part of Windows 11; on Windows 10 it is installed
+  with Edge.
+- [Claude Code](https://docs.anthropic.com/en/docs/claude-code) and/or
+  [Codex](https://github.com/openai/codex) installed and on the PATH. GodCLI does not ship
+  them and uses your own accounts.
+
+Data lives in `%USERPROFILE%\\.godcli` (a SQLite database, attachments, settings).
+Options: `--server` runs only the server (http://127.0.0.1:3021); `GODCLI_HOME` and
+`GODCLI_PORT` change the folder and the port.
+
+## Remote access from your phone
+
+GodCLI can be reached from your phone anywhere, without opening ports on your router:
+
+1. Open **Remote access** (phone icon at the bottom of the sidebar).
+2. **Install** `cloudflared` (one click, through winget), **sign in** to Cloudflare, and
+   choose an **address** under a domain you own there, such as `godcli.example.com`.
+3. Install **GodCLI for Android** (`GodCLI-Android.apk` from the release) and scan the QR
+   code shown in the panel. The pairing code is valid for 5 minutes.
+
+What the phone gets:
+- The full interface: sessions, chat, permission cards, terminal questions.
+- **Notifications** when an agent asks for permission, waits for you or finishes a turn
+  longer than 20 seconds; they disappear by themselves once you answer on the computer.
+
+Each paired phone is listed in the panel with its last activity, and can be disconnected
+at any time. Technical details are in [docs/REMOTE.md](docs/REMOTE.md).
+
+## Updates
+
+- **Computer**: GodCLI checks the GitHub releases a few seconds after start and then every
+  6 hours. A new version is downloaded in the background and **verified with an Ed25519
+  signature** before it is kept. A banner offers *Restart now*; otherwise it is installed
+  when you close GodCLI. The previous executable is kept until the next start.
+- **Phone**: the app checks at start (at most once an hour), downloads the new APK, checks its
+  SHA-256, and Android installs it only if it is signed with the same certificate. It can be
+  turned off in the app's settings.
+
+## Security
+
+- The server listens on **127.0.0.1 only**. The window signs in with a one-time launch token;
+  any browser needs the account password (5 wrong attempts → 1-minute pause).
+- **Phones** reach GodCLI only through the tunnel and a separate gate: without a paired phone
+  key every request gets an empty 404. Through the tunnel, internal routes (hooks, launch,
+  account creation) and the remote-access settings are refused, and window cookies are not
+  accepted. Phone keys are stored as hashes.
+- **Strict Content-Security-Policy**, same-origin WebSockets, and every file path the API
+  touches is checked against the project folders.
+- **Updates are signed**: the program refuses any executable not signed by the release key,
+  and downloads only from GitHub.
+- GodCLI never answers CLI questions, permission requests or sign-ins on its own: it only
+  shows them to you.
+
+## Performance
+
+| | CodeCLI 1.57 (Electron + Node) | GodCLI |
 |---|---|---|
-| RAM, app alone | ~1.1 GB | under 250 MB |
-| Installer | ~180 MB | under 30 MB |
-| Run-time dependencies | Node.js, node_modules | none (WebView2 ships with Windows 11) |
+| RAM with the window open | ~1.1 GB | ~236 MB (server ~55 MB + WebView2) |
+| Download | ~180 MB installer | 22.0 MB executable |
+| Run-time dependencies | Node.js, node_modules | none |
 
-## Build
+Transcripts are never loaded whole: GodCLI keeps only an index of offsets and reads the
+page you look at.
 
-Needs Go 1.27+ and, to build the interface, Node.js (only at build time).
+## Build from source
+
+Needs Go 1.27+ and Node.js (only to build the interface).
 
 ```bash
 cd web && npm ci && npm run build && cd ..
 go build -trimpath -ldflags "-s -w -H windowsgui" -o bin/godcli.exe ./cmd/godcli
+go test ./...
 ```
 
-`bin/godcli.exe` opens the window; `bin/godcli.exe --server` runs only the server on
-http://127.0.0.1:3021. It listens on this computer only unless `GODCLI_LISTEN_LAN=1`.
+The Android app is in `android/` (Kotlin, Gradle); `node scripts/build-android.mjs` builds
+the signed APK. The interface is Solid + TypeScript (`web/`), embedded in the executable.
+
+| Folder | What it holds |
+|---|---|
+| `cmd/godcli` | entry point, window, icon |
+| `internal/chat` | sessions over the real CLIs, hooks, permissions, terminal questions |
+| `internal/screen` | terminal emulator that reads menus, fields and links off the screen |
+| `internal/transcript`, `internal/catalog` | transcripts read by page, project and session index |
+| `internal/terminals` | ConPTY terminals |
+| `internal/remote`, `internal/phones` | Cloudflare tunnel, phone pairing, Web Push |
+| `internal/update` | signed self-update |
+| `internal/server` | HTTP and WebSocket API, tunnel gate |
+| `web/` | the interface |
+| `android/` | the phone app |
+
+## Releasing
+
+`node scripts/release.mjs 0.2.0 --notes "What changed"` tests, builds and signs the
+executable, builds the Android app, and publishes a GitHub release with
+`godcli-windows-amd64.exe`, its `.sig`, `GodCLI-Android.apk`, `GodCLI-Android.json` and
+`SHA256SUMS.txt`. The release key lives outside the repository
+(`~/.godcli-signing`, created by `scripts/release-key.mjs`).
 
 ## License
 
-AGPL-3.0-or-later: see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+GodCLI is free software under the **GNU AGPL-3.0-or-later**: see [LICENSE](LICENSE) and
+[NOTICE](NOTICE). Claude Code and Codex are products of Anthropic and OpenAI; GodCLI is an
+independent project and is not affiliated with either.

@@ -4,13 +4,16 @@ import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
+import android.widget.Button
 import android.widget.Switch
 import android.widget.TextView
 import androidx.fragment.app.FragmentActivity
+import java.util.concurrent.Executors
 
 /** What concerns this phone only; everything else is in GodCLI's own settings. Opened from there and from ChatActivity. */
 class SettingsActivity : FragmentActivity() {
     private val lock by lazy { findViewById<Switch>(R.id.lock) }
+    private val updates = Executors.newSingleThreadExecutor()
     private val confirm = AppLock.register(this) { isConfirmed ->
         if (isConfirmed) AppLock.setEnabled(this, !AppLock.isEnabled(this))
         showState()
@@ -26,10 +29,44 @@ class SettingsActivity : FragmentActivity() {
         findViewById<View>(R.id.notifications_open).setOnClickListener {
             startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
         }
+        findViewById<Button>(R.id.update_check).setOnClickListener { checkForUpdate() }
+        val automatic = findViewById<Switch>(R.id.update_auto)
+        automatic.isChecked = AppUpdate(applicationContext).isAutomatic
+        automatic.setOnCheckedChangeListener { _, isChecked -> AppUpdate(applicationContext).isAutomatic = isChecked }
         // Both ways ask first: whoever finds the app open cannot take the lock away.
         lock.setOnClickListener {
             lock.isChecked = AppLock.isEnabled(this)
             AppLock.question(this)?.let(confirm::launch)
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        updates.shutdown()
+    }
+
+    /** Looks for a newer app now, and offers it as the chat does. */
+    private fun checkForUpdate() {
+        val button = findViewById<Button>(R.id.update_check)
+        val state = findViewById<TextView>(R.id.update_state)
+        button.isEnabled = false
+        state.visibility = View.VISIBLE
+        state.setText(R.string.update_checking)
+        val update = AppUpdate(applicationContext)
+        updates.execute {
+            val result = update.check()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                button.isEnabled = true
+                when (result) {
+                    is UpdateCheck.Ready -> {
+                        state.visibility = View.GONE
+                        update.offer(this, result.apk, updates)
+                    }
+                    UpdateCheck.UpToDate -> state.text = getString(R.string.update_none, BuildConfig.VERSION_NAME)
+                    UpdateCheck.Unreachable -> state.setText(R.string.update_unreachable)
+                }
+            }
         }
     }
 

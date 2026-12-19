@@ -56,12 +56,12 @@ class ChatActivity : FragmentActivity() {
     private val main = Handler(Looper.getMainLooper())
     private val background = Executors.newSingleThreadExecutor()
     // Its own: a download must not hold back the checks on the computer.
-    private val transfers = Executors.newSingleThreadExecutor()
+    private val updates = Executors.newSingleThreadExecutor()
     private val downloads = WebDownloads(this)
     private val files = FilePicker(this)
     private val dictation = Dictation(this)
-    private val photos = SharedPhotos(this, transfers)
-    private val clipboard = WebClipboard(this, transfers)
+    private val photos = SharedPhotos(this, updates)
+    private val clipboard = WebClipboard(this, updates)
     private val fullScreen = VideoFullScreen(this)
     private var web: WebView? = null
     private var popup: WebView? = null
@@ -191,6 +191,19 @@ class ChatActivity : FragmentActivity() {
         // The phone may have been disconnected meanwhile, or the computer be back.
         if (shown != Shown.LOADING) check()
         main.postDelayed(pulse, PULSE_MS)
+        lookForUpdate()
+    }
+
+    /** Asks before it installs: Android closes the app to replace it. */
+    private fun lookForUpdate() {
+        val update = AppUpdate(applicationContext)
+        updates.execute {
+            val apk = update.fetch() ?: return@execute
+            main.post {
+                if (isFinishing || isLocked || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@post
+                update.offer(this, apk, updates)
+            }
+        }
     }
 
     override fun onStop() {
@@ -207,7 +220,7 @@ class ChatActivity : FragmentActivity() {
         super.onDestroy()
         main.removeCallbacksAndMessages(null)
         background.shutdownNow()
-        transfers.shutdown()
+        updates.shutdown()
         popup?.destroy()
         web?.destroy()
     }

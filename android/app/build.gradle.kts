@@ -9,8 +9,13 @@ android {
         applicationId = "com.godcli.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        // Raise both with every change to the app: the phones update only to a higher code.
+        versionCode = 2
+        versionName = "1.1"
+        // Another address only to try an update; always https, or a phone could be handed someone else's app list.
+        val updateUrl = providers.gradleProperty("updateUrl").getOrElse("https://github.com/giorgiomanieri/GodCLI/releases/latest/download")
+        require(updateUrl.startsWith("https://")) { "updateUrl must be an https address." }
+        buildConfigField("String", "UPDATE_URL", "\"$updateUrl\"")
     }
     androidResources { localeFilters += listOf("en", "it", "fr", "es", "de") }
     buildFeatures { buildConfig = true }

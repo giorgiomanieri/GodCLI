@@ -43,4 +43,15 @@
     <string name="camera_blocked">Android does not let the app use the camera: allow it in the app’s settings on the phone.</string>
     <string name="about">About the app</string>
     <string name="share_failed">A photo could not be read.</string>
+    <string name="update_title">New version of the app</string>
+    <string name="update_text">It is already downloaded. The app closes to update: then open it again.</string>
+    <string name="update_now">Update</string>
+    <string name="update_later">Later</string>
+    <string name="update_failed">The update was not installed. The app will try again.</string>
+    <string name="update_auto">Check for updates at startup</string>
+    <string name="update_auto_text">When the app opens, at most once an hour. A new version is offered before it is installed.</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_none">The app is up to date (version %1$s).</string>
+    <string name="update_unreachable">Could not check for updates: check the connection and try again.</string>
 </resources>

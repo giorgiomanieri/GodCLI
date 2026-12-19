@@ -119,6 +119,8 @@ func readTail(f *os.File, size, window int64) ([][]byte, error) {
 }
 
 func tidyTitle(s string) string {
+	// A title is plain text: markdown emphasis and code marks would show as symbols.
+	s = strings.NewReplacer("**", "", "__", "", "`", "").Replace(s)
 	s = strings.Join(strings.Fields(s), " ")
 	if utf8.RuneCountInString(s) > titleMaxRunes {
 		s = string([]rune(s)[:titleMaxRunes])

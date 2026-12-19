@@ -41,4 +41,15 @@
     <string name="choose_file">Choisir un fichier</string>
     <string name="camera_blocked">Android n’autorise pas l’application à utiliser l’appareil photo : autorisez-le dans les réglages de l’application.</string>
     <string name="share_failed">Une photo n’a pas pu être lue.</string>
+    <string name="update_title">Nouvelle version de l’application</string>
+    <string name="update_text">Elle est déjà téléchargée. L’application se ferme pour se mettre à jour : rouvrez-la ensuite.</string>
+    <string name="update_now">Mettre à jour</string>
+    <string name="update_later">Plus tard</string>
+    <string name="update_failed">La mise à jour n’a pas été installée. L’application réessaiera.</string>
+    <string name="update_auto">Rechercher les mises à jour au démarrage</string>
+    <string name="update_auto_text">À l’ouverture de l’application, au plus une fois par heure. Une nouvelle version vous est proposée avant d’être installée.</string>
+    <string name="update_check">Rechercher des mises à jour</string>
+    <string name="update_checking">Recherche des mises à jour…</string>
+    <string name="update_none">L’app est à jour (version %1$s).</string>
+    <string name="update_unreachable">Impossible de rechercher les mises à jour : vérifie la connexion et réessaie.</string>
 </resources>

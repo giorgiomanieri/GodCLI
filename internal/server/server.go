@@ -13,6 +13,7 @@ import (
 	"github.com/giorgiomanieri/godcli/internal/catalog"
 	"github.com/giorgiomanieri/godcli/internal/chat"
 	"github.com/giorgiomanieri/godcli/internal/terminals"
+	"github.com/giorgiomanieri/godcli/internal/update"
 )
 
 // Deps are the services the handlers use.
@@ -27,6 +28,9 @@ type Deps struct {
 	AssetsDir string
 	// Remote is the tunnel and the paired phones; nil without remote access.
 	Remote *Remote
+	// Update keeps GodCLI up to date; Restart closes it so the new version starts.
+	Update  *update.Service
+	Restart func()
 }
 
 // New builds the HTTP handler: the API under /api and the interface everywhere else.
@@ -49,6 +53,9 @@ func New(d Deps) http.Handler {
 	(&openRoutes{auth: a}).register(mux)
 	if d.Remote != nil {
 		(&remoteRoutes{auth: a, r: d.Remote}).register(mux)
+	}
+	if d.Update != nil {
+		(&updateRoutes{auth: a, svc: d.Update, restart: d.Restart}).register(mux)
 	}
 	if d.Chat != nil {
 		(&chatRoutes{auth: a, svc: d.Chat}).register(mux)

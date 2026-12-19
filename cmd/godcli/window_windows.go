@@ -21,6 +21,8 @@ func openWindow(url string) {
 			Width:  1400,
 			Height: 900,
 			Center: true,
+			// The icon group the build puts in the exe (tools/mkicon).
+			IconId: 1,
 		},
 	})
 	if w == nil {

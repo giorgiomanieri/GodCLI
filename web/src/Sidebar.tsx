@@ -9,6 +9,7 @@ import { Icon, Logo } from '@/icons';
 import { LanguageMenu } from '@/LanguageMenu';
 import { expandProject, goHome, isExpanded, logout, openPalette, selectSession, session, setHelp, startNew, toggleSidebar } from '@/store';
 import { attentionFor } from '@/terminals';
+import { UpdateNotice } from '@/UpdateNotice';
 import { PROVIDERS, providerLabel, type Project, type Session } from '@/types';
 import { Kbd, ProviderDot } from '@/ui';
 
@@ -178,6 +179,7 @@ export function Sidebar() {
           </Show>
         </Show>
       </nav>
+      <UpdateNotice />
       <div class="side-foot">
         <button class="foot-btn" onClick={() => openPalette({ mode: 'all' })} title={t('sidebar.commandsTitle')}>
           <Icon name="command" size={15} />

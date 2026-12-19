@@ -41,4 +41,15 @@
     <string name="choose_file">Elegir un archivo</string>
     <string name="camera_blocked">Android no permite que la aplicación use la cámara: permítelo en los ajustes de la aplicación.</string>
     <string name="share_failed">No se pudo leer una foto.</string>
+    <string name="update_title">Nueva versión de la aplicación</string>
+    <string name="update_text">Ya está descargada. La aplicación se cierra para actualizarse: después vuelve a abrirla.</string>
+    <string name="update_now">Actualizar</string>
+    <string name="update_later">Más tarde</string>
+    <string name="update_failed">La actualización no se ha instalado. La aplicación volverá a intentarlo.</string>
+    <string name="update_auto">Buscar actualizaciones al abrir</string>
+    <string name="update_auto_text">Al abrir la aplicación, como mucho una vez por hora. Se te propone una nueva versión antes de instalarla.</string>
+    <string name="update_check">Buscar actualizaciones</string>
+    <string name="update_checking">Buscando actualizaciones…</string>
+    <string name="update_none">La app está actualizada (versión %1$s).</string>
+    <string name="update_unreachable">No se han podido buscar actualizaciones: revisa la conexión y vuelve a intentarlo.</string>
 </resources>

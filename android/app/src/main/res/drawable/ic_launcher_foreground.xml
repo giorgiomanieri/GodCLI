@@ -1,7 +1,16 @@
-<!-- public/logo.svg, inside the part of an adaptive icon that every launcher shows. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <group android:translateX="20" android:translateY="20" android:scaleX="1.0625" android:scaleY="1.0625">
-        <path android:pathData="M47.5 20.5A18 18 0 1 0 47.5 43.5" android:strokeColor="#F6F3EA" android:strokeWidth="7.5" android:strokeLineCap="round" />
-        <path android:pathData="M30 24.5l8 7.5l-8 7.5" android:strokeColor="#FFC531" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" />
+<!-- docs/logo.svg without its square: halo, chevron and cursor inside the part of an adaptive icon that every launcher shows (a 66dp circle). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="13.04" android:translateY="15.28" android:scaleX="0.16" android:scaleY="0.16">
+        <path android:pathData="M140 132a116 30 0 1 0 232 0a116 30 0 1 0 -232 0" android:strokeWidth="22">
+            <aapt:attr name="android:strokeColor">
+                <gradient android:type="linear" android:startX="140" android:startY="0" android:endX="372" android:endY="0" android:startColor="#FFE08A" android:endColor="#FFB938" />
+            </aapt:attr>
+        </path>
+        <path android:pathData="M142 222L242 296L142 370" android:strokeColor="#FFFFFF" android:strokeWidth="46" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M282 370H370" android:strokeWidth="46" android:strokeLineCap="round">
+            <aapt:attr name="android:strokeColor">
+                <gradient android:type="linear" android:startX="140" android:startY="0" android:endX="372" android:endY="0" android:startColor="#FFE08A" android:endColor="#FFB938" />
+            </aapt:attr>
+        </path>
     </group>
 </vector>

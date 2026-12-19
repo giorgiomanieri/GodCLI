@@ -1,4 +1,4 @@
-import type { JSX } from 'solid-js';
+import { createUniqueId, type JSX } from 'solid-js';
 
 export type IconName =
   | 'plus' | 'search' | 'folder' | 'chevron' | 'terminal' | 'chat' | 'edit' | 'file' | 'globe' | 'list' | 'bot'
@@ -136,12 +136,25 @@ export function Icon(props: { name: IconName; size?: number; class?: string }) {
   );
 }
 
-/** The GodCLI mark: a prompt in an accent tile. */
+/** The GodCLI mark: a halo over a terminal prompt, on a violet tile (docs/logo.svg). */
 export function Logo(props: { size?: number }) {
+  const id = createUniqueId();
   return (
-    <svg class="logo" width={props.size ?? 24} height={props.size ?? 24} viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="8" fill="var(--accent)" />
-      <path d="m9.5 11 5 5-5 5M17 21h6" fill="none" stroke="var(--accent-text)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+    <svg class="logo" width={props.size ?? 24} height={props.size ?? 24} viewBox="0 0 512 512" aria-hidden="true">
+      <defs>
+        <linearGradient id={`lg-bg-${id}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#7C6CFF" />
+          <stop offset="1" stop-color="#4B3BD6" />
+        </linearGradient>
+        <linearGradient id={`lg-halo-${id}`} gradientUnits="userSpaceOnUse" x1="140" y1="0" x2="372" y2="0">
+          <stop offset="0" stop-color="#FFE08A" />
+          <stop offset="1" stop-color="#FFB938" />
+        </linearGradient>
+      </defs>
+      <rect width="512" height="512" rx="116" fill={`url(#lg-bg-${id})`} />
+      <ellipse cx="256" cy="132" rx="116" ry="30" fill="none" stroke={`url(#lg-halo-${id})`} stroke-width="22" />
+      <path d="M142 222 L242 296 L142 370" fill="none" stroke="#fff" stroke-width="46" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M282 370 H370" fill="none" stroke={`url(#lg-halo-${id})`} stroke-width="46" stroke-linecap="round" />
     </svg>
   );
 }

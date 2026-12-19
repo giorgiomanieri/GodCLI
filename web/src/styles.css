@@ -157,6 +157,12 @@ textarea.input { resize: vertical; line-height: 1.45; }
 .banner-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .banner-text span { color: var(--text-2); }
 
+/* A new version ready to install, above the sidebar's foot. */
+.update-notice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: var(--s2); padding: var(--s2) var(--s3); border-radius: var(--r); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); font-size: var(--fs-sm); animation: rise .18s ease-out; }
+.update-notice > .icon { color: var(--accent); }
+.update-notice .grow { flex: 1; min-width: 8rem; display: grid; gap: 1px; }
+.update-notice .grow span { color: var(--text-2); font-size: var(--fs-xs); }
+
 /* A question read from a CLI's screen (theme, sign-in…), answered in the chat. */
 .screen-q { display: grid; gap: var(--s3); padding: var(--s3) var(--s4); border-radius: var(--r-lg); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); background: var(--surface); box-shadow: var(--shadow); animation: rise .18s ease-out; font-size: var(--fs-sm); }
 .screen-q-head { display: flex; gap: var(--s3); align-items: flex-start; }
@@ -243,9 +249,15 @@ textarea.input { resize: vertical; line-height: 1.45; }
 .tree-more { margin-left: 30px; padding: 4px var(--s2); border: 0; background: none; color: var(--accent); font-size: var(--fs-sm); border-radius: var(--r-sm); }
 .tree-more:hover { background: var(--surface-3); }
 .side-foot { display: flex; align-items: center; gap: 2px; padding: var(--s2); border-top: 1px solid var(--border); }
-.foot-btn { flex: 1; display: flex; align-items: center; gap: var(--s2); height: 32px; padding: 0 var(--s2); border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); font-size: var(--fs-sm); }
+.foot-btn { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s2); height: 32px; padding: 0 var(--s2); border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); font-size: var(--fs-sm); }
 .foot-btn .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .foot-btn:hover { background: var(--surface-3); color: var(--text); }
+.side-foot .icon-btn { flex: none; }
+/* The shortcut is on the home page and in the help; the foot keeps room for its buttons. */
+.foot-btn .keys { display: none; }
+.side-foot { justify-content: space-between; }
+.side-foot .foot-btn { flex: none; }
+.side-foot .foot-btn .grow { display: none; }
 
 /* ---------- Session ---------- */
 .session { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -379,7 +391,7 @@ textarea.input { resize: vertical; line-height: 1.45; }
 /* ---------- Start screen ---------- */
 .home { flex: 1; min-height: 0; overflow-y: auto; position: relative; }
 .home-menu { position: absolute; top: var(--s3); left: var(--s3); }
-.home-inner { max-width: 44rem; margin: 0 auto; padding: 10vh var(--s5) var(--s6); display: grid; gap: var(--s3); }
+.home-inner { max-width: 44rem; margin: 0 auto; padding: 10vh var(--s5) var(--s6); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
 .home h1 { margin: var(--s2) 0 0; font-size: var(--fs-xl); font-weight: 600; letter-spacing: -.015em; }
 .home-sub { margin: 0; color: var(--text-2); font-size: var(--fs-md); }
 .home-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: var(--s3); margin-top: var(--s3); }

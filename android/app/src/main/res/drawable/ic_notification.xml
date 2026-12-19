@@ -1,6 +1,8 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="48" android:viewportHeight="48">
-    <group android:translateX="-8" android:translateY="-8">
-        <path android:pathData="M47.5 20.5A18 18 0 1 0 47.5 43.5" android:strokeColor="#FFFFFF" android:strokeWidth="6" android:strokeLineCap="round" />
-        <path android:pathData="M30 24.5l8 7.5l-8 7.5" android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+<!-- docs/logo.svg as a silhouette: halo, chevron and cursor. Android tints it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="512" android:viewportHeight="512">
+    <group android:translateX="-133.12" android:translateY="-111.84" android:scaleX="1.52" android:scaleY="1.52">
+        <path android:pathData="M140 132a116 30 0 1 0 232 0a116 30 0 1 0 -232 0" android:strokeColor="#FFFFFF" android:strokeWidth="22" />
+        <path android:pathData="M142 222L242 296L142 370" android:strokeColor="#FFFFFF" android:strokeWidth="46" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M282 370H370" android:strokeColor="#FFFFFF" android:strokeWidth="46" android:strokeLineCap="round" />
     </group>
 </vector>

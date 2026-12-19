@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 
 	"github.com/giorgiomanieri/godcli/internal/agents"
@@ -26,8 +27,13 @@ import (
 	"github.com/giorgiomanieri/godcli/internal/server"
 	"github.com/giorgiomanieri/godcli/internal/store"
 	"github.com/giorgiomanieri/godcli/internal/terminals"
+	"github.com/giorgiomanieri/godcli/internal/update"
 	"github.com/giorgiomanieri/godcli/web"
 )
+
+// version is set by the release build (-ldflags "-X main.version=1.2.3");
+// "dev" builds do not update themselves.
+var version = "dev"
 
 func main() {
 	// "godcli hook" is what Claude Code runs for GodCLI's hooks: nothing else starts.
@@ -61,7 +67,12 @@ func run(serverOnly bool) error {
 	terms := terminals.NewManager()
 	defer terms.CloseAll()
 
-	listener, err := net.Listen("tcp", cfg.Addr)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	var restarting atomic.Bool
+	updater := update.New(version, cfg.DataDir)
+	updater.Cleanup()
+	listener, err := listen(cfg.Addr)
 	if err != nil {
 		return err
 	}
@@ -100,7 +111,8 @@ func run(serverOnly bool) error {
 	defer leave()
 	go notifier.Run(events.Out)
 	handler := server.New(server.Deps{Web: web.Files(), Auth: authSvc, Terminals: terms, Catalog: cat, Chat: chatSvc, Agents: agentSvc, AssetsDir: assetsDir,
-		Remote: &server.Remote{Tunnel: tunnel, Phones: phoneSvc, Notifier: notifier, VAPID: vapid}})
+		Remote: &server.Remote{Tunnel: tunnel, Phones: phoneSvc, Notifier: notifier, VAPID: vapid},
+		Update: updater, Restart: func() { restarting.Store(true); stop() }})
 	srv.Handler = handler
 	tunnelListener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -116,8 +128,7 @@ func run(serverOnly bool) error {
 	defer tunnel.Stop()
 	slog.Info("godcli listening", "addr", listener.Addr().String(), "data", cfg.DataDir)
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
+	go updater.Run(ctx)
 	go cat.Run(ctx, 30*time.Second)
 	go chatSvc.Run(ctx)
 	errs := make(chan error, 1)
@@ -144,7 +155,39 @@ func run(serverOnly bool) error {
 	}
 	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	return srv.Shutdown(shutdown)
+	err = srv.Shutdown(shutdown)
+	tunnelSrv.Close()
+	switch {
+	case restarting.Load():
+		// The new version starts once this one has let go of the port.
+		if rerr := updater.Restart(os.Args[1:]); rerr != nil {
+			slog.Error("update failed", "error", rerr)
+		}
+	case updater.Status().State == "ready":
+		// Closed with an update waiting: the next start is the new version.
+		if _, ierr := updater.Install(); ierr != nil {
+			slog.Error("update not installed", "error", ierr)
+		}
+	}
+	return err
+}
+
+// listen binds addr; right after an update the old version may still hold
+// the port for a moment.
+func listen(addr string) (net.Listener, error) {
+	var err error
+	tries := 1
+	if os.Getenv("GODCLI_UPDATED") == "1" {
+		tries = 40
+	}
+	for range tries {
+		var l net.Listener
+		if l, err = net.Listen("tcp", addr); err == nil {
+			return l, nil
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	return nil, err
 }
 
 func portOf(addr net.Addr) string {
