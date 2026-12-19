@@ -47,7 +47,7 @@ export function useSubagents(session: () => Session, busy: () => boolean) {
 
   createEffect(
     on(
-      () => session().id,
+      createMemo(() => session().id),
       () => {
         setList([]);
         void load();

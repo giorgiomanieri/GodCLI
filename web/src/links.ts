@@ -1,4 +1,4 @@
-import { createEffect, createSignal, on } from 'solid-js';
+import { createEffect, createMemo, createSignal, on } from 'solid-js';
 
 import { api } from '@/api';
 import { useEvent, useReconnect } from '@/events';
@@ -25,7 +25,7 @@ export function useLinks(session: () => Session) {
 
   createEffect(
     on(
-      () => session().id,
+      createMemo(() => session().id),
       (id) => {
         setLinks(EMPTY);
         void load(id);

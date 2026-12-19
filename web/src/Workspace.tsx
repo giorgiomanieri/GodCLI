@@ -69,13 +69,13 @@ export function Workspace() {
     }
     // Inside the terminal every other key belongs to the CLI.
     if (e.target instanceof HTMLElement && e.target.closest('.xterm')) return;
-    // A session's views: Alt+1 Chat, Alt+2 File, Alt+3 Tasks; Ctrl+P a file, Ctrl+Shift+F search in files.
+    // A session's views: Alt+1 Chat, Alt+2 File, Alt+3 Utilizzo; Ctrl+P a file, Ctrl+Shift+F search in files.
     const tab = activeKey();
     const hasFolder = !!tabs().find((x) => x.key === tab)?.session.cwd;
     const paneKey = /^Digit([123])$/.exec(e.code)?.[1];
     if (e.altKey && !mod && !e.shiftKey && paneKey && tab && hasFolder) {
       e.preventDefault();
-      setPane(tab, (['chat', 'files', 'tasks'] as Pane[])[Number(paneKey) - 1]);
+      setPane(tab, (['chat', 'files', 'usage'] as Pane[])[Number(paneKey) - 1]);
       return;
     }
     if (mod && !e.altKey && !e.shiftKey && key === 'p' && tab && hasFolder) {

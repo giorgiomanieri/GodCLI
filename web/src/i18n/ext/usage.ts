@@ -1,6 +1,7 @@
 /** Strings of the Utilizzo block (plan limits and tokens of Claude and Codex). Every language has exactly the keys of `it`. */
 export const it = {
   "usage.tab": "Utilizzo",
+  "usage.tabTitle": "Utilizzo di Claude e Codex (Alt+3)",
   "usage.intro": "Limiti del piano e token degli ultimi giorni di Claude Code e Codex, letti su questo computer.",
   "usage.refresh": "Aggiorna",
   "usage.updated": "Aggiornato {ago}",
@@ -56,6 +57,7 @@ type D = { [K in keyof typeof it]: string };
 
 export const en: D = {
   "usage.tab": "Usage",
+  "usage.tabTitle": "Claude and Codex usage (Alt+3)",
   "usage.intro": "Plan limits and recent tokens of Claude Code and Codex, read on this computer.",
   "usage.refresh": "Refresh",
   "usage.updated": "Updated {ago}",
@@ -109,6 +111,7 @@ export const en: D = {
 
 export const fr: D = {
   "usage.tab": "Utilisation",
+  "usage.tabTitle": "Utilisation de Claude et Codex (Alt+3)",
   "usage.intro": "Limites du forfait et jetons récents de Claude Code et Codex, lus sur cet ordinateur.",
   "usage.refresh": "Actualiser",
   "usage.updated": "Mis à jour {ago}",
@@ -162,6 +165,7 @@ export const fr: D = {
 
 export const es: D = {
   "usage.tab": "Uso",
+  "usage.tabTitle": "Uso de Claude y Codex (Alt+3)",
   "usage.intro": "Límites del plan y tokens recientes de Claude Code y Codex, leídos en este equipo.",
   "usage.refresh": "Actualizar",
   "usage.updated": "Actualizado {ago}",
@@ -215,6 +219,7 @@ export const es: D = {
 
 export const de: D = {
   "usage.tab": "Nutzung",
+  "usage.tabTitle": "Nutzung von Claude und Codex (Alt+3)",
   "usage.intro": "Tariflimits und Tokens der letzten Tage von Claude Code und Codex, auf diesem Computer gelesen.",
   "usage.refresh": "Aktualisieren",
   "usage.updated": "Aktualisiert {ago}",

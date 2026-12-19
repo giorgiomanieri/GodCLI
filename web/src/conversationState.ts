@@ -1,4 +1,4 @@
-import { createEffect, createSignal, on, onCleanup } from 'solid-js';
+import { createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js';
 
 import { api, ApiError } from '@/api';
 import { unwatch, useEvent, useReconnect, watch } from '@/events';
@@ -52,7 +52,8 @@ export function useConversation(session: () => Session, active: () => boolean, t
   const [error, setError] = createSignal('');
   const [meta, setMeta] = createSignal<PageMeta>();
 
-  const id = () => session().id;
+  // A memo: the tab's session object is replaced on every tab change, the id only when the session changes.
+  const id = createMemo(() => session().id);
   const provider = () => session().provider;
   const isMine = (p: string | undefined, sessionId: string) => !!id() && sessionId === id() && (p === undefined || p === provider());
 
@@ -180,6 +181,8 @@ export function useConversation(session: () => Session, active: () => boolean, t
       role: 'user',
       content: text,
       images: images.map((a) => ({ url: a.url, mediaType: a.mediaType })),
+      // Sent into a running turn: the agent reads it at its next tool call.
+      steer: activity().state !== 'idle' && !!id(),
     };
     setPending((list) => [...list, echo]);
     setActivity({ state: 'working' });

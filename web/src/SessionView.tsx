@@ -20,7 +20,7 @@ import { openInFiles, paneOf, setPane } from '@/workspaceState';
 
 // The Files and Git views load with their first use.
 const FilesPane = lazy(() => import('@/FilesPane').then((m) => ({ default: m.FilesPane })));
-const TasksPane = lazy(() => import('@/TasksPane').then((m) => ({ default: m.TasksPane })));
+const UsagePanel = lazy(() => import('@/UsagePanel').then((m) => ({ default: m.UsagePanel })));
 
 /** A tab's session: its header, and its chat or terminal, two views of the same thing. Kept while the tab is open. */
 export function SessionView(props: { tabKey: string; active: boolean }) {
@@ -29,13 +29,13 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
   const session = () => tab().session;
   const view = (): View => tab().view;
   const setView = (v: View) => updateTab(props.tabKey, { view: v });
-  const pane = () => (session().cwd ? paneOf(props.tabKey) : 'chat');
+  const pane = () => (session().cwd || paneOf(props.tabKey) === 'usage' ? paneOf(props.tabKey) : 'chat');
   // Each view is built the first time it is shown, then kept (open file, scroll, selection).
   const [filesUsed, setFilesUsed] = createSignal(false);
-  const [tasksUsed, setTasksUsed] = createSignal(false);
+  const [usageUsed, setUsageUsed] = createSignal(false);
   createEffect(() => {
     if (pane() === 'files') setFilesUsed(true);
-    if (pane() === 'tasks') setTasksUsed(true);
+    if (pane() === 'usage') setUsageUsed(true);
   });
   const chatPaths = chatPathHandlers(
     () => session().cwd,
@@ -66,7 +66,7 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
   // The terminal is opened on first use and then kept, hidden, while the session stays.
   createEffect(
     on(
-      () => session().id,
+      createMemo(() => session().id),
       (_current, previous) => {
         if (previous === '') return;
         setTerminalUsed(false);
@@ -141,20 +141,10 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
             </div>
           )}
         </Show>
-        <Show when={tasksUsed() && session().cwd} keyed>
-          {(cwd) => (
-            <div class="ws-pane" classList={{ hidden: pane() !== 'tasks' }}>
-              <TasksPane
-                root={cwd}
-                visible={props.active && pane() === 'tasks'}
-                onStart={(text) => {
-                  setPane(props.tabKey, 'chat');
-                  setView('chat');
-                  void c.send(text);
-                }}
-              />
-            </div>
-          )}
+        <Show when={usageUsed()}>
+          <div class="ws-pane usage-pane" classList={{ hidden: pane() !== 'usage' }}>
+            <UsagePanel />
+          </div>
         </Show>
         <Show when={codaShown()}>
           <CodaPanel snapshot={coda.snapshot()} failed={coda.failed()} onClose={closeCoda} onChanged={() => void coda.refresh()} />

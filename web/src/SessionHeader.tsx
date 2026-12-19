@@ -36,7 +36,7 @@ function StatePill(props: { state: HeaderState }) {
   );
 }
 
-type Choice = { id: string; label: string; icon: 'chat' | 'terminal' | 'folder' | 'list' | 'check'; title: string; disabled: boolean; pressed: boolean; pick: () => void };
+type Choice = { id: string; label: string; icon: 'chat' | 'terminal' | 'folder' | 'list' | 'check' | 'gauge'; title: string; disabled: boolean; pressed: boolean; pick: () => void };
 
 /** On a phone the four views are a menu instead of buttons. */
 function ViewMenu(props: { choices: Choice[]; label: string }) {
@@ -115,7 +115,7 @@ export function SessionHeader(props: {
       pick: () => (props.onPane('chat'), setView('terminal')),
     },
     { id: 'files', label: t('ws.files'), icon: 'folder', title: t('ws.filesTitle'), disabled: !canFiles(), pressed: props.pane === 'files', pick: () => props.onPane('files') },
-    { id: 'tasks', label: t('taskmaster.tab'), icon: 'check', title: t('taskmaster.tabTitle'), disabled: !canFiles(), pressed: props.pane === 'tasks', pick: () => props.onPane('tasks') },
+    { id: 'usage', label: t('usage.tab'), icon: 'gauge', title: t('usage.tabTitle'), disabled: false, pressed: props.pane === 'usage', pick: () => props.onPane('usage') },
   ];
   const [editing, setEditing] = createSignal(false);
   // "Rinomina" from the palette: its dialog gives focus back first, so wait a moment.

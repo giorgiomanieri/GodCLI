@@ -32,6 +32,8 @@ export type MessageImage = { data?: string; mediaType?: string; url?: string; pa
 export type ToolResult = { content?: unknown; isError?: boolean };
 
 export type Message = {
+  /** Only on a local echo: sent into a running turn, read at the agent's next tool call. */
+  steer?: boolean;
   id: string;
   timestamp: string;
   provider: string;

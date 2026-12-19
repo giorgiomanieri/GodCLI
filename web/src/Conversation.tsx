@@ -228,9 +228,15 @@ export function Conversation(props: {
               <>
                 <MessageImages images={m.images} align="end" />
                 <Show when={m.content}>
-                  <div class="msg user pending" title={t('chat.sending')}>
+                  <div class="msg user pending" classList={{ steer: !!m.steer }} title={t('chat.sending')}>
                     {m.content}
                   </div>
+                  <Show when={m.steer}>
+                    <div class="steer-note" role="status">
+                      <span class="steer-dot" aria-hidden="true" />
+                      {t('chat.steerNote', { agent: providerLabel[props.session.provider] })}
+                    </div>
+                  </Show>
                 </Show>
               </>
             )}

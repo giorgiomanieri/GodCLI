@@ -12,7 +12,6 @@ import { PROVIDERS, providerLabel, type Provider } from '@/types';
 import { Kbd, Modal, ProviderBadge } from '@/ui';
 import { workspaceItems } from '@/workspacePalette';
 import { browserItems } from '@/browserPalette';
-import { taskmasterItems } from '@/taskmasterPalette';
 import { usageItems } from '@/usagePalette';
 import { openDialog } from '@/dialogs';
 import { listPlugins, type Plugin } from '@/plugins';
@@ -45,7 +44,6 @@ export function CommandPalette(props: { mode: PaletteMode }) {
       ...actionItems(),
       ...workspaceItems(),
       ...browserItems(),
-      ...taskmasterItems(),
       ...usageItems(),
       ...plugins()
         .filter((p) => p.enabled && (p.status === 'ready' || p.status === 'running' || p.status === 'starting'))

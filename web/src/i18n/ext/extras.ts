@@ -1,7 +1,7 @@
 /** Strings of the extras block (scheduled and queued messages, side questions, voice, work queue, API keys, more agents). Every language has exactly the keys of `it`. */
 export const it = {
   "extras.queue.add": "Accoda",
-  "extras.queue.addTitle": "Metti in coda: parte quando {agent} finisce il turno (Invio)",
+  "extras.queue.addTitle": "Metti in coda: parte quando {agent} finisce il turno",
   "extras.queue.title": "In coda",
   "extras.queue.hint": "Partono in ordine alla fine del turno",
   "extras.queue.edit": "Modifica",
@@ -173,7 +173,7 @@ type D = Record<keyof typeof it, string>;
 
 export const en: D = {
   "extras.queue.add": "Queue",
-  "extras.queue.addTitle": "Queue it: it goes when {agent} finishes the turn (Enter)",
+  "extras.queue.addTitle": "Queue it: it goes when {agent} finishes the turn",
   "extras.queue.title": "Queued",
   "extras.queue.hint": "Sent in order when the turn ends",
   "extras.queue.edit": "Edit",
@@ -342,7 +342,7 @@ export const en: D = {
 };
 export const fr: D = {
   "extras.queue.add": "Mettre en file",
-  "extras.queue.addTitle": "Mettre en file : part quand {agent} termine son tour (Entrée)",
+  "extras.queue.addTitle": "Mettre en file : part quand {agent} termine son tour",
   "extras.queue.title": "En file",
   "extras.queue.hint": "Envoyés dans l’ordre à la fin du tour",
   "extras.queue.edit": "Modifier",
@@ -511,7 +511,7 @@ export const fr: D = {
 };
 export const es: D = {
   "extras.queue.add": "Poner en cola",
-  "extras.queue.addTitle": "Poner en cola: sale cuando {agent} termine el turno (Intro)",
+  "extras.queue.addTitle": "Poner en cola: sale cuando {agent} termine el turno",
   "extras.queue.title": "En cola",
   "extras.queue.hint": "Se envían en orden al final del turno",
   "extras.queue.edit": "Editar",
@@ -680,7 +680,7 @@ export const es: D = {
 };
 export const de: D = {
   "extras.queue.add": "Einreihen",
-  "extras.queue.addTitle": "Einreihen: wird gesendet, wenn {agent} den Zug beendet (Eingabe)",
+  "extras.queue.addTitle": "Einreihen: wird gesendet, wenn {agent} den Zug beendet",
   "extras.queue.title": "In der Warteschlange",
   "extras.queue.hint": "Werden am Ende des Zugs der Reihe nach gesendet",
   "extras.queue.edit": "Bearbeiten",

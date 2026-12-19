@@ -23,6 +23,8 @@ const MAX_HEIGHT = 240;
 const DRAFT_SAVE_MS = 700;
 /** What was typed in each session and not sent yet (also kept on the server, see extras drafts). */
 const drafts = new Map<string, string>();
+/** The text last sent from each session's composer: a draft read back that still holds it is stale. */
+const sentText = new Map<string, string>();
 
 /**
  * The message box: Enter sends, Shift+Enter starts a new line (continuing
@@ -159,6 +161,11 @@ export function Composer(props: {
       .get(key)
       .then((d) => {
         if (gen !== draftGen || typed || props.sessionKey !== key) return;
+        // The server can answer with the draft as it was before a send cleared it.
+        if (d.text && d.text.trim() === sentText.get(key)) {
+          void draftApi.put(key, '').catch(() => {});
+          d = { ...d, text: '' };
+        }
         if (d.text !== text()) update(d.text);
         drafts.set(key, d.text);
       })
@@ -300,6 +307,7 @@ export function Composer(props: {
     // draft it would save on the way out would bring the sent text back.
     const key = props.sessionKey;
     const images = files.ready();
+    sentText.set(key, value);
     update('');
     forgetDraft(key);
     try {
@@ -452,6 +460,7 @@ export function Composer(props: {
         onInput={(e) => {
           update(e.currentTarget.value);
           typed = true;
+          sentText.delete(props.sessionKey);
           saveDraft(props.sessionKey, e.currentTarget.value);
           assist.refresh();
         }}

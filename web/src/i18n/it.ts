@@ -172,6 +172,7 @@ const base = {
   'chat.newIn': 'Nuova sessione in {folder}',
   'chat.newHint': 'Scrivi il primo messaggio qui sotto: la sessione parte quando lo invii.',
   'chat.sending': 'Invio in corso',
+  'chat.steerNote': 'Inviato nel turno in corso: {agent} lo legge alla sua prossima azione con uno strumento',
   'chat.working': '{agent} sta lavorando',
   'chat.jump': 'Vai agli ultimi messaggi',
   'chat.needTerminal': 'Serve una risposta nel terminale',

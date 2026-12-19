@@ -173,6 +173,7 @@ const base: BaseDict = {
   'chat.newIn': 'New session in {folder}',
   'chat.newHint': 'Write the first message below: the session starts when you send it.',
   'chat.sending': 'Sending',
+  'chat.steerNote': 'Sent into the running turn: {agent} reads it at its next tool call',
   'chat.working': '{agent} is working',
   'chat.jump': 'Jump to the latest messages',
   'chat.needTerminal': 'An answer is needed in the terminal',
