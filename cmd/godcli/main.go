@@ -26,6 +26,7 @@ import (
 	"github.com/giorgiomanieri/godcli/internal/chat"
 	"github.com/giorgiomanieri/godcli/internal/config"
 	"github.com/giorgiomanieri/godcli/internal/desktop"
+	"github.com/giorgiomanieri/godcli/internal/envpath"
 	"github.com/giorgiomanieri/godcli/internal/hookcli"
 	"github.com/giorgiomanieri/godcli/internal/mcpbrowser"
 	"github.com/giorgiomanieri/godcli/internal/mcpsessions"
@@ -129,6 +130,7 @@ func restartArgs(app *desktopApp) []string {
 }
 
 func run(serverOnly, hidden bool) error {
+	envpath.Refresh()
 	cfg, err := config.Load()
 	if err != nil {
 		return err

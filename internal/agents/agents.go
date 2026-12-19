@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/giorgiomanieri/godcli/internal/envpath"
 )
 
 // Model is one model an agent can run, with its reasoning efforts.
@@ -102,6 +104,8 @@ func New() *Service {
 
 // List returns every agent.
 func (s *Service) List(ctx context.Context) []Agent {
+	// A CLI installed after GodCLI started, or a PATH edited since, is found too.
+	envpath.Refresh()
 	out := make([]Agent, len(Providers))
 	var wg sync.WaitGroup
 	for i, p := range Providers {
