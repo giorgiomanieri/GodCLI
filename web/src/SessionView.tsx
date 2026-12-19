@@ -4,6 +4,7 @@ import { hasSessions, loadSessions } from '@/catalog';
 import { useConversation } from '@/conversationState';
 import { Conversation } from '@/Conversation';
 import { openTerminalDialog } from '@/dialogs';
+import { t } from '@/i18n';
 import { useLinks } from '@/links';
 import { SessionHeader, type HeaderState } from '@/SessionHeader';
 import { setControls } from '@/store';
@@ -61,7 +62,7 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
   const openTerminal = (terminalId: string) => {
     const s = session();
     // A new session has no terminal view yet: its terminal opens in a dialog.
-    if (!s.id) return openTerminalDialog(terminalId, 'Terminale di ' + providerLabel[s.provider]);
+    if (!s.id) return openTerminalDialog(terminalId, t('term.titleOf', { agent: providerLabel[s.provider] }));
     rememberTerminal(s.provider, s.id, terminalId);
     setView('terminal');
   };

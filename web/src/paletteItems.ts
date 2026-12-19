@@ -1,3 +1,4 @@
+import { lang, LANGS, setLang, t } from '@/i18n';
 import { refreshCatalog } from '@/catalog';
 import { ago, folderName } from '@/format';
 import { fuzzy } from '@/fuzzy';
@@ -23,33 +24,36 @@ const TOGGLE_KEY = 'Ctrl+' + String.fromCharCode(96);
 /** The commands that fit what is on screen now. */
 export function actionItems(): PaletteItem[] {
   const s = session();
+  const act = t('palette.actions');
   const items: PaletteItem[] = [
-    { id: 'a:new', section: 'Azioni', label: 'Nuova sessione…', detail: 'scegli cartella e agente', icon: 'plus', shortcut: 'Ctrl+N', run: () => openPalette({ mode: 'new' }) },
+    { id: 'a:new', section: act, label: t('palette.newEllipsis'), detail: t('palette.newDetail'), icon: 'plus', shortcut: 'Ctrl+N', run: () => openPalette({ mode: 'new' }) },
   ];
   if (s) {
     for (const p of PROVIDERS)
-      items.push({ id: 'a:new-' + p, section: 'Azioni', label: 'Nuova sessione ' + providerLabel[p] + ' in ' + folderName(s.cwd), icon: 'plus', provider: p, run: () => startNew(s.cwd, p) });
+      items.push({ id: 'a:new-' + p, section: act, label: t('palette.newWithIn', { agent: providerLabel[p], folder: folderName(s.cwd) }), icon: 'plus', provider: p, run: () => startNew(s.cwd, p) });
   }
   if (s?.id) {
     const chat = view() === 'chat';
-    items.push({ id: 'a:view', section: 'Azioni', label: chat ? 'Apri il terminale della sessione' : 'Torna alla chat', icon: chat ? 'terminal' : 'chat', shortcut: TOGGLE_KEY, run: toggleView });
+    items.push({ id: 'a:view', section: act, label: chat ? t('palette.openTerminal') : t('common.backToChat'), icon: chat ? 'terminal' : 'chat', shortcut: TOGGLE_KEY, run: toggleView });
   }
   const ctl = controls();
-  if (ctl?.working) items.push({ id: 'a:stop', section: 'Azioni', label: 'Interrompi il turno in corso', icon: 'stop', shortcut: 'Esc', run: ctl.stop });
+  if (ctl?.working) items.push({ id: 'a:stop', section: act, label: t('common.stopTurn'), icon: 'stop', shortcut: 'Esc', run: ctl.stop });
   const key = activeKey();
   if (s && canClear(key))
-    items.push({ id: 'a:clear', section: 'Azioni', label: 'Azzera contesto', detail: 'Claude riparte da zero, nello stesso terminale', icon: 'eraser', shortcut: '/clear', run: () => requestClear(key) });
+    items.push({ id: 'a:clear', section: act, label: t('common.clearContext'), detail: t('palette.clearDetail'), icon: 'eraser', shortcut: '/clear', run: () => requestClear(key) });
   if (s && canSwitch(key))
-    items.push({ id: 'a:switch', section: 'Azioni', label: 'Passa a ' + providerLabel[otherProvider(s.provider)] + '…', detail: 'continua il lavoro con l’altro agente', icon: 'swap', run: () => requestSwitch(key) });
-  if (key && tabs().length) items.push({ id: 'a:close', section: 'Azioni', label: 'Chiudi scheda', icon: 'close', shortcut: 'Ctrl+W', run: () => closeTab(key) });
-  items.push({ id: 'a:agents', section: 'Azioni', label: 'Agenti e modelli', detail: 'versioni, aggiornamenti, modelli', icon: 'settings', run: openAgents });
-  if (s) items.push({ id: 'a:home', section: 'Azioni', label: 'Vai alla schermata iniziale', icon: 'home', run: goHome });
+    items.push({ id: 'a:switch', section: act, label: t('palette.switchTo', { agent: providerLabel[otherProvider(s.provider)] }), detail: t('palette.switchDetail'), icon: 'swap', run: () => requestSwitch(key) });
+  if (key && tabs().length) items.push({ id: 'a:close', section: act, label: t('palette.closeTab'), icon: 'close', shortcut: 'Ctrl+W', run: () => closeTab(key) });
+  items.push({ id: 'a:agents', section: act, label: t('common.agentsAndModels'), detail: t('palette.agentsDetail'), icon: 'settings', run: openAgents });
+  if (s) items.push({ id: 'a:home', section: act, label: t('palette.goHome'), icon: 'home', run: goHome });
   items.push(
-    { id: 'a:sidebar', section: 'Azioni', label: 'Mostra o nascondi progetti e sessioni', icon: 'sidebar', shortcut: 'Ctrl+B', run: toggleSidebar },
-    { id: 'a:refresh', section: 'Azioni', label: 'Aggiorna progetti e sessioni', icon: 'refresh', run: refreshCatalog },
-    { id: 'a:help', section: 'Azioni', label: 'Scorciatoie da tastiera', icon: 'keyboard', shortcut: '?', run: () => setHelp(true) },
-    { id: 'a:logout', section: 'Azioni', label: 'Esci', detail: 'chiude l’accesso a GodCLI', icon: 'logout', run: () => void logout() },
+    { id: 'a:sidebar', section: act, label: t('common.toggleSidebar'), icon: 'sidebar', shortcut: 'Ctrl+B', run: toggleSidebar },
+    { id: 'a:refresh', section: act, label: t('palette.refresh'), icon: 'refresh', run: refreshCatalog },
+    { id: 'a:help', section: act, label: t('common.shortcuts'), icon: 'keyboard', shortcut: '?', run: () => setHelp(true) },
+    { id: 'a:logout', section: act, label: t('sidebar.logout'), detail: t('palette.logoutDetail'), icon: 'logout', run: () => void logout() },
   );
+  for (const l of LANGS)
+    if (l.code !== lang()) items.push({ id: 'a:lang-' + l.code, section: act, label: t('palette.language', { name: l.name }), detail: t('palette.languageDetail'), icon: 'globe', run: () => setLang(l.code) });
   return items;
 }
 
@@ -66,7 +70,7 @@ export function sessionItems(list: Session[], section: string, select: (s: Sessi
 }
 
 export function projectItems(list: Project[]): PaletteItem[] {
-  return list.map((p) => ({ id: 'p:' + p.path, section: 'Progetti', label: p.name, detail: p.path, icon: 'folder', run: () => openPalette({ mode: 'project', path: p.path }) }));
+  return list.map((p) => ({ id: 'p:' + p.path, section: t('common.projects'), label: p.name, detail: p.path, icon: 'folder', run: () => openPalette({ mode: 'project', path: p.path }) }));
 }
 
 /** Items matching the query, best first; all of them, in order, without one. */

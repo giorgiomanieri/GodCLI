@@ -4,7 +4,9 @@ import { hasSessions, loadMany, loadSessions, projects, projectsError, sessionsO
 import { ago } from '@/format';
 import { openAgents } from '@/dialogs';
 import { fuzzy } from '@/fuzzy';
+import { t } from '@/i18n';
 import { Icon, Logo } from '@/icons';
+import { LanguageMenu } from '@/LanguageMenu';
 import { expandProject, goHome, isExpanded, logout, openPalette, selectSession, session, setHelp, startNew, toggleSidebar } from '@/store';
 import { attentionFor } from '@/terminals';
 import { PROVIDERS, providerLabel, type Project, type Session } from '@/types';
@@ -29,7 +31,7 @@ function SessionRow(props: { session: Session }) {
         <ProviderDot provider={props.session.provider} />
         <span class="ts-title">{props.session.title || props.session.id.slice(0, 8)}</span>
         <Show when={attentionFor(props.session.provider, props.session.id)}>
-          <span class="needs" title="Ti serve una risposta" />
+          <span class="needs" title={t('sidebar.needsReply')} />
         </Show>
         <span class="ts-ago">{ago(props.session.lastActivity)}</span>
       </button>
@@ -62,8 +64,8 @@ function ProjectRow(props: { project: Project; matches?: Session[] }) {
         </button>
         <button
           class="icon-btn row-action"
-          aria-label={'Nuova sessione in ' + props.project.name}
-          title="Nuova sessione in questa cartella"
+          aria-label={t('sidebar.newIn', { name: props.project.name })}
+          title={t('common.newInFolder')}
           aria-expanded={choosing()}
           onClick={() => setChoosing(!choosing())}
         >
@@ -71,7 +73,7 @@ function ProjectRow(props: { project: Project; matches?: Session[] }) {
         </button>
       </div>
       <Show when={choosing()}>
-        <div class="pick-provider" role="group" aria-label={'Nuova sessione in ' + props.project.name + ' con'}>
+        <div class="pick-provider" role="group" aria-label={t('sidebar.newInWith', { name: props.project.name })}>
           <For each={PROVIDERS}>
             {(p) => (
               <button
@@ -94,22 +96,22 @@ function ProjectRow(props: { project: Project; matches?: Session[] }) {
               <li>
                 <div class="tree-session active" aria-current="page">
                   <ProviderDot provider={d().provider} />
-                  <span class="ts-title">Nuova sessione</span>
+                  <span class="ts-title">{t('common.newSession')}</span>
                 </div>
               </li>
             )}
           </Show>
           <Show when={!loaded()}>
-            <li class="tree-note">Carico…</li>
+            <li class="tree-note">{t('common.loading')}</li>
           </Show>
           <Show when={loaded() && !list().length && !draft()}>
-            <li class="tree-note">Nessuna sessione</li>
+            <li class="tree-note">{t('sidebar.noSessions')}</li>
           </Show>
           <For each={visible()}>{(s) => <SessionRow session={s} />}</For>
           <Show when={!props.matches && !showAll() && list().length > LIMIT}>
             <li>
               <button class="tree-more" onClick={() => setShowAll(true)}>
-                Mostra altre {list().length - LIMIT}
+                {t('sidebar.showMore', { count: list().length - LIMIT })}
               </button>
             </li>
           </Show>
@@ -137,39 +139,39 @@ export function Sidebar() {
   return (
     <aside class="sidebar">
       <div class="side-top">
-        <button class="brand" onClick={goHome} title="Schermata iniziale">
+        <button class="brand" onClick={goHome} title={t('sidebar.home')}>
           <Logo size={22} />
           <span>GodCLI</span>
         </button>
-        <button class="icon-btn" onClick={toggleSidebar} aria-label="Nascondi progetti e sessioni" title="Nascondi (Ctrl+B)">
+        <button class="icon-btn" onClick={toggleSidebar} aria-label={t('sidebar.hide')} title={t('sidebar.hideTitle')}>
           <Icon name="sidebar" size={17} />
         </button>
       </div>
       <div class="side-actions">
         <button class="btn primary block new-btn" onClick={() => openPalette({ mode: 'new' })}>
           <Icon name="plus" />
-          <span class="grow">Nuova sessione</span>
+          <span class="grow">{t('common.newSession')}</span>
           <Kbd keys="Ctrl+N" />
         </button>
         <label class="search-box">
           <Icon name="search" size={15} />
           <input
             type="search"
-            placeholder="Filtra progetti e sessioni"
-            aria-label="Filtra progetti e sessioni"
+            placeholder={t('sidebar.filter')}
+            aria-label={t('sidebar.filter')}
             value={query()}
             onInput={(e) => setQuery(e.currentTarget.value)}
             onKeyDown={(e) => e.key === 'Escape' && query() && (e.preventDefault(), setQuery(''))}
           />
         </label>
       </div>
-      <nav class="tree" aria-label="Progetti e sessioni">
-        <div class="tree-label">Progetti</div>
-        <Show when={projects()} fallback={<p class="tree-note">Cerco i progetti…</p>}>
+      <nav class="tree" aria-label={t('sidebar.treeAria')}>
+        <div class="tree-label">{t('common.projects')}</div>
+        <Show when={projects()} fallback={<p class="tree-note">{t('sidebar.finding')}</p>}>
           <Show when={projectsError()}>
             <p class="tree-note error">{projectsError()}</p>
           </Show>
-          <Show when={rows().length} fallback={<p class="tree-note">{query().trim() ? 'Nessun risultato per “' + query().trim() + '”' : 'Nessun progetto trovato'}</p>}>
+          <Show when={rows().length} fallback={<p class="tree-note">{query().trim() ? t('sidebar.noMatch', { query: query().trim() }) : t('sidebar.noProjects')}</p>}>
             <ul>
               <For each={rows()}>{(r) => <ProjectRow project={r.project} matches={r.matches} />}</For>
             </ul>
@@ -177,18 +179,19 @@ export function Sidebar() {
         </Show>
       </nav>
       <div class="side-foot">
-        <button class="foot-btn" onClick={() => openPalette({ mode: 'all' })} title="Cerca sessioni, progetti e comandi">
+        <button class="foot-btn" onClick={() => openPalette({ mode: 'all' })} title={t('sidebar.commandsTitle')}>
           <Icon name="command" size={15} />
-          <span class="grow">Comandi</span>
+          <span class="grow">{t('common.commands')}</span>
           <Kbd keys="Ctrl+K" />
         </button>
-        <button class="icon-btn" onClick={openAgents} aria-label="Agenti e modelli" title="Agenti: versioni, aggiornamenti e modelli">
+        <button class="icon-btn" onClick={openAgents} aria-label={t('common.agentsAndModels')} title={t('sidebar.agentsTitle')}>
           <Icon name="settings" size={17} />
         </button>
-        <button class="icon-btn" onClick={() => setHelp(true)} aria-label="Scorciatoie da tastiera" title="Scorciatoie da tastiera (?)">
+        <button class="icon-btn" onClick={() => setHelp(true)} aria-label={t('common.shortcuts')} title={t('sidebar.shortcutsTitle')}>
           <Icon name="keyboard" size={17} />
         </button>
-        <button class="icon-btn" onClick={() => void logout()} aria-label="Esci" title="Esci">
+        <LanguageMenu />
+        <button class="icon-btn" onClick={() => void logout()} aria-label={t('sidebar.logout')} title={t('sidebar.logout')}>
           <Icon name="logout" size={17} />
         </button>
       </div>

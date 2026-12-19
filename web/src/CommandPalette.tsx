@@ -2,6 +2,7 @@ import { createEffect, createMemo, createSignal, For, on, onMount, Show } from '
 
 import { allSessions, loadMany, loadSessions, projects, recentSessions, sessionsOf } from '@/catalog';
 import { folderName } from '@/format';
+import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { actionItems, projectItems, rank, sessionItems, type PaletteItem } from '@/paletteItems';
 import { closePalette, lastProvider, openPalette, selectSession, startNew, type PaletteMode } from '@/store';
@@ -23,16 +24,16 @@ export function CommandPalette(props: { mode: PaletteMode }) {
   const items = createMemo((): PaletteItem[] => {
     const m = props.mode;
     if (m.mode === 'new') {
-      return (projects() ?? []).map((p) => ({ id: 'n:' + p.path, section: 'Cartelle recenti', label: p.name, detail: p.path, icon: 'folder', run: () => startNew(p.path, provider()) }));
+      return (projects() ?? []).map((p) => ({ id: 'n:' + p.path, section: t('palette.recentFolders'), label: p.name, detail: p.path, icon: 'folder', run: () => startNew(p.path, provider()) }));
     }
     if (m.mode === 'project') {
-      const actions: PaletteItem[] = PROVIDERS.map((p) => ({ id: 'pn:' + p, section: 'Azioni', label: 'Nuova sessione ' + providerLabel[p], icon: 'plus', provider: p, run: () => startNew(m.path, p) }));
-      return [...actions, ...sessionItems(sessionsOf(m.path), 'Sessioni', selectSession)];
+      const actions: PaletteItem[] = PROVIDERS.map((p) => ({ id: 'pn:' + p, section: t('palette.actions'), label: t('common.newAgent', { agent: providerLabel[p] }), icon: 'plus', provider: p, run: () => startNew(m.path, p) }));
+      return [...actions, ...sessionItems(sessionsOf(m.path), t('common.sessions'), selectSession)];
     }
     const searching = !!query().trim();
     return [
       ...actionItems(),
-      ...sessionItems(searching ? allSessions() : recentSessions(6), searching ? 'Sessioni' : 'Sessioni recenti', selectSession),
+      ...sessionItems(searching ? allSessions() : recentSessions(6), searching ? t('common.sessions') : t('common.recentSessions'), selectSession),
       ...projectItems(projects() ?? []),
     ];
   });
@@ -69,20 +70,20 @@ export function CommandPalette(props: { mode: PaletteMode }) {
 
   const placeholder = () => {
     const m = props.mode;
-    if (m.mode === 'new') return 'In quale cartella? Scrivi per filtrare…';
-    if (m.mode === 'project') return 'Sessioni e azioni del progetto…';
-    return 'Cerca sessioni, progetti e comandi…';
+    if (m.mode === 'new') return t('palette.phNew');
+    if (m.mode === 'project') return t('palette.phProject');
+    return t('palette.phAll');
   };
   const scope = () => {
     const m = props.mode;
-    if (m.mode === 'new') return 'Nuova sessione';
+    if (m.mode === 'new') return t('common.newSession');
     if (m.mode === 'project') return folderName(m.path);
     return '';
   };
   const showSections = () => !query().trim();
 
   return (
-    <Modal label="Comandi" class="palette" onClose={closePalette}>
+    <Modal label={t('common.commands')} class="palette" onClose={closePalette}>
       <div class="palette-head">
         <Show when={scope()} fallback={<Icon name="search" size={18} />}>
           <span class="palette-scope">{scope()}</span>
@@ -102,7 +103,7 @@ export function CommandPalette(props: { mode: PaletteMode }) {
           autocomplete="off"
         />
         <Show when={props.mode.mode === 'new'}>
-          <div class="seg" role="group" aria-label="Agente">
+          <div class="seg" role="group" aria-label={t('palette.agent')}>
             <For each={PROVIDERS}>
               {(p) => (
                 <button aria-pressed={provider() === p} onClick={() => setProvider(p)} tabIndex={-1}>
@@ -114,8 +115,8 @@ export function CommandPalette(props: { mode: PaletteMode }) {
           </div>
         </Show>
       </div>
-      <ul class="palette-list" id="palette-list" role="listbox" aria-label="Risultati" ref={list}>
-        <For each={shown()} fallback={<li class="palette-empty">Nessun risultato</li>}>
+      <ul class="palette-list" id="palette-list" role="listbox" aria-label={t('palette.results')} ref={list}>
+        <For each={shown()} fallback={<li class="palette-empty">{t('palette.empty')}</li>}>
           {(item, i) => (
             <>
               <Show when={showSections() && (i() === 0 || shown()[i() - 1]?.section !== item.section)}>
@@ -152,23 +153,23 @@ export function CommandPalette(props: { mode: PaletteMode }) {
       <footer class="palette-foot">
         <span>
           <Kbd keys="↑" />
-          <Kbd keys="↓" /> scegli
+          <Kbd keys="↓" /> {t('palette.choose')}
         </span>
         <span>
-          <Kbd keys="Invio" /> apri
+          <Kbd keys="Enter" /> {t('palette.open')}
         </span>
         <Show when={props.mode.mode === 'new'}>
           <span>
-            <Kbd keys="Tab" /> cambia agente
+            <Kbd keys="Tab" /> {t('palette.switchAgent')}
           </span>
         </Show>
         <Show when={props.mode.mode !== 'all'}>
           <span>
-            <Kbd keys="⌫" /> indietro
+            <Kbd keys="⌫" /> {t('palette.back')}
           </span>
         </Show>
         <span>
-          <Kbd keys="Esc" /> chiudi
+          <Kbd keys="Esc" /> {t('palette.close')}
         </span>
       </footer>
     </Modal>

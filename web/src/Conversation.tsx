@@ -7,6 +7,7 @@ import type { ConversationState } from '@/conversationState';
 import { canClear, requestClear, requestSwitch } from '@/dialogs';
 import { folderName } from '@/format';
 import { HandoffChip } from '@/HandoffChip';
+import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { MessageImages } from '@/MessageImages';
 import { MessageList } from '@/MessageList';
@@ -100,7 +101,7 @@ export function Conversation(props: {
         <div class="column messages">
           <Show when={c.hasMore()}>
             <button class="btn ghost older" disabled={c.loading()} onClick={older}>
-              Messaggi precedenti
+              {t('common.loadMore')}
             </button>
           </Show>
           <Show when={!c.hasMore()}>
@@ -109,8 +110,8 @@ export function Conversation(props: {
           <Show when={!props.session.id && !c.pending().length}>
             <div class="new-hero">
               <ProviderBadge provider={props.session.provider} />
-              <h2>Nuova sessione in {folderName(props.session.cwd)}</h2>
-              <p>Scrivi il primo messaggio qui sotto: la sessione parte quando lo invii.</p>
+              <h2>{t('chat.newIn', { folder: folderName(props.session.cwd) })}</h2>
+              <p>{t('chat.newHint')}</p>
               <p class="muted mono" title={props.session.cwd}>
                 {props.session.cwd}
               </p>
@@ -122,7 +123,7 @@ export function Conversation(props: {
               <>
                 <MessageImages images={m.images} align="end" />
                 <Show when={m.content}>
-                  <div class="msg user pending" title="Invio in corso">
+                  <div class="msg user pending" title={t('chat.sending')}>
                     {m.content}
                   </div>
                 </Show>
@@ -132,7 +133,8 @@ export function Conversation(props: {
           <Show when={c.activity().state === 'working'}>
             <div class="working" role="status">
               <span class="spinner" aria-hidden="true" />
-              {providerLabel[props.session.provider]} sta lavorando{c.activity().tool ? ' · ' + c.activity().tool : '…'}
+              {t('chat.working', { agent: providerLabel[props.session.provider] })}
+              {c.activity().tool ? ' · ' + c.activity().tool : '…'}
             </div>
           </Show>
           <LinksAfter links={props.links} cwd={props.session.cwd} />
@@ -146,8 +148,8 @@ export function Conversation(props: {
               setPinned(true);
               scrollToBottom();
             }}
-            aria-label="Vai agli ultimi messaggi"
-            title="Vai agli ultimi messaggi"
+            aria-label={t('chat.jump')}
+            title={t('chat.jump')}
           >
             <Icon name="arrowDown" />
           </button>
@@ -158,13 +160,13 @@ export function Conversation(props: {
               <div class="banner attention" role="alert">
                 <Icon name="terminal" size={18} />
                 <div class="banner-text">
-                  <strong>Serve una risposta nel terminale</strong>
-                  <span>{a().reason}. Rispondi lì, poi torna alla chat.</span>
+                  <strong>{t('chat.needTerminal')}</strong>
+                  <span>{t('chat.answerThere', { reason: a().reason })}</span>
                 </div>
                 <button class="btn primary" onClick={() => props.onOpenTerminal(a().terminalId)}>
-                  Apri terminale
+                  {t('chat.openTerminal')}
                 </button>
-                <button class="icon-btn" aria-label="Nascondi l’avviso" title="Nascondi" onClick={() => c.dismissAttention()}>
+                <button class="icon-btn" aria-label={t('chat.dismissNotice')} title={t('common.hide')} onClick={() => c.dismissAttention()}>
                   <Icon name="close" />
                 </button>
               </div>
@@ -174,7 +176,7 @@ export function Conversation(props: {
             <div class="banner error" role="alert">
               <Icon name="alert" size={18} />
               <span class="banner-text">{c.error()}</span>
-              <button class="icon-btn" aria-label="Chiudi l’errore" onClick={() => c.setError('')}>
+              <button class="icon-btn" aria-label={t('chat.dismissError')} onClick={() => c.setError('')}>
                 <Icon name="close" />
               </button>
             </div>

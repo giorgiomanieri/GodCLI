@@ -1,6 +1,7 @@
 import { createSignal } from 'solid-js';
 
 import { api } from '@/api';
+import { t } from '@/i18n';
 import type { Project, Session } from '@/types';
 
 const byRecent = <T extends { lastActivity: string }>(a: T, b: T) => Date.parse(b.lastActivity || '') - Date.parse(a.lastActivity || '') || 0;
@@ -24,7 +25,7 @@ export function loadProjects(): Promise<Project[]> {
       return sorted;
     })
     .catch((e: unknown) => {
-      setProjectsError(e instanceof Error ? e.message : 'Errore');
+      setProjectsError(e instanceof Error ? e.message : t('common.error'));
       setProjects((p) => p ?? []);
       return projects() ?? [];
     })

@@ -2,6 +2,7 @@ import { Show } from 'solid-js';
 
 import { folderName } from '@/format';
 import { HeaderMenu } from '@/HeaderMenu';
+import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { openPalette, sidebarHidden, toggleSidebar } from '@/store';
 import type { View } from '@/tabs';
@@ -15,10 +16,10 @@ export type HeaderState = { kind: 'new' } | { kind: 'idle' } | { kind: 'working'
 function StatePill(props: { state: HeaderState }) {
   const text = () => {
     const s = props.state;
-    if (s.kind === 'new') return 'Nuova';
-    if (s.kind === 'waiting') return 'Ti serve una risposta';
-    if (s.kind === 'working') return s.tool ? 'Al lavoro: ' + s.tool : 'Al lavoro';
-    return 'In attesa';
+    if (s.kind === 'new') return t('state.new');
+    if (s.kind === 'waiting') return t('state.waiting');
+    if (s.kind === 'working') return s.tool ? t('state.workingTool', { tool: s.tool }) : t('state.working');
+    return t('state.idle');
   };
   return (
     <span class={'pill ' + props.state.kind} role="status" aria-live="polite" title={text()}>
@@ -39,14 +40,14 @@ export function SessionHeader(props: {
   panelOpen: boolean;
   onSubagents: () => void;
 }) {
-  const title = () => (props.session.id ? sessionTitle(props.session) : 'Nuova sessione');
+  const title = () => (props.session.id ? sessionTitle(props.session) : t('common.newSession'));
   const view = () => props.view;
   const setView = (v: View) => props.onView(v);
   const canTerminal = () => !!props.session.id;
   return (
     <header class="session-head">
       <Show when={sidebarHidden()}>
-        <button class="icon-btn" onClick={toggleSidebar} aria-label="Mostra progetti e sessioni" title="Progetti e sessioni (Ctrl+B)">
+        <button class="icon-btn" onClick={toggleSidebar} aria-label={t('header.showSidebar')} title={t('header.showSidebarTitle')}>
           <Icon name="menu" size={18} />
         </button>
       </Show>
@@ -64,16 +65,16 @@ export function SessionHeader(props: {
             <span class="head-model">{props.session.model}</span>
           </Show>
           <Show when={props.subagents > 0}>
-            <button type="button" class="head-link" aria-pressed={props.panelOpen} onClick={() => props.onSubagents()} title="Mostra i sottoagenti nel pannello laterale">
+            <button type="button" class="head-link" aria-pressed={props.panelOpen} onClick={() => props.onSubagents()} title={t('header.subagentsTitle')}>
               <Icon name="bot" size={13} />
-              Sottoagenti ({props.subagents})
+              {t('header.subagents', { count: props.subagents })}
             </button>
           </Show>
         </div>
       </div>
       <StatePill state={props.state} />
-      <div class="seg" role="group" aria-label="Vista della sessione">
-        <button aria-pressed={view() === 'chat'} onClick={() => setView('chat')} title="Chat (Ctrl+`)">
+      <div class="seg" role="group" aria-label={t('header.viewAria')}>
+        <button aria-pressed={view() === 'chat'} onClick={() => setView('chat')} title={t('header.chatTitle')}>
           <Icon name="chat" size={15} />
           <span class="seg-label">Chat</span>
         </button>
@@ -81,14 +82,14 @@ export function SessionHeader(props: {
           aria-pressed={view() === 'terminal'}
           disabled={!canTerminal()}
           onClick={() => setView('terminal')}
-          title={canTerminal() ? 'Terminale della sessione (Ctrl+`, il tasto sotto Esc)' : 'Disponibile dopo il primo messaggio'}
+          title={canTerminal() ? t('header.terminalTitle') : t('header.terminalLater')}
         >
           <Icon name="terminal" size={15} />
-          <span class="seg-label">Terminale</span>
+          <span class="seg-label">{t('header.terminal')}</span>
         </button>
       </div>
       <HeaderMenu session={props.session} tabKey={props.tabKey} />
-      <button class="icon-btn" onClick={() => openPalette({ mode: 'all' })} aria-label="Comandi" title="Comandi e ricerca (Ctrl+K)">
+      <button class="icon-btn" onClick={() => openPalette({ mode: 'all' })} aria-label={t('common.commands')} title={t('header.commandsTitle')}>
         <Icon name="command" size={18} />
       </button>
     </header>

@@ -2,6 +2,7 @@ import { createSignal } from 'solid-js';
 
 import { api } from '@/api';
 import { errorText, isRecord } from '@/format';
+import { t, type Key } from '@/i18n';
 import type { AgentInfo, ModelChoice, ModelInfo, Provider } from '@/types';
 
 const [agents, setAgents] = createSignal<AgentInfo[]>();
@@ -37,10 +38,11 @@ export const agentFor = (p: Provider): AgentInfo | undefined => agents()?.find((
 export const modelInfo = (p: Provider, id: string): ModelInfo | undefined => agentFor(p)?.models.find((m) => m.id === id);
 export const modelLabel = (p: Provider, id: string): string => modelInfo(p, id)?.label || id;
 
-const EFFORTS: Record<string, string> = { none: 'Nessuno', minimal: 'Minimo', low: 'Basso', medium: 'Medio', high: 'Alto', xhigh: 'Molto alto', max: 'Massimo' };
-export const effortLabel = (e: string): string => EFFORTS[e] ?? e;
+const EFFORTS: Record<string, Key> = { none: 'effort.none', minimal: 'effort.minimal', low: 'effort.low', medium: 'effort.medium', high: 'effort.high', xhigh: 'effort.xhigh', max: 'effort.max' };
+export const effortLabel = (e: string): string => (EFFORTS[e] ? t(EFFORTS[e]) : e);
 
 const CHOICE_KEY = 'godcli.model.';
+const EFFORT_KEY = 'godcli.efforts.';
 
 function readChoice(p: Provider): ModelChoice | undefined {
   try {
@@ -52,7 +54,19 @@ function readChoice(p: Provider): ModelChoice | undefined {
   return undefined;
 }
 
+/** The efforts the user picked, per agent and model: a model without one starts at its own default. */
+function readEfforts(p: Provider): Record<string, string> {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(EFFORT_KEY + p) ?? 'null');
+    if (isRecord(raw)) return Object.fromEntries(Object.entries(raw).filter((e): e is [string, string] => typeof e[1] === 'string'));
+  } catch {
+    // ignored: no choice yet
+  }
+  return {};
+}
+
 const [choices, setChoices] = createSignal<Partial<Record<Provider, ModelChoice>>>({ claude: readChoice('claude'), codex: readChoice('codex') });
+const [efforts, setEfforts] = createSignal<Record<Provider, Record<string, string>>>({ claude: readEfforts('claude'), codex: readEfforts('codex') });
 
 /** A model and effort the agent offers: the given ones when valid, else its defaults. */
 export function validChoice(p: Provider, wanted: ModelChoice | undefined): ModelChoice {
@@ -64,16 +78,29 @@ export function validChoice(p: Provider, wanted: ModelChoice | undefined): Model
   return { model: model.id, effort };
 }
 
-/** The last model and effort chosen for an agent, checked against what it offers. */
-export const modelChoice = (p: Provider): ModelChoice => validChoice(p, choices()[p]);
+/** A model with the effort the user picked for it, else the model's default effort. */
+export const choiceFor = (p: Provider, model: string): ModelChoice => validChoice(p, { model, effort: efforts()[p][model] ?? '' });
 
-export function setModelChoice(p: Provider, choice: ModelChoice) {
+/** The last model chosen for an agent, with its effort, checked against what the agent offers. */
+export const modelChoice = (p: Provider): ModelChoice => choiceFor(p, choices()[p]?.model ?? '');
+
+/** The model to start the agent with; its effort stays the one picked for it, or its default. */
+export function setModel(p: Provider, model: string) {
+  const choice = { model, effort: choiceFor(p, model).effort };
   setChoices((prev) => ({ ...prev, [p]: choice }));
   localStorage.setItem(CHOICE_KEY + p, JSON.stringify(choice));
 }
 
+/** The effort the user picked for one model. */
+export function setEffort(p: Provider, model: string, effort: string) {
+  const next = { ...efforts()[p], [model]: effort };
+  setEfforts((prev) => ({ ...prev, [p]: next }));
+  localStorage.setItem(EFFORT_KEY + p, JSON.stringify(next));
+  setModel(p, model);
+}
+
 /** "Opus 5.5 · Alto", or the agent's default when nothing is known. */
 export function choiceText(p: Provider, c: ModelChoice | undefined): string {
-  if (!c?.model) return 'Modello predefinito';
+  if (!c?.model) return t('picker.defaultModel');
   return modelLabel(p, c.model) + (c.effort ? ' · ' + effortLabel(c.effort) : '');
 }

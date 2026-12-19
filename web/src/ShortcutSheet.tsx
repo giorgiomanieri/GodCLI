@@ -1,44 +1,45 @@
 import { For } from 'solid-js';
 
+import { t, type Key } from '@/i18n';
 import { Icon } from '@/icons';
 import { setHelp } from '@/store';
 import { Kbd, Modal } from '@/ui';
 
-const GROUPS: [string, [string, string][]][] = [
+const GROUPS: [Key, [string, Key][]][] = [
   [
-    'Generale',
+    'sheet.general',
     [
-      ['Ctrl+K', 'Cerca sessioni, progetti e comandi'],
-      ['Ctrl+N', 'Nuova sessione'],
-      ['Ctrl+B', 'Mostra o nascondi progetti e sessioni'],
-      ['?', 'Questa guida'],
+      ['Ctrl+K', 'common.searchAll'],
+      ['Ctrl+N', 'common.newSession'],
+      ['Ctrl+B', 'common.toggleSidebar'],
+      ['?', 'sheet.thisGuide'],
     ],
   ],
   [
-    'Schede',
+    'sheet.tabs',
     [
-      ['Ctrl+Tab', 'Scheda successiva (Ctrl+Maiusc+Tab: precedente)'],
-      ['Ctrl+1', 'Vai alla scheda 1…8 (Ctrl+9: l’ultima)'],
-      ['Ctrl+W', 'Chiudi la scheda (anche clic centrale)'],
+      ['Ctrl+Tab', 'sheet.nextTab'],
+      ['Ctrl+1', 'sheet.goTab'],
+      ['Ctrl+W', 'sheet.closeTab'],
     ],
   ],
   [
-    'Sessione',
+    'sheet.session',
     [
-      ['Ctrl+`', 'Passa da chat a terminale e ritorno (il tasto sotto Esc)'],
-      ['Invio', 'Invia il messaggio'],
-      ['Maiusc+Invio', 'A capo, continuando gli elenchi'],
-      ['Esc', 'Interrompi il turno in corso'],
-      ['Ctrl+V', 'Incolla un’immagine nel messaggio'],
-      ['/clear', 'Azzera il contesto (Claude)'],
+      ['Ctrl+`', 'sheet.toggleView'],
+      ['Enter', 'sheet.send'],
+      ['Shift+Enter', 'sheet.newline'],
+      ['Esc', 'common.stopTurn'],
+      ['Ctrl+V', 'sheet.pasteImage'],
+      ['/clear', 'sheet.clearCmd'],
     ],
   ],
   [
-    'Richieste e domande',
+    'sheet.requests',
     [
-      ['Invio', 'Consenti, invia le risposte o approva il piano'],
-      ['Esc', 'Nega, annulla o rifiuta'],
-      ['1-9', 'Scegli un’opzione della domanda'],
+      ['Enter', 'sheet.allow'],
+      ['Esc', 'sheet.deny'],
+      ['1-9', 'sheet.option'],
     ],
   ],
 ];
@@ -46,17 +47,17 @@ const GROUPS: [string, [string, string][]][] = [
 /** "?": every shortcut on one sheet. */
 export function ShortcutSheet() {
   return (
-    <Modal label="Scorciatoie da tastiera" class="sheet" onClose={() => setHelp(false)}>
+    <Modal label={t('common.shortcuts')} class="sheet" onClose={() => setHelp(false)}>
       <header class="sheet-head">
-        <h2>Scorciatoie da tastiera</h2>
-        <button class="icon-btn" onClick={() => setHelp(false)} aria-label="Chiudi">
+        <h2>{t('common.shortcuts')}</h2>
+        <button class="icon-btn" onClick={() => setHelp(false)} aria-label={t('common.close')}>
           <Icon name="close" />
         </button>
       </header>
       <For each={GROUPS}>
         {([title, rows]) => (
           <section class="sheet-group">
-            <h3>{title}</h3>
+            <h3>{t(title)}</h3>
             <dl>
               <For each={rows}>
                 {([keys, text]) => (
@@ -64,7 +65,7 @@ export function ShortcutSheet() {
                     <dt>
                       <Kbd keys={keys} />
                     </dt>
-                    <dd>{text}</dd>
+                    <dd>{t(text)}</dd>
                   </div>
                 )}
               </For>

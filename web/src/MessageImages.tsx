@@ -1,6 +1,7 @@
 import { For, Show } from 'solid-js';
 
 import { openImage } from '@/dialogs';
+import { t } from '@/i18n';
 import type { MessageImage } from '@/types';
 
 /** The address of a message image: its URL, or its data inline. */
@@ -18,7 +19,7 @@ export function MessageImages(props: { images: MessageImage[] | undefined; align
       <div class="msg-images" classList={{ end: props.align === 'end' }}>
         <For each={list()}>
           {(img, i) => (
-            <button type="button" class="thumb" onClick={() => openImage(imageSrc(img), 'Immagine ' + (i() + 1))} aria-label={'Ingrandisci l’immagine ' + (i() + 1)}>
+            <button type="button" class="thumb" onClick={() => openImage(imageSrc(img), t('img.alt', { n: i() + 1 }))} aria-label={t('img.enlarge', { n: i() + 1 })}>
               <img src={imageSrc(img)} alt="" loading="lazy" />
             </button>
           )}

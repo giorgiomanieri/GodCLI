@@ -1,9 +1,10 @@
 import { createSignal, For, onCleanup, Show } from 'solid-js';
 
 import { api } from '@/api';
-import { effortLabel, modelInfo, modelLabel, setModelChoice } from '@/agents';
+import { effortLabel, modelInfo, modelLabel, setEffort as saveEffort, setModel } from '@/agents';
 import { closeDialog } from '@/dialogs';
 import { errorText } from '@/format';
+import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { tabByKey, updateTab } from '@/tabs';
 import { providerLabel, type ModelChoice, type Provider, type SwitchMode, type SwitchResult } from '@/types';
@@ -47,8 +48,11 @@ export function SwitchDialog(props: { tabKey: string; to: Provider; choice: Mode
         signal: ctl.signal,
         json: { provider: from.provider, sessionId: from.id, toProvider: props.to, mode, cwd: from.cwd },
       });
-      const choice = { model: props.choice.model, effort: effort() };
-      if (choice.model) setModelChoice(props.to, choice);
+      const { model } = props.choice;
+      if (model) {
+        if (effort() !== props.choice.effort) saveEffort(props.to, model, effort());
+        else setModel(props.to, model);
+      }
       updateTab(props.tabKey, {
         session: { provider: props.to, id: '', title: '', cwd: from.cwd, model: '', firstTimestamp: '', lastActivity: '' },
         view: 'chat',
@@ -70,21 +74,21 @@ export function SwitchDialog(props: { tabKey: string; to: Provider; choice: Mode
   const efforts = () => modelInfo(props.to, props.choice.model)?.efforts ?? [];
 
   return (
-    <Modal label={'Passa a ' + providerLabel[props.to]} class="dialog switch" onClose={() => (stop(), closeDialog())}>
+    <Modal label={t('common.switchTo', { agent: providerLabel[props.to] })} class="dialog switch" onClose={() => (stop(), closeDialog())}>
       <header class="dialog-head">
         <span class={'dialog-icon ' + props.to}>
           <Icon name="swap" size={18} />
         </span>
         <div>
-          <h2>Passa a {providerLabel[props.to]}</h2>
+          <h2>{t('common.switchTo', { agent: providerLabel[props.to] })}</h2>
           <p class="muted">
-            {props.choice.model ? modelLabel(props.to, props.choice.model) : 'Modello predefinito'} · stessa cartella, nuova conversazione
+            {t('switch.sub', { model: props.choice.model ? modelLabel(props.to, props.choice.model) : t('picker.defaultModel') })}
           </p>
         </div>
       </header>
       <Show when={efforts().length > 1 && !waiting()}>
-        <div class="dialog-row" role="group" aria-label="Ragionamento">
-          <span class="field-hint">Ragionamento</span>
+        <div class="dialog-row" role="group" aria-label={t('common.reasoning')}>
+          <span class="field-hint">{t('common.reasoning')}</span>
           <div class="seg small">
             <For each={efforts()}>
               {(e) => (
@@ -103,15 +107,15 @@ export function SwitchDialog(props: { tabKey: string; to: Provider; choice: Mode
             <button type="button" class="choice" onClick={() => void start('handoff')}>
               <Icon name="edit" size={18} />
               <span>
-                <strong>Il vecchio agente scrive il passaggio di consegne</strong>
-                <small>{from ? providerLabel[from.provider] : 'L’agente'} riassume il lavoro per {providerLabel[props.to]}. Richiede 1-3 minuti.</small>
+                <strong>{t('switch.handoffTitle')}</strong>
+                <small>{t('switch.handoffDesc', { from: from ? providerLabel[from.provider] : t('switch.theAgent'), to: providerLabel[props.to] })}</small>
               </span>
             </button>
             <button type="button" class="choice" onClick={() => void start('transcript')}>
               <Icon name="file" size={18} />
               <span>
-                <strong>Il nuovo agente legge la conversazione</strong>
-                <small>Immediato: {providerLabel[props.to]} riceve il percorso della vecchia trascrizione. Usalo se i token sono finiti.</small>
+                <strong>{t('switch.readTitle')}</strong>
+                <small>{t('switch.readDesc', { to: providerLabel[props.to] })}</small>
               </span>
             </button>
           </div>
@@ -120,7 +124,7 @@ export function SwitchDialog(props: { tabKey: string; to: Provider; choice: Mode
         <div class="progress" role="status" aria-live="polite">
           <span class="spinner" aria-hidden="true" />
           <span class="grow">
-            {waiting() === 'handoff' ? (from ? providerLabel[from.provider] : 'L’agente') + ' sta scrivendo il passaggio di consegne…' : 'Preparo il passaggio…'}
+            {waiting() === 'handoff' ? t('switch.writing', { agent: from ? providerLabel[from.provider] : t('switch.theAgent') }) : t('switch.preparing')}
           </span>
           <span class="mono">{clock(seconds())}</span>
         </div>
@@ -133,7 +137,7 @@ export function SwitchDialog(props: { tabKey: string; to: Provider; choice: Mode
       </Show>
       <footer class="dialog-foot">
         <button type="button" class="btn" onClick={cancel}>
-          Annulla
+          {t('common.cancel')}
         </button>
       </footer>
     </Modal>

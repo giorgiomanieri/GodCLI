@@ -1,6 +1,7 @@
 import { createContext, createSignal, For, Index, Match, onCleanup, Show, Switch, useContext } from 'solid-js';
 
 import { isEditable } from '@/format';
+import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { renderMarkdown } from '@/markdown';
 import { toolIcon } from '@/tools';
@@ -87,9 +88,9 @@ function GenericPermission(props: { request: PermissionRequest; busy: boolean; r
           <Icon name={toolIcon(props.request.toolName)} />
         </span>
         <div class="card-heading">
-          <span class="card-kicker">Permesso richiesto</span>
+          <span class="card-kicker">{t('perm.kicker')}</span>
           <span class="card-title">
-            {providerLabel[props.request.provider]} vuole usare <strong>{props.request.toolName}</strong>
+            {t('perm.wants', { agent: providerLabel[props.request.provider] })} <strong>{props.request.toolName}</strong>
           </span>
         </div>
       </header>
@@ -97,26 +98,26 @@ function GenericPermission(props: { request: PermissionRequest; busy: boolean; r
         <pre class="code-block">{summary()}</pre>
       </Show>
       <details class="card-details">
-        <summary>Tutti i dettagli</summary>
+        <summary>{t('perm.details')}</summary>
         <pre class="code-block">{JSON.stringify(props.request.input, null, 2)}</pre>
       </details>
       <div class="card-actions">
         <button class="btn primary" disabled={props.busy} onClick={allow}>
-          Consenti <Kbd keys="Invio" />
+          {t('perm.allow')} <Kbd keys="Enter" />
         </button>
-        <button class="btn" disabled={props.busy} onClick={() => props.respond({ allow: true, alwaysAllow: true })} title="Non chiedere più per questo strumento">
-          Consenti sempre
+        <button class="btn" disabled={props.busy} onClick={() => props.respond({ allow: true, alwaysAllow: true })} title={t('perm.alwaysTitle')}>
+          {t('perm.always')}
         </button>
         <input
           class="input grow"
           type="text"
-          placeholder="Motivo se neghi (facoltativo)"
-          aria-label="Motivo se neghi"
+          placeholder={t('perm.reasonPh')}
+          aria-label={t('perm.reasonAria')}
           value={message()}
           onInput={(e) => setMessage(e.currentTarget.value)}
         />
         <button class="btn danger" disabled={props.busy} onClick={deny}>
-          Nega <Kbd keys="Esc" />
+          {t('perm.deny')} <Kbd keys="Esc" />
         </button>
       </div>
     </>
@@ -142,7 +143,7 @@ function QuestionBlock(props: {
         </Show>
         {props.question.question}
         <Show when={props.question.multiSelect}>
-          <span class="muted"> · scelta multipla</span>
+          <span class="muted"> · {t('perm.multi')}</span>
         </Show>
       </legend>
       <div class="options">
@@ -166,7 +167,7 @@ function QuestionBlock(props: {
             <kbd class="option-num">{props.question.options.length + 1}</kbd>
           </Show>
           <span class="option-text">
-            <span class="option-label">Altro…</span>
+            <span class="option-label">{t('perm.other')}</span>
           </span>
         </button>
       </div>
@@ -174,8 +175,8 @@ function QuestionBlock(props: {
         <input
           class="input"
           type="text"
-          placeholder="La tua risposta"
-          aria-label="La tua risposta"
+          placeholder={t('perm.yourAnswer')}
+          aria-label={t('perm.yourAnswer')}
           ref={(el) => queueMicrotask(() => el.focus())}
           value={props.other ?? ''}
           onInput={(e) => props.onOther(e.currentTarget.value)}
@@ -226,7 +227,7 @@ function QuestionPermission(props: { request: PermissionRequest; busy: boolean; 
     questions().forEach((q, i) => (answers[q.question] = answerOf(i)));
     props.respond({ allow: true, updatedInput: { ...props.request.input, answers } });
   };
-  const cancel = () => !props.busy && props.respond({ allow: false, message: "L'utente non ha voluto rispondere." });
+  const cancel = () => !props.busy && props.respond({ allow: false, message: t('perm.declined') });
 
   useCardKeys({
     enter: submit,
@@ -247,8 +248,8 @@ function QuestionPermission(props: { request: PermissionRequest; busy: boolean; 
           <Icon name="chat" />
         </span>
         <div class="card-heading">
-          <span class="card-kicker">Domanda</span>
-          <span class="card-title">{providerLabel[props.request.provider]} ti chiede di scegliere</span>
+          <span class="card-kicker">{t('perm.question')}</span>
+          <span class="card-title">{t('perm.asks', { agent: providerLabel[props.request.provider] })}</span>
         </div>
       </header>
       <Index each={questions()}>
@@ -267,13 +268,13 @@ function QuestionPermission(props: { request: PermissionRequest; busy: boolean; 
       </Index>
       <div class="card-actions">
         <button class="btn primary" disabled={props.busy || !ready()} onClick={submit}>
-          Invia risposte <Kbd keys="Invio" />
+          {t('perm.sendAnswers')} <Kbd keys="Enter" />
         </button>
         <button class="btn" disabled={props.busy} onClick={cancel}>
-          Annulla <Kbd keys="Esc" />
+          {t('common.cancel')} <Kbd keys="Esc" />
         </button>
         <span class="card-hint">
-          <Kbd keys="1-9" /> sceglie un’opzione
+          <Kbd keys="1-9" /> {t('perm.pickHint')}
         </span>
       </div>
     </>
@@ -283,7 +284,7 @@ function QuestionPermission(props: { request: PermissionRequest; busy: boolean; 
 function PlanPermission(props: { request: PermissionRequest; busy: boolean; respond: Respond }) {
   const [feedback, setFeedback] = createSignal('');
   const approve = () => !props.busy && props.respond({ allow: true });
-  const reject = () => !props.busy && props.respond({ allow: false, message: feedback().trim() || "L'utente ha rifiutato il piano." });
+  const reject = () => !props.busy && props.respond({ allow: false, message: feedback().trim() || t('perm.planRejected') });
   useCardKeys({ enter: approve, escape: reject });
   return (
     <>
@@ -292,8 +293,8 @@ function PlanPermission(props: { request: PermissionRequest; busy: boolean; resp
           <Icon name="list" />
         </span>
         <div class="card-heading">
-          <span class="card-kicker">Piano proposto</span>
-          <span class="card-title">Approvi questo piano?</span>
+          <span class="card-kicker">{t('perm.planKicker')}</span>
+          <span class="card-title">{t('perm.planQuestion')}</span>
         </div>
       </header>
       {/* sanitized by DOMPurify in renderMarkdown */}
@@ -301,17 +302,17 @@ function PlanPermission(props: { request: PermissionRequest; busy: boolean; resp
       <textarea
         class="input"
         rows={2}
-        placeholder="Commento per chiedere modifiche (facoltativo)"
-        aria-label="Commento sul piano"
+        placeholder={t('perm.planCommentPh')}
+        aria-label={t('perm.planCommentAria')}
         value={feedback()}
         onInput={(e) => setFeedback(e.currentTarget.value)}
       />
       <div class="card-actions">
         <button class="btn primary" disabled={props.busy} onClick={approve}>
-          Approva <Kbd keys="Invio" />
+          {t('perm.approve')} <Kbd keys="Enter" />
         </button>
         <button class="btn danger" disabled={props.busy} onClick={reject}>
-          {feedback().trim() ? 'Rifiuta con commento' : 'Rifiuta'} <Kbd keys="Esc" />
+          {feedback().trim() ? t('perm.rejectWith') : t('perm.reject')} <Kbd keys="Esc" />
         </button>
       </div>
     </>
@@ -328,13 +329,13 @@ export function PermissionCard(props: { request: PermissionRequest; onRespond: (
     try {
       await props.onRespond(answer);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Risposta non inviata');
+      setError(e instanceof Error ? e.message : t('perm.notSent'));
     } finally {
       setBusy(false);
     }
   };
   return (
-    <section class="card" aria-label={'Richiesta: ' + props.request.toolName}>
+    <section class="card" aria-label={t('perm.requestAria', { tool: props.request.toolName })}>
       <Switch fallback={<GenericPermission request={props.request} busy={busy()} respond={respond} />}>
         <Match when={props.request.toolName === 'AskUserQuestion'}>
           <QuestionPermission request={props.request} busy={busy()} respond={respond} />
@@ -362,7 +363,7 @@ export function PermissionDock(props: { requests: PermissionRequest[]; active?: 
           <PermissionCard request={first} onRespond={(a) => props.onRespond(first, a)} />
           <Show when={props.requests.length > 1}>
             <p class="dock-more">
-              {props.requests.length - 1 === 1 ? 'Un’altra richiesta in coda' : 'Altre ' + (props.requests.length - 1) + ' richieste in coda'}
+              {t('perm.queued', { count: props.requests.length - 1 })}
             </p>
           </Show>
         </div>

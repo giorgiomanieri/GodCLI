@@ -19,8 +19,8 @@ The full list of features to match is in [SPEC.md](SPEC.md).
 | Phase | Content | State |
 |---|---|---|
 | 0 | Repository, build, window, health check | done |
-| 1 | Login, projects and sessions from ~/.claude and ~/.codex, transcripts by page, chat over the real `claude` terminal, permission and question cards | to do |
-| 2 | Codex, agent switch with handoff, /clear, session tabs, subagents, images, updates, 5 languages | to do |
+| 1 | Login, projects and sessions from ~/.claude and ~/.codex, transcripts by page, chat over the real `claude` terminal, permission and question cards | done |
+| 2 | Codex, agent switch with handoff, /clear, session tabs, subagents, images, updates, 5 languages | done |
 | 3 | Android app, Cloudflare tunnel, phone notifications, mods, usage, Code Mode | to do |
 
 ## Budgets checked on every release

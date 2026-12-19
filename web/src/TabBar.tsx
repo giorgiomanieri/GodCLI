@@ -1,5 +1,6 @@
 import { For, Show } from 'solid-js';
 
+import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { openPalette } from '@/store';
 import { activeKey, closeTab, focusTab, tabByKey, tabKeys, tabStatus, type TabStatus } from '@/tabs';
@@ -7,8 +8,6 @@ import { attentionFor } from '@/terminals';
 import { sessionTitle } from '@/titles';
 import { providerLabel } from '@/types';
 import { ProviderDot } from '@/ui';
-
-const STATUS_TEXT: Record<TabStatus, string> = { idle: '', working: 'al lavoro', waiting: 'ti serve una risposta' };
 
 function TabItem(props: { tabKey: string; index: number }) {
   const tab = () => tabByKey(props.tabKey);
@@ -24,14 +23,15 @@ function TabItem(props: { tabKey: string; index: number }) {
     return tabStatus(props.tabKey) ?? 'idle';
   };
   const label = () => {
-    const t = tab();
-    const extra = STATUS_TEXT[status()];
-    return title() + (t ? ', ' + providerLabel[t.session.provider] : '') + (extra ? ', ' + extra : '');
+    const tb = tab();
+    const s = status();
+    const extra = s === 'working' ? t('tabs.working') : s === 'waiting' ? t('tabs.waiting') : '';
+    return title() + (tb ? ', ' + providerLabel[tb.session.provider] : '') + (extra ? ', ' + extra : '');
   };
-  const hint = () => (props.index < 9 ? ' (Ctrl+' + (props.index + 1) + ')' : '');
+  const hint = () => (props.index < 9 ? ' (' + t('key.ctrl') + '+' + (props.index + 1) + ')' : '');
   return (
     <Show when={tab()}>
-      {(t) => (
+      {(tb) => (
         <div class="tab" classList={{ active: active() }}>
           <button
             type="button"
@@ -41,12 +41,12 @@ function TabItem(props: { tabKey: string; index: number }) {
             aria-selected={active()}
             aria-label={label()}
             tabIndex={active() || (!activeKey() && props.index === 0) ? 0 : -1}
-            title={t().session.cwd + hint()}
+            title={tb().session.cwd + hint()}
             onClick={() => focusTab(props.tabKey)}
             onMouseDown={(e) => e.button === 1 && e.preventDefault()}
             onAuxClick={(e) => e.button === 1 && closeTab(props.tabKey)}
           >
-            <ProviderDot provider={t().session.provider} />
+            <ProviderDot provider={tb().session.provider} />
             <span class="tab-title">{title()}</span>
             <Show when={status() !== 'idle'}>
               <span class={'tab-status ' + status()} aria-hidden="true" />
@@ -56,8 +56,8 @@ function TabItem(props: { tabKey: string; index: number }) {
             type="button"
             class="tab-close"
             tabIndex={-1}
-            aria-label={'Chiudi ' + title()}
-            title="Chiudi (Ctrl+W, clic centrale)"
+            aria-label={t('tabs.close', { title: title() })}
+            title={t('tabs.closeTitle')}
             onClick={() => closeTab(props.tabKey)}
             onAuxClick={(e) => e.button === 1 && closeTab(props.tabKey)}
           >
@@ -94,10 +94,10 @@ export function TabBar() {
   };
   return (
     <div class="tabbar">
-      <div class="tabs" role="tablist" aria-label="Conversazioni aperte" ref={bar} onKeyDown={onKeyDown}>
+      <div class="tabs" role="tablist" aria-label={t('tabs.aria')} ref={bar} onKeyDown={onKeyDown}>
         <For each={tabKeys()}>{(key, i) => <TabItem tabKey={key} index={i()} />}</For>
       </div>
-      <button type="button" class="icon-btn tab-new" onClick={() => openPalette({ mode: 'new' })} aria-label="Nuova sessione" title="Nuova sessione (Ctrl+N)">
+      <button type="button" class="icon-btn tab-new" onClick={() => openPalette({ mode: 'new' })} aria-label={t('common.newSession')} title={t('tabs.newTitle')}>
         <Icon name="plus" size={16} />
       </button>
     </div>

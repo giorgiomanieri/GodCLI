@@ -2,6 +2,7 @@ import { createSignal, onCleanup } from 'solid-js';
 
 import { upload } from '@/api';
 import { errorText } from '@/format';
+import { t } from '@/i18n';
 import type { Asset } from '@/types';
 
 export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
@@ -23,14 +24,14 @@ export function useAttachments() {
     setNotice('');
     for (const f of files) {
       if (!IMAGE_TYPES.includes(f.type)) {
-        setNotice(f.name + ': solo immagini PNG, JPEG, WebP o GIF.');
+        setNotice(t('att.imageOnly', { name: f.name }));
         continue;
       }
       if (f.size > MAX_BYTES) {
-        setNotice(f.name + ': supera i 10 MB.');
+        setNotice(t('att.tooBig', { name: f.name }));
         continue;
       }
-      const item: Attachment = { id: ++nextId, name: f.name || 'immagine', preview: URL.createObjectURL(f) };
+      const item: Attachment = { id: ++nextId, name: f.name || t('att.image'), preview: URL.createObjectURL(f) };
       setItems((list) => [...list, item]);
       upload<Asset>('/assets', f)
         .then((asset) => patch(item.id, { asset }))

@@ -4,6 +4,7 @@ import { agents, agentsError, agentsLoading, effortLabel, loadAgents } from '@/a
 import { api } from '@/api';
 import { closeDialog } from '@/dialogs';
 import { errorText } from '@/format';
+import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { providerLabel, type AgentInfo, type Provider } from '@/types';
 import { Modal, ProviderBadge } from '@/ui';
@@ -17,18 +18,18 @@ function AgentCard(props: { agent: AgentInfo; updating: boolean; onUpdate: () =>
       <header class="agent-head">
         <ProviderBadge provider={a().provider} />
         <span class="agent-version grow">
-          <Show when={a().installed} fallback={<span class="muted">Non installato</span>}>
+          <Show when={a().installed} fallback={<span class="muted">{t('agents.notInstalled')}</span>}>
             <span class="mono">{a().version || '?'}</span>
             <Show when={a().latest}>
-              <span class="muted"> · ultima {a().latest}</span>
+              <span class="muted"> · {t('agents.latest', { version: a().latest })}</span>
             </Show>
           </Show>
         </span>
         <Show when={a().updateAvailable}>
-          <span class="chip">Aggiornamento disponibile</span>
+          <span class="chip">{t('agents.updateAvailable')}</span>
         </Show>
         <button type="button" class="btn sm" classList={{ primary: a().updateAvailable }} disabled={props.updating} onClick={() => props.onUpdate()}>
-          <Icon name="download" size={14} /> {a().installed ? 'Aggiorna' : 'Installa'}
+          <Icon name="download" size={14} /> {a().installed ? t('agents.update') : t('agents.install')}
         </button>
       </header>
       <Show when={a().models.length}>
@@ -39,7 +40,7 @@ function AgentCard(props: { agent: AgentInfo; updating: boolean; onUpdate: () =>
                 <span class="model-name">{m.label || m.id}</span>
                 <span class="mono muted">{m.id}</span>
                 <Show when={m.id === a().defaultModel}>
-                  <span class="chip">predefinito</span>
+                  <span class="chip">{t('common.default')}</span>
                 </Show>
                 <span class="model-efforts">{m.efforts.map((e) => (e === m.defaultEffort ? effortLabel(e) + '*' : effortLabel(e))).join(' · ')}</span>
               </li>
@@ -71,25 +72,25 @@ export function AgentsPanel() {
     }
   };
   const onClosed = (reason: string) => {
-    const t = terminal();
-    if (t) setTerminal({ ...t, done: reason || 'Aggiornamento terminato.' });
+    const current = terminal();
+    if (current) setTerminal({ ...current, done: reason || t('agents.updateDone') });
     void loadAgents(true);
   };
 
   return (
-    <Modal label="Agenti" class="dialog agents" onClose={closeDialog}>
+    <Modal label={t('agents.title')} class="dialog agents" onClose={closeDialog}>
       <header class="dialog-head">
         <span class="dialog-icon">
           <Icon name="settings" size={18} />
         </span>
         <div class="grow">
-          <h2>Agenti</h2>
-          <p class="muted">Versioni installate, aggiornamenti e modelli.</p>
+          <h2>{t('agents.title')}</h2>
+          <p class="muted">{t('agents.subtitle')}</p>
         </div>
-        <button type="button" class="icon-btn" onClick={() => void loadAgents(true)} disabled={agentsLoading()} aria-label="Ricontrolla le versioni" title="Ricontrolla">
+        <button type="button" class="icon-btn" onClick={() => void loadAgents(true)} disabled={agentsLoading()} aria-label={t('agents.recheck')} title={t('agents.recheckTitle')}>
           <Icon name="refresh" size={16} />
         </button>
-        <button type="button" class="icon-btn" onClick={closeDialog} aria-label="Chiudi">
+        <button type="button" class="icon-btn" onClick={closeDialog} aria-label={t('common.close')}>
           <Icon name="close" />
         </button>
       </header>
@@ -100,23 +101,23 @@ export function AgentsPanel() {
             <span class="banner-text">{error() || agentsError()}</span>
           </div>
         </Show>
-        <Show when={agents()} fallback={<p class="muted"><span class="spinner" aria-hidden="true" /> Controllo gli agenti…</p>}>
+        <Show when={agents()} fallback={<p class="muted"><span class="spinner" aria-hidden="true" /> {t('agents.checking')}</p>}>
           <For each={agents()}>{(a) => <AgentCard agent={a} updating={starting() || (!!terminal() && !terminal()!.done)} onUpdate={() => void update(a.provider)} />}</For>
         </Show>
         <Show when={terminal()} keyed>
-          {(t) => (
-            <section class="update-term" aria-label={'Aggiornamento di ' + providerLabel[t.provider]}>
+          {(tm) => (
+            <section class="update-term" aria-label={t('agents.updateOf', { agent: providerLabel[tm.provider] })}>
               <header class="update-head">
-                <Show when={!t.done} fallback={<Icon name="check" size={15} />}>
+                <Show when={!tm.done} fallback={<Icon name="check" size={15} />}>
                   <span class="spinner" aria-hidden="true" />
                 </Show>
-                <span class="grow">{t.done || 'Aggiorno ' + providerLabel[t.provider] + '…'}</span>
+                <span class="grow">{tm.done || t('agents.updating', { agent: providerLabel[tm.provider] })}</span>
                 <button type="button" class="btn ghost sm" onClick={() => setTerminal(undefined)}>
-                  Nascondi
+                  {t('common.hide')}
                 </button>
               </header>
               <div class="update-screen">
-                <TerminalView id={t.id} visible onClosed={onClosed} />
+                <TerminalView id={tm.id} visible onClosed={onClosed} />
               </div>
             </section>
           )}

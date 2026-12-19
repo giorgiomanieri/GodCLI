@@ -1,6 +1,7 @@
 import { createResource, Match, Switch } from 'solid-js';
 
 import { api, type AuthStatus } from '@/api';
+import { t } from '@/i18n';
 import { Icon, Logo } from '@/icons';
 import { Login } from '@/Login';
 import { Workspace } from '@/Workspace';
@@ -12,7 +13,7 @@ export function App() {
       fallback={
         <main class="splash" aria-busy="true">
           <Logo size={40} />
-          <span class="spinner" aria-label="Caricamento" />
+          <span class="spinner" aria-label={t('common.loadingAria')} />
         </main>
       }
     >
@@ -20,10 +21,10 @@ export function App() {
         <main class="splash">
           <div class="splash-card" role="alert">
             <Icon name="alert" size={24} />
-            <h1>Server non raggiungibile</h1>
-            <p>GodCLI non risponde. Controlla che il programma sia aperto, poi riprova.</p>
+            <h1>{t('app.unreachable')}</h1>
+            <p>{t('app.unreachableText')}</p>
             <button class="btn primary" onClick={() => void refetch()}>
-              Riprova
+              {t('common.retry')}
             </button>
           </div>
         </main>

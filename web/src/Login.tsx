@@ -1,6 +1,7 @@
 import { createSignal, Show } from 'solid-js';
 
 import { api, ApiError } from '@/api';
+import { t } from '@/i18n';
 import { Icon, Logo } from '@/icons';
 
 /** The first-run account form, or the login form once the account exists. */
@@ -21,7 +22,7 @@ export function Login(props: { setup: boolean; onDone: () => void }) {
       });
       props.onDone();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Server non raggiungibile');
+      setError(e instanceof ApiError ? e.message : t('app.unreachable'));
     } finally {
       setBusy(false);
     }
@@ -34,19 +35,19 @@ export function Login(props: { setup: boolean; onDone: () => void }) {
           <Logo size={36} />
           <div>
             <div class="auth-name">GodCLI</div>
-            <div class="auth-tag">Claude Code e Codex in una chat</div>
+            <div class="auth-tag">{t('login.tagline')}</div>
           </div>
         </div>
         <div>
-          <h1>{props.setup ? 'Crea l’account' : 'Accedi'}</h1>
-          <p class="auth-sub">{props.setup ? 'Serve solo la prima volta, per proteggere l’accesso a GodCLI.' : 'Inserisci utente e password.'}</p>
+          <h1>{props.setup ? t('login.createTitle') : t('login.signIn')}</h1>
+          <p class="auth-sub">{props.setup ? t('login.setupSub') : t('login.signInSub')}</p>
         </div>
         <label class="field">
-          <span>Utente</span>
+          <span>{t('login.user')}</span>
           <input class="input" autocomplete="username" value={username()} onInput={(e) => setUsername(e.currentTarget.value)} required autofocus />
         </label>
         <label class="field">
-          <span>Password</span>
+          <span>{t('login.password')}</span>
           <input
             class="input"
             type="password"
@@ -57,7 +58,7 @@ export function Login(props: { setup: boolean; onDone: () => void }) {
             required
           />
           <Show when={props.setup}>
-            <small class="field-hint">Almeno 8 caratteri.</small>
+            <small class="field-hint">{t('login.min8')}</small>
           </Show>
         </label>
         <Show when={error()}>
@@ -70,7 +71,7 @@ export function Login(props: { setup: boolean; onDone: () => void }) {
           <Show when={busy()}>
             <span class="spinner" aria-hidden="true" />
           </Show>
-          {props.setup ? 'Crea account' : 'Accedi'}
+          {props.setup ? t('login.create') : t('login.signIn')}
         </button>
       </form>
     </main>

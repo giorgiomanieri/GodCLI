@@ -1,6 +1,7 @@
 import { For, Show } from 'solid-js';
 
 import { ago } from '@/format';
+import { formatNumber, t } from '@/i18n';
 import { Icon } from '@/icons';
 import { SubagentThread } from '@/SubagentThread';
 import type { SubagentInfo } from '@/types';
@@ -21,24 +22,24 @@ export function SubagentPanel(props: {
     props.onClose();
   };
   return (
-    <aside class="side-panel" aria-label="Sottoagenti" onKeyDown={onKeyDown}>
+    <aside class="side-panel" aria-label={t('sub.title')} onKeyDown={onKeyDown}>
       <header class="side-panel-head">
         <Show
           when={props.selected}
           fallback={
             <h2>
-              Sottoagenti <span class="count">{props.list.length}</span>
+              {t('sub.title')} <span class="count">{props.list.length}</span>
             </h2>
           }
         >
-          <button type="button" class="icon-btn" onClick={() => props.onSelect(undefined)} aria-label="Tutti i sottoagenti" title="Tutti i sottoagenti">
+          <button type="button" class="icon-btn" onClick={() => props.onSelect(undefined)} aria-label={t('sub.all')} title={t('sub.all')}>
             <Icon name="arrowLeft" size={16} />
           </button>
           <h2 class="side-panel-title" title={current()?.description}>
-            {current()?.description || 'Sottoagente'}
+            {current()?.description || t('sub.one')}
           </h2>
         </Show>
-        <button type="button" class="icon-btn" onClick={() => props.onClose()} aria-label="Chiudi il pannello" title="Chiudi (Esc)">
+        <button type="button" class="icon-btn" onClick={() => props.onClose()} aria-label={t('sub.closePanel')} title={t('common.closeEsc')}>
           <Icon name="close" size={16} />
         </button>
       </header>
@@ -47,7 +48,7 @@ export function SubagentPanel(props: {
           when={props.selected}
           keyed
           fallback={
-            <Show when={props.list.length} fallback={<p class="subagent-note">Questa sessione non ha sottoagenti.</p>}>
+            <Show when={props.list.length} fallback={<p class="subagent-note">{t('sub.none')}</p>}>
               <ul class="subagent-list">
                 <For each={props.list}>
                   {(a) => (
@@ -56,7 +57,7 @@ export function SubagentPanel(props: {
                         <Icon name="bot" size={15} />
                         <span class="subagent-desc">{a.description || a.agentId}</span>
                         <span class="subagent-meta">
-                          {a.total} msg · {ago(a.lastTimestamp)}
+                          {t('sub.messages', { count: formatNumber(a.total) })} · {ago(a.lastTimestamp)}
                         </span>
                       </button>
                     </li>

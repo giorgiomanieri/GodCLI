@@ -1,6 +1,7 @@
 import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js';
 
 import { clip, stringify } from '@/format';
+import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { renderMarkdown } from '@/markdown';
 import { MessageImages } from '@/MessageImages';
@@ -42,8 +43,8 @@ function WorkRow(props: { message: Message; ctx: ListContext; open: Toggle }) {
   const m = () => props.message;
   const key = () => 'r:' + m().id;
   const label = () => {
-    if (m().kind === 'thinking') return { name: 'Ragionamento', target: clip(m().content ?? '', 90), icon: 'sparkle' as const };
-    if (m().kind === 'tool_result') return { name: 'Risultato', target: clip(stringify(m().content), 90), icon: 'check' as const };
+    if (m().kind === 'thinking') return { name: t('work.thinking'), target: clip(m().content ?? '', 90), icon: 'sparkle' as const };
+    if (m().kind === 'tool_result') return { name: t('work.result'), target: clip(stringify(m().content), 90), icon: 'check' as const };
     return toolLabel(m(), props.ctx.cwd);
   };
   const agentId = () => (m().kind === 'tool_use' && props.ctx.sessionId ? m().agentId : undefined);
@@ -58,10 +59,10 @@ function WorkRow(props: { message: Message; ctx: ListContext; open: Toggle }) {
           <span class="work-target">{label().target}</span>
         </Show>
         <Show when={hasError(m())}>
-          <span class="work-flag">errore</span>
+          <span class="work-flag">{t('work.error')}</span>
         </Show>
         <Show when={agentId()}>
-          <span class="work-chip">sottoagente</span>
+          <span class="work-chip">{t('work.subagent')}</span>
         </Show>
         <Icon name="chevron" size={14} class="chev" />
       </button>
@@ -82,12 +83,12 @@ function WorkRow(props: { message: Message; ctx: ListContext; open: Toggle }) {
                   <div class="subagent-actions">
                     <button type="button" class="btn sm" aria-expanded={props.open.isOpen(threadKey())} onClick={() => props.open.toggle(threadKey())}>
                       <Icon name="bot" size={14} />
-                      {props.open.isOpen(threadKey()) ? 'Nascondi i messaggi del sottoagente' : 'Mostra i messaggi del sottoagente'}
+                      {props.open.isOpen(threadKey()) ? t('work.hideSub') : t('work.showSub')}
                     </button>
                     <Show when={props.ctx.onOpenSubagent}>
                       {(openPanel) => (
                         <button type="button" class="btn ghost sm" onClick={() => openPanel()(aid())}>
-                          <Icon name="panel" size={14} /> Apri nel pannello
+                          <Icon name="panel" size={14} /> {t('work.openPanel')}
                         </button>
                       )}
                     </Show>
@@ -116,7 +117,7 @@ function WorkGroup(props: { item: Extract<Item, { kind: 'work' }>; ctx: ListCont
   const summary = () => {
     const counts = new Map<string, number>();
     for (const m of list()) {
-      const name = m.kind === 'thinking' ? 'Ragionamento' : m.kind === 'tool_result' ? 'Risultato' : m.toolName || 'Strumento';
+      const name = m.kind === 'thinking' ? t('work.thinking') : m.kind === 'tool_result' ? t('work.result') : m.toolName || t('common.tool');
       counts.set(name, (counts.get(name) ?? 0) + 1);
     }
     return Array.from(counts, ([n, c]) => (c > 1 ? n + ' ×' + c : n)).join(' · ');
@@ -130,10 +131,10 @@ function WorkGroup(props: { item: Extract<Item, { kind: 'work' }>; ctx: ListCont
         fallback={
           <button type="button" class="work-line work-summary" aria-expanded="false" onClick={() => props.open.toggle(props.item.key)}>
             <Icon name="tool" size={14} />
-            <span class="work-name">{list().length} passaggi</span>
+            <span class="work-name">{t('work.steps', { count: list().length })}</span>
             <span class="work-target">{summary()}</span>
             <Show when={errors()}>
-              <span class="work-flag">{errors() === 1 ? '1 errore' : errors() + ' errori'}</span>
+              <span class="work-flag">{t('work.errors', { count: errors() })}</span>
             </Show>
             <Icon name="chevron" size={14} class="chev" />
           </button>
@@ -141,7 +142,7 @@ function WorkGroup(props: { item: Extract<Item, { kind: 'work' }>; ctx: ListCont
       >
         <Show when={list().length > FOLD}>
           <button type="button" class="work-fold" onClick={() => props.open.toggle(props.item.key)}>
-            Riduci
+            {t('work.fold')}
           </button>
         </Show>
         <For each={list()}>{(m) => <WorkRow message={m} ctx={props.ctx} open={props.open} />}</For>

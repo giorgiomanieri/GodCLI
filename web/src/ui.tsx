@@ -1,12 +1,16 @@
 import { For, onCleanup, onMount, type JSX } from 'solid-js';
 
+import { t, type Key } from '@/i18n';
 import { providerLabel, type Provider } from '@/types';
 
-/** Keys written as "Ctrl+K", each in its own keycap. */
+/** Key names that differ between languages; every other key is written as it is. */
+const KEY_NAMES: Record<string, Key> = { Ctrl: 'key.ctrl', Enter: 'key.enter', Shift: 'key.shift', Esc: 'key.esc' };
+
+/** Keys written as "Ctrl+K" (Enter, Shift, Ctrl and Esc are named in the current language), each in its own keycap. */
 export function Kbd(props: { keys: string }) {
   return (
     <span class="keys">
-      <For each={props.keys.split('+')}>{(k) => <kbd>{k}</kbd>}</For>
+      <For each={props.keys.split('+')}>{(k) => <kbd>{KEY_NAMES[k] ? t(KEY_NAMES[k]) : k}</kbd>}</For>
     </span>
   );
 }

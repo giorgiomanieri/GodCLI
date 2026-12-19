@@ -1,15 +1,7 @@
-/** How long ago an ISO time was, in short Italian: "ora", "5 min", "3 h", "ieri", "4 g". */
-export function ago(iso: string): string {
-  const ms = Date.now() - Date.parse(iso);
-  if (!Number.isFinite(ms)) return '';
-  const m = Math.floor(ms / 60000);
-  if (m < 1) return 'ora';
-  if (m < 60) return m + ' min';
-  const h = Math.floor(m / 60);
-  if (h < 24) return h + ' h';
-  const d = Math.floor(h / 24);
-  return d === 1 ? 'ieri' : d + ' g';
-}
+import { relativeTime, t } from '@/i18n';
+
+/** How long ago an ISO time was, short and in the current language: "now", "5 min", "3 h", "yesterday". */
+export const ago = (iso: string): string => relativeTime(iso);
 
 /** The last segment of a path, Windows or POSIX. */
 export function folderName(path: string): string {
@@ -42,7 +34,7 @@ export function isEditable(target: EventTarget | null): boolean {
   return target.isContentEditable || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
 }
 
-export const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Errore');
+export const errorText = (e: unknown) => (e instanceof Error ? e.message : t('common.error'));
 
 export const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 

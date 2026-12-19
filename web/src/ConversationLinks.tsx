@@ -1,5 +1,6 @@
 import { For, Show } from 'solid-js';
 
+import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { selectSession } from '@/store';
 import { providerLabel, type SessionLink, type SessionLinks } from '@/types';
@@ -15,9 +16,9 @@ export function LinksBefore(props: { links: SessionLinks; cwd: string }) {
       {(link) => (
         <div class="marker" role="note">
           <Icon name={link.reason === 'clear' ? 'eraser' : 'swap'} size={14} />
-          <span>{link.reason === 'clear' ? 'Contesto azzerato' : 'Continua una conversazione ' + providerLabel[link.provider]}</span>
+          <span>{link.reason === 'clear' ? t('links.cleared') : t('links.continues', { agent: providerLabel[link.provider] })}</span>
           <button type="button" class="link-btn" onClick={() => open(link, props.cwd)}>
-            Conversazione precedente
+            {t('links.prev')}
           </button>
         </div>
       )}
@@ -33,9 +34,9 @@ export function LinksAfter(props: { links: SessionLinks; cwd: string }) {
         {(link) => (
           <div class="marker next" role="note">
             <Icon name={link.reason === 'clear' ? 'eraser' : 'swap'} size={14} />
-            <span>{link.reason === 'clear' ? 'Qui il contesto è stato azzerato' : 'La conversazione è passata a ' + providerLabel[link.provider]}</span>
+            <span>{link.reason === 'clear' ? t('links.clearedHere') : t('links.movedTo', { agent: providerLabel[link.provider] })}</span>
             <button type="button" class="btn sm" onClick={() => open(link, props.cwd)}>
-              {link.reason === 'clear' ? 'Continua nella nuova conversazione' : 'Continua in ' + providerLabel[link.provider]}
+              {link.reason === 'clear' ? t('links.continueNew') : t('links.continueIn', { agent: providerLabel[link.provider] })}
               <Icon name="chevron" size={14} />
             </button>
           </div>

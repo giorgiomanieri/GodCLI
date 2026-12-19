@@ -3,6 +3,7 @@ import { createEffect, createSignal, on, Show } from 'solid-js';
 import { modelChoice } from '@/agents';
 import { AttachmentStrip } from '@/AttachmentStrip';
 import { IMAGE_TYPES, imageFiles, useAttachments } from '@/attachments';
+import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { continueList } from '@/listContinuation';
 import { ModelPicker } from '@/ModelPicker';
@@ -159,21 +160,21 @@ export function Composer(props: {
     >
       <AttachmentStrip a={files} />
       <label class="visually-hidden" for={props.inputId}>
-        Messaggio per {providerLabel[props.provider]}
+        {t('composer.label', { agent: providerLabel[props.provider] })}
       </label>
       <textarea
         id={props.inputId}
         data-composer
         ref={area}
         rows={1}
-        placeholder={'Scrivi a ' + providerLabel[props.provider] + '… (Invio per inviare)'}
+        placeholder={t('composer.placeholder', { agent: providerLabel[props.provider] })}
         onInput={(e) => update(e.currentTarget.value)}
         onKeyDown={onKeyDown}
         onPaste={onPaste}
       />
       <Show when={dragging()}>
         <div class="drop-hint" aria-hidden="true">
-          <Icon name="image" size={18} /> Rilascia le immagini per allegarle
+          <Icon name="image" size={18} /> {t('composer.drop')}
         </div>
       </Show>
       <div class="composer-bar">
@@ -190,27 +191,27 @@ export function Composer(props: {
             e.currentTarget.value = '';
           }}
         />
-        <button type="button" class="icon-btn" onClick={() => picker.click()} aria-label="Allega immagini" title="Allega immagini (anche incolla o trascina)">
+        <button type="button" class="icon-btn" onClick={() => picker.click()} aria-label={t('composer.attach')} title={t('composer.attachTitle')}>
           <Icon name="paperclip" size={17} />
         </button>
         <ModelPicker provider={props.provider} running={props.running} fixed={props.fixedModel} exists={props.exists} onOtherAgent={props.onOtherAgent} />
         <span class="composer-hint">
-          <Kbd keys="Invio" /> per inviare · <Kbd keys="Maiusc+Invio" /> a capo
+          <Kbd keys="Enter" /> {t('composer.toSend')} · <Kbd keys="Shift+Enter" /> {t('composer.newline')}
           <Show when={props.working}>
             {' · '}
-            <Kbd keys="Esc" /> interrompe
+            <Kbd keys="Esc" /> {t('composer.interrupts')}
           </Show>
         </span>
         <Show
           when={props.working}
           fallback={
-            <button type="submit" class="btn primary" disabled={!canSend()} title={files.uploading() ? 'Attendi il caricamento delle immagini' : 'Invia (Invio)'}>
-              <Icon name="send" /> Invia
+            <button type="submit" class="btn primary" disabled={!canSend()} title={files.uploading() ? t('composer.waitUploads') : t('composer.sendTitle')}>
+              <Icon name="send" /> {t('composer.send')}
             </button>
           }
         >
-          <button type="button" class="btn stop" onClick={() => props.onStop()} title="Interrompi il turno in corso (Esc)">
-            <Icon name="stop" /> Ferma
+          <button type="button" class="btn stop" onClick={() => props.onStop()} title={t('composer.stopTitle')}>
+            <Icon name="stop" /> {t('composer.stop')}
           </button>
         </Show>
       </div>

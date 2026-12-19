@@ -2,6 +2,7 @@ import { For, onMount, Show } from 'solid-js';
 
 import { loadingMany, loadMany, recentSessions } from '@/catalog';
 import { ago, folderName } from '@/format';
+import { t } from '@/i18n';
 import { Icon, Logo } from '@/icons';
 import { openPalette, selectSession, sidebarHidden, toggleSidebar } from '@/store';
 import { PROVIDERS, providerLabel } from '@/types';
@@ -9,9 +10,9 @@ import { Kbd, ProviderDot } from '@/ui';
 
 function greeting(): string {
   const h = new Date().getHours();
-  if (h < 13) return 'Buongiorno';
-  if (h < 18) return 'Buon pomeriggio';
-  return 'Buonasera';
+  if (h < 13) return t('home.morning');
+  if (h < 18) return t('home.afternoon');
+  return t('home.evening');
 }
 
 /** The start screen: start a session, or reopen a recent one from any project. */
@@ -21,14 +22,14 @@ export function EmptyState() {
   return (
     <div class="home">
       <Show when={sidebarHidden()}>
-        <button class="icon-btn home-menu" onClick={toggleSidebar} aria-label="Mostra progetti e sessioni" title="Progetti e sessioni (Ctrl+B)">
+        <button class="icon-btn home-menu" onClick={toggleSidebar} aria-label={t('header.showSidebar')} title={t('header.showSidebarTitle')}>
           <Icon name="menu" size={18} />
         </button>
       </Show>
       <div class="home-inner">
         <Logo size={40} />
         <h1>{greeting()}</h1>
-        <p class="home-sub">Avvia una sessione nuova o riprendi una di quelle recenti.</p>
+        <p class="home-sub">{t('home.sub')}</p>
         <div class="home-actions">
           <For each={PROVIDERS}>
             {(p) => (
@@ -37,21 +38,21 @@ export function EmptyState() {
                   <Icon name="plus" size={18} />
                 </span>
                 <span class="start-text">
-                  <strong>Nuova sessione {providerLabel[p]}</strong>
-                  <small>Scegli la cartella del progetto</small>
+                  <strong>{t('common.newAgent', { agent: providerLabel[p] })}</strong>
+                  <small>{t('home.pickFolder')}</small>
                 </span>
               </button>
             )}
           </For>
         </div>
         <p class="home-hint">
-          <Kbd keys="Ctrl+K" /> cerca sessioni, progetti e comandi · <Kbd keys="?" /> tutte le scorciatoie
+          <Kbd keys="Ctrl+K" /> {t('home.hintSearch')} · <Kbd keys="?" /> {t('home.hintShortcuts')}
         </p>
         <section class="recent" aria-labelledby="recent-title">
-          <h2 id="recent-title">Sessioni recenti</h2>
+          <h2 id="recent-title">{t('common.recentSessions')}</h2>
           <Show
             when={recent().length}
-            fallback={<p class="muted">{loadingMany() ? 'Carico le sessioni…' : 'Ancora nessuna sessione: avviane una qui sopra.'}</p>}
+            fallback={<p class="muted">{loadingMany() ? t('home.loadingSessions') : t('home.noSessions')}</p>}
           >
             <ul class="recent-list">
               <For each={recent()}>

@@ -1,4 +1,5 @@
 import { clip, isRecord, shortPath } from '@/format';
+import { t } from '@/i18n';
 import type { IconName } from '@/icons';
 import type { Message } from '@/types';
 
@@ -52,6 +53,6 @@ export function toolTarget(input: Record<string, unknown>, cwd: string): string 
 }
 
 export function toolLabel(m: Message, cwd: string): { name: string; target: string; icon: IconName } {
-  const name = m.toolName || 'Strumento';
+  const name = m.toolName || t('common.tool');
   return { name, target: toolTarget(parseInput(m.toolInput), cwd), icon: toolIcon(name) };
 }

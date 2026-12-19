@@ -2,6 +2,7 @@ import { createEffect, createSignal, lazy, on, onMount, Show } from 'solid-js';
 
 import { api } from '@/api';
 import { errorText } from '@/format';
+import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { setView } from '@/store';
 import { attentionFor, forgetTerminal, rememberTerminal, terminalFor } from '@/terminals';
@@ -64,7 +65,7 @@ export function TerminalPane(props: { session: Session; visible: boolean }) {
 
   const onClosed = (reason: string) => {
     forgetTerminal(provider, id);
-    setClosed(reason || 'Il terminale si è chiuso.');
+    setClosed(reason || t('term.closed'));
   };
 
   return (
@@ -73,9 +74,9 @@ export function TerminalPane(props: { session: Session; visible: boolean }) {
         {(a) => (
           <div class="term-bar">
             <Icon name="alert" />
-            <span class="banner-text">{a().reason}: rispondi qui, poi torna alla chat.</span>
+            <span class="banner-text">{t('term.answerHere', { reason: a().reason })}</span>
             <button class="btn" onClick={() => setView('chat')}>
-              Torna alla chat <Kbd keys="Ctrl+`" />
+              {t('common.backToChat')} <Kbd keys="Ctrl+`" />
             </button>
           </div>
         )}
@@ -84,7 +85,7 @@ export function TerminalPane(props: { session: Session; visible: boolean }) {
         <div class="term-bar neutral">
           <span class="banner-text">{closed()}</span>
           <button class="btn primary" disabled={busy()} onClick={() => void connect(true)}>
-            Riprendi la sessione
+            {t('term.resume')}
           </button>
         </div>
       </Show>
@@ -93,7 +94,7 @@ export function TerminalPane(props: { session: Session; visible: boolean }) {
           <Icon name="alert" />
           <span class="banner-text">{error()}</span>
           <button class="btn" disabled={busy()} onClick={() => void connect(false)}>
-            Riprova
+            {t('common.retry')}
           </button>
         </div>
       </Show>
@@ -103,7 +104,7 @@ export function TerminalPane(props: { session: Session; visible: boolean }) {
         fallback={
           <div class="term-status">
             <Show when={busy()}>
-              <span class="spinner" aria-hidden="true" /> Apro il terminale…
+              <span class="spinner" aria-hidden="true" /> {t('term.opening')}
             </Show>
           </div>
         }

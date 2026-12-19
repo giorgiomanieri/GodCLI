@@ -4,6 +4,7 @@ import { AgentsPanel } from '@/AgentsPanel';
 import { api } from '@/api';
 import { closeDialog, dialog } from '@/dialogs';
 import { errorText } from '@/format';
+import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { SwitchDialog } from '@/SwitchDialog';
 import { tabByKey } from '@/tabs';
@@ -30,18 +31,18 @@ function ClearDialog(props: { tabKey: string }) {
     }
   };
   return (
-    <Modal label="Azzera contesto" class="dialog" onClose={closeDialog}>
+    <Modal label={t('common.clearContext')} class="dialog" onClose={closeDialog}>
       <header class="dialog-head">
         <span class="dialog-icon claude">
           <Icon name="eraser" size={18} />
         </span>
         <div>
-          <h2>Azzerare il contesto?</h2>
+          <h2>{t('clear.title')}</h2>
           <p class="muted">{session ? sessionTitle(session) : ''}</p>
         </div>
       </header>
       <p class="dialog-text">
-        Claude dimentica questa conversazione e riparte da zero nello stesso terminale. La conversazione attuale resta consultabile dal link «Conversazione precedente».
+        {t('clear.text')}
       </p>
       <Show when={error()}>
         <div class="banner error" role="alert">
@@ -51,13 +52,13 @@ function ClearDialog(props: { tabKey: string }) {
       </Show>
       <footer class="dialog-foot">
         <button type="button" class="btn" onClick={closeDialog}>
-          Annulla
+          {t('common.cancel')}
         </button>
         <button type="button" class="btn primary" disabled={busy()} onClick={() => void confirm()}>
           <Show when={busy()} fallback={<Icon name="eraser" size={15} />}>
             <span class="spinner" aria-hidden="true" />
           </Show>
-          Azzera contesto
+          {t('common.clearContext')}
         </button>
       </footer>
     </Modal>
@@ -68,7 +69,7 @@ function ClearDialog(props: { tabKey: string }) {
 function Lightbox(props: { src: string; alt: string }) {
   return (
     <Modal label={props.alt} class="lightbox" onClose={closeDialog}>
-      <button type="button" class="icon-btn lightbox-close" onClick={closeDialog} aria-label="Chiudi (Esc)">
+      <button type="button" class="icon-btn lightbox-close" onClick={closeDialog} aria-label={t('common.closeEsc')}>
         <Icon name="close" size={18} />
       </button>
       <img src={props.src} alt={props.alt} />
@@ -87,14 +88,14 @@ function TerminalDialog(props: { terminalId: string; title: string }) {
         </span>
         <div class="grow">
           <h2>{props.title}</h2>
-          <p class="muted">{closed() || 'Rispondi qui, poi chiudi: la chat continua da sola.'}</p>
+          <p class="muted">{closed() || t('term.hint')}</p>
         </div>
-        <button type="button" class="icon-btn" onClick={closeDialog} aria-label="Chiudi">
+        <button type="button" class="icon-btn" onClick={closeDialog} aria-label={t('common.close')}>
           <Icon name="close" />
         </button>
       </header>
       <div class="update-screen">
-        <TerminalView id={props.terminalId} visible onClosed={(r) => setClosed(r || 'Il terminale si è chiuso.')} />
+        <TerminalView id={props.terminalId} visible onClosed={(r) => setClosed(r || t('term.closed'))} />
       </div>
     </Modal>
   );
