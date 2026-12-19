@@ -28,7 +28,17 @@ function Ring(props: { fraction: number }) {
   );
 }
 
-/** How full the context window is: a ring and the percentage, the token counts in the tooltip. */
+/** A short bar that fills to a fraction. */
+function FillBar(props: { fraction: number }) {
+  const f = () => Math.max(0, Math.min(1, props.fraction));
+  return (
+    <span class="fill-bar" aria-hidden="true">
+      <span class="fill-bar-in" style={{ width: (f() * 100).toFixed(1) + '%' }} />
+    </span>
+  );
+}
+
+/** How full the context window is: a bar and the percentage, the token counts in the tooltip. */
 export function ContextMeter(props: { context: ContextInfo }) {
   const fraction = () => (props.context.total > 0 ? props.context.used / props.context.total : 0);
   const percent = () => formatNumber(Math.min(1, fraction()), { style: 'percent', maximumFractionDigits: 0 });
@@ -36,7 +46,7 @@ export function ContextMeter(props: { context: ContextInfo }) {
   const counts = () => t('meters.contextTitle', { used: tokens(props.context.used), total: tokens(props.context.total) });
   return (
     <span class={'meter ' + tone()} role="img" title={counts()} aria-label={t('meters.contextAria', { percent: percent(), used: tokens(props.context.used), total: tokens(props.context.total) })}>
-      <Ring fraction={fraction()} />
+      <FillBar fraction={fraction()} />
       <span aria-hidden="true">{percent()}</span>
     </span>
   );

@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 
 import { choiceText } from '@/agents';
 import { api } from '@/api';
@@ -88,10 +88,36 @@ export function Conversation(props: {
       { defer: true },
     ),
   );
+  // Late growth (a row filled again, an image or a code block drawn, the task bar coming or going)
+  // keeps the bottom in view in the same frame, instead of a jump at the next message.
+  onMount(() => {
+    let raf = 0;
+    const stick = () => {
+      if (!pinned() || props.hidden || !scroller.clientHeight) return;
+      const gap = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+      if (gap > 0.5) scroller.scrollTop = scroller.scrollHeight;
+    };
+    const ro = new ResizeObserver(() => {
+      stick();
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(stick);
+    });
+    ro.observe(scroller);
+    ro.observe(column);
+    onCleanup(() => {
+      ro.disconnect();
+      cancelAnimationFrame(raf);
+    });
+  });
+  let readerScrolledAt = 0;
+  const readerScrolls = () => (readerScrolledAt = Date.now());
   const onScroll = () => {
     if (!scroller.clientHeight) return;
+    // Only the reader lets go of the bottom (wheel, touch, keys, the scrollbar): a scroll
+    // event also comes from the content changing under the view, which must not stop the chat following.
     lastTop = scroller.scrollTop;
-    setPinned(scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 48);
+    if (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 48) setPinned(true);
+    else if (Date.now() - readerScrolledAt < 1200) setPinned(false);
   };
 
   const running = () => !!props.session.id && !!terminalFor(props.session.provider, props.session.id);
@@ -202,7 +228,14 @@ export function Conversation(props: {
         />
       </Show>
       <QuoteButton root={() => column} onQuote={(text) => quoteInto('composer-' + props.tabKey, quoteBlock(text))} />
-      <div class="scroller" ref={scroller} onScroll={onScroll} onClick={(e) => void openQuote(e)}>
+      <div
+        class="scroller"
+        ref={scroller}
+        onScroll={onScroll}
+        onWheel={readerScrolls}
+        onTouchMove={readerScrolls}
+        onPointerDown={readerScrolls}
+        onKeyDown={readerScrolls} onClick={(e) => void openQuote(e)}>
         <div class="column messages" ref={column}>
           <Show when={c.hasMore()}>
             <button class="btn ghost older" disabled={c.loading()} onClick={older}>
