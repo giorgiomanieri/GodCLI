@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"os"
+	"strings"
 )
 
 const maxResponseSpan = 64 // rows looked at when completing an API response split over a page edge
@@ -79,6 +80,11 @@ func (ix *Index) ReadPage(limit, offset int) (Page, error) {
 	hi := min(lo+(end-start), len(all))
 	page.Messages = all[lo:hi:hi]
 	ix.attachResults(f, page.Messages)
+	if ix.provider == ProviderCodex && ix.tokenRow > 0 {
+		if line, err := ix.readLineAt(f, ix.tokenRow-1); err == nil {
+			page.TokenUsage = tokenUsageIn(line)
+		}
+	}
 	return page, nil
 }
 
@@ -197,6 +203,10 @@ func (ix *Index) attachResults(f *os.File, msgs []Message) {
 		if m.Kind != KindToolUse || m.ToolID == "" {
 			continue
 		}
+		if ix.provider == ProviderCodex {
+			ix.attachCodexResult(f, m)
+			continue
+		}
 		rows := ix.resultRows(hashStr(m.ToolID))
 		// the newest live row wins, as the later row overwrites the earlier in CodeCLI
 		for k := len(rows) - 1; k >= 0; k-- {
@@ -209,21 +219,6 @@ func (ix *Index) attachResults(f *os.File, msgs []Message) {
 			if err != nil {
 				continue
 			}
-			if ix.provider == ProviderCodex {
-				id, out, _, ok := codexResultIn(line)
-				if !ok || id != m.ToolID {
-					continue
-				}
-				res := &ToolResult{Content: out}
-				if m.ToolName == "Bash" {
-					cleaned, code := cleanShellOutput(out)
-					res.Content = cleaned
-					res.IsError = code != nil && *code != 0
-				}
-				res.Content = truncateChars(res.Content)
-				m.ToolResult = res
-				break
-			}
 			if fe == nil {
 				fe = &fetched{claude: claudeResultsIn(line)}
 				cache[ri] = fe
@@ -235,8 +230,57 @@ func (ix *Index) attachResults(f *os.File, msgs []Message) {
 					ToolUseResult: truncateNested(r.toolUseResult),
 					Timestamp:     r.timestamp,
 				}
+				m.AgentID = r.agentID
 				break
 			}
 		}
+	}
+}
+
+// attachCodexResult pairs one Codex tool call with its output. A file card of a patch (id
+// "<call>#<n>") takes the outcome patch_apply_end reports for its call; without one it counts as
+// applied, as in CodeCLI. Every other call takes its call's newest output.
+func (ix *Index) attachCodexResult(f *os.File, m *Message) {
+	if m.ToolResult != nil {
+		return // closed when it was read (plans, web searches, suffixed exec rows)
+	}
+	base, patchRow := m.ToolID, false
+	if i := strings.IndexByte(base, '#'); i > 0 {
+		base, patchRow = base[:i], true
+	}
+	isPatch := patchRow || m.ToolName == "Edit" || m.ToolName == "Write" || m.ToolName == "ApplyPatch"
+	var output, patch *codexResult
+	rows := ix.resultRows(hashStr(base))
+	for k := len(rows) - 1; k >= 0 && (output == nil || (isPatch && patch == nil)); k-- {
+		line, err := ix.readLineAt(f, int(rows[k]))
+		if err != nil {
+			continue
+		}
+		r, ok := codexResultIn(line)
+		if !ok || r.callID != base {
+			continue
+		}
+		if r.patch {
+			if patch == nil {
+				patch = &r
+			}
+		} else if output == nil {
+			output = &r
+		}
+	}
+	switch {
+	case isPatch && patch != nil:
+		m.ToolResult = &ToolResult{Content: truncateChars(patch.output), IsError: patch.failed, Timestamp: patch.timestamp}
+	case patchRow:
+		m.ToolResult = &ToolResult{}
+	case output != nil:
+		res := &ToolResult{Content: output.output, Timestamp: output.timestamp}
+		if m.ToolName == "Bash" {
+			cleaned, code := cleanShellOutput(output.output)
+			res.Content = cleaned
+			res.IsError = code != nil && *code != 0
+		}
+		res.Content = truncateChars(res.Content)
+		m.ToolResult = res
 	}
 }

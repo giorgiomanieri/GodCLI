@@ -18,7 +18,7 @@ func codexIgnoredTool(name string) bool {
 
 type codexProbe struct {
 	typ, ptype, role, kind, name, callID, id, reason []byte
-	message, content, summary, action, item          []byte
+	message, content, summary, action, item, info    []byte
 }
 
 func probeCodex(line []byte) (p codexProbe, ok bool) {
@@ -61,6 +61,8 @@ func probeCodex(line []byte) (p codexProbe, ok bool) {
 			p.action = v
 		case "item":
 			p.item = v
+		case "info":
+			p.info = v
 		}
 		return true
 	})
@@ -130,8 +132,26 @@ func (ix *Index) classifyCodex(line []byte, r *row) {
 				}
 			}
 		case "item_completed":
-			if len(p.item) > 0 {
+			// Only a user message and a web search become messages; the other items (commands,
+			// reasoning, replies) repeat what the response items already say.
+			var itype []byte
+			eachField(p.item, func(k, v []byte) bool {
+				if string(k) == "type" {
+					itype, _ = strInner(v)
+					return false
+				}
+				return true
+			})
+			if t := string(itype); t == "UserMessage" || t == "Extension" {
 				exact = false
+			}
+		case "patch_apply_end":
+			if len(p.callID) > 0 {
+				ix.results = append(ix.results, resultRef{hash64(p.callID), int32(len(ix.rows))})
+			}
+		case "token_count":
+			if len(p.info) > 0 && !isNull(p.info) {
+				ix.tokenRow = len(ix.rows) + 1
 			}
 		case "turn_aborted", "context_compacted":
 			count = 1
@@ -166,9 +186,14 @@ func (ix *Index) classifyCodex(line []byte, r *row) {
 				return true
 			})
 		case "function_call", "custom_tool_call":
-			if !codexIgnoredTool(string(p.name)) {
+			switch name := string(p.name); {
+			case name == "apply_patch" || name == "exec":
+				exact = false
+			case !codexIgnoredTool(name):
 				count = 1
 			}
+		case "local_shell_call":
+			count = 1
 		case "function_call_output", "custom_tool_call_output":
 			if len(p.callID) > 0 {
 				ix.results = append(ix.results, resultRef{hash64(p.callID), int32(len(ix.rows))})

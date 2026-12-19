@@ -156,7 +156,7 @@ func (ix *Index) classifyClaude(line []byte, r *row) {
 		if len(p.attachment) > 0 {
 			eachField(p.attachment, func(k, v []byte) bool {
 				if string(k) == "type" {
-					if s, _ := strInner(v); string(s) == "queued_command" {
+					if s, _ := strInner(v); string(s) == "queued_command" || string(s) == "file" {
 						exact = false
 					}
 					return false

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"time"
@@ -24,6 +25,9 @@ func (c *chatRoutes) register(mux *http.ServeMux) {
 	mux.Handle("POST /api/chat/interrupt", c.auth.RequireUser(http.HandlerFunc(c.interrupt)))
 	mux.Handle("GET /api/chat/permissions", c.auth.RequireUser(http.HandlerFunc(c.permissions)))
 	mux.Handle("POST /api/chat/permissions/{id}", c.auth.RequireUser(http.HandlerFunc(c.answer)))
+	mux.Handle("POST /api/chat/clear", c.auth.RequireUser(http.HandlerFunc(c.clear)))
+	mux.Handle("POST /api/chat/switch", c.auth.RequireUser(http.HandlerFunc(c.switchAgent)))
+	mux.Handle("GET /api/sessions/{provider}/{id}/links", c.auth.RequireUser(http.HandlerFunc(c.links)))
 	mux.Handle("GET /api/events", c.auth.RequireUser(http.HandlerFunc(c.events)))
 	// Claude's hooks: only from this computer, only with the token GodCLI gave its terminals.
 	mux.HandleFunc("POST /api/hooks/{event}", c.hook)
@@ -31,15 +35,20 @@ func (c *chatRoutes) register(mux *http.ServeMux) {
 
 func (c *chatRoutes) send(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Provider  string `json:"provider"`
-		SessionID string `json:"sessionId"`
-		Cwd       string `json:"cwd"`
-		Text      string `json:"text"`
+		Provider  string   `json:"provider"`
+		SessionID string   `json:"sessionId"`
+		Cwd       string   `json:"cwd"`
+		Text      string   `json:"text"`
+		Images    []string `json:"images"`
+		Model     string   `json:"model"`
+		Effort    string   `json:"effort"`
+		HandoffID string   `json:"handoffId"`
 	}
-	if !readJSON(w, r, &body, 1<<20) {
+	if !readJSON(w, r, &body, 2<<20) {
 		return
 	}
-	id, term, err := c.svc.Send(r.Context(), body.Provider, body.SessionID, body.Cwd, body.Text)
+	id, term, err := c.svc.Send(r.Context(), chat.SendRequest{Provider: body.Provider, SessionID: body.SessionID, Cwd: body.Cwd,
+		Text: body.Text, Images: body.Images, Model: body.Model, Effort: body.Effort, HandoffID: body.HandoffID})
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -60,6 +69,53 @@ func (c *chatRoutes) interrupt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (c *chatRoutes) clear(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Provider  string `json:"provider"`
+		SessionID string `json:"sessionId"`
+	}
+	if !readJSON(w, r, &body, 4096) {
+		return
+	}
+	if err := c.svc.Clear(body.Provider, body.SessionID); err != nil {
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (c *chatRoutes) switchAgent(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Provider   string `json:"provider"`
+		SessionID  string `json:"sessionId"`
+		Cwd        string `json:"cwd"`
+		ToProvider string `json:"toProvider"`
+		Mode       string `json:"mode"`
+	}
+	if !readJSON(w, r, &body, 4096) {
+		return
+	}
+	id, text, err := c.svc.Switch(r.Context(), body.Provider, body.SessionID, body.Cwd, body.ToProvider, body.Mode)
+	if err != nil {
+		status := http.StatusBadRequest
+		if errors.Is(err, chat.ErrBusy) {
+			status = http.StatusConflict
+		}
+		writeError(w, status, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"handoffId": id, "handoff": text})
+}
+
+func (c *chatRoutes) links(w http.ResponseWriter, r *http.Request) {
+	prev, next, err := c.svc.Links(r.Context(), r.PathValue("provider"), r.PathValue("id"))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read the links")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"previous": prev, "next": next})
 }
 
 func (c *chatRoutes) permissions(w http.ResponseWriter, r *http.Request) {

@@ -69,6 +69,8 @@ type Index struct {
 	finalOK bool
 	dead    []uint64 // bitset over rows: abandoned branches
 	total   int
+	// tokenRow is 1 + the newest Codex token_count row with usage, or 0.
+	tokenRow int
 }
 
 // BuildIndex scans the file once, with a bounded buffer, and indexes its lines.
@@ -142,6 +144,7 @@ func (ix *Index) Extend() (rebuilt bool, err error) {
 func (ix *Index) reset() {
 	ix.rows, ix.results, ix.sorted, ix.size, ix.finger = ix.rows[:0], ix.results[:0], 0, 0, ix.finger[:0]
 	ix.finalOK = false
+	ix.tokenRow = 0
 }
 
 // sameBytes compares the fingerprint with the file just before offset.

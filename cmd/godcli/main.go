@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/giorgiomanieri/godcli/internal/agents"
 	"github.com/giorgiomanieri/godcli/internal/auth"
 	"github.com/giorgiomanieri/godcli/internal/catalog"
 	"github.com/giorgiomanieri/godcli/internal/chat"
@@ -77,12 +78,14 @@ func run(serverOnly bool) error {
 	if _, err := rand.Read(hookToken); err != nil {
 		return err
 	}
+	assetsDir := filepath.Join(cfg.DataDir, "assets")
+	agentSvc := agents.New()
 	chatSvc := chat.New(chat.Config{
-		Catalog: cat, Terminals: terms,
+		Catalog: cat, Terminals: terms, DB: db, CodexHome: agentSvc.CodexHome, AssetsDir: assetsDir,
 		HookURL: "http://127.0.0.1:" + portOf(listener.Addr()), HookToken: hex.EncodeToString(hookToken),
 		ClaudeSettings: settingsPath,
 	})
-	srv.Handler = server.New(server.Deps{Web: web.Files(), Auth: authSvc, Terminals: terms, Catalog: cat, Chat: chatSvc})
+	srv.Handler = server.New(server.Deps{Web: web.Files(), Auth: authSvc, Terminals: terms, Catalog: cat, Chat: chatSvc, Agents: agentSvc, AssetsDir: assetsDir})
 	slog.Info("godcli listening", "addr", listener.Addr().String(), "data", cfg.DataDir)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)

@@ -37,10 +37,36 @@ type cCompactMeta struct {
 }
 
 type cAttachment struct {
-	Type        string `json:"type"`
-	CommandMode string `json:"commandMode"`
-	Prompt      string `json:"prompt"`
-	SourceUUID  string `json:"source_uuid"`
+	Type        string          `json:"type"`
+	CommandMode string          `json:"commandMode"`
+	Prompt      string          `json:"prompt"`
+	SourceUUID  string          `json:"source_uuid"`
+	Filename    string          `json:"filename"`
+	Content     json.RawMessage `json:"content"` // a string for some attachment types, an object for "file"
+}
+
+// attachedImage reads an image a "file" attachment carries (an @-mentioned picture).
+func (a *cAttachment) attachedImage() (Image, string, bool) {
+	c := bytes.TrimSpace(a.Content)
+	if a.Type != "file" || len(c) == 0 || c[0] != '{' {
+		return Image{}, "", false
+	}
+	var v struct {
+		Type string `json:"type"`
+		File struct {
+			FilePath string `json:"filePath"`
+			Base64   string `json:"base64"`
+			Type     string `json:"type"`
+		} `json:"file"`
+	}
+	if json.Unmarshal(c, &v) != nil || v.Type != "image" || v.File.Base64 == "" {
+		return Image{}, "", false
+	}
+	path := v.File.FilePath
+	if path == "" {
+		path = a.Filename
+	}
+	return inlineImage(v.File.Type, v.File.Base64), path, true
 }
 
 type cMessage struct {
@@ -138,6 +164,16 @@ func normalizeClaudeRow(line []byte, sessionID string, offset int64) ([]Message,
 			content, _ := json.Marshal(a.Prompt)
 			sub.Message = &cMessage{Role: "user", Content: content}
 			return finishUser(claudeMessages(&sub, id, mk), nil), nil
+		}
+		if a != nil {
+			if img, path, ok := a.attachedImage(); ok {
+				m := Message{ID: baseID + "_image", Kind: KindText, Role: "user", Images: []Image{img}}
+				if path != "" {
+					p := strings.ReplaceAll(path, "\\", "/")
+					m.Files = []File{{Path: p, Name: p[strings.LastIndexByte(p, '/')+1:]}}
+				}
+				return []Message{mk(m)}, nil
+			}
 		}
 		return nil, nil
 	}
@@ -265,11 +301,7 @@ func claudeUser(raw *cRow, baseID string, content json.RawMessage, mk func(Messa
 		for i := range parts {
 			p := &parts[i]
 			if p.Type == "image" && p.Source != nil && p.Source.Type == "base64" && p.Source.Data != nil {
-				mt := p.Source.MediaType
-				if mt == "" {
-					mt = "image/png"
-				}
-				images = append(images, Image{Data: "data:" + mt + ";base64," + *p.Source.Data})
+				images = append(images, inlineImage(p.Source.MediaType, *p.Source.Data))
 			}
 		}
 		imagesAttached, filesAttached := false, false
@@ -434,6 +466,24 @@ type claudeResult struct {
 	isError       bool
 	toolUseResult json.RawMessage
 	timestamp     string
+	agentID       string // toolUseResult.agentId: the subagent a Task/Agent call started
+}
+
+// agentIDOf reads the top-level agentId of a structured tool result.
+func agentIDOf(r json.RawMessage) string {
+	r = bytes.TrimSpace(r)
+	if len(r) == 0 || r[0] != '{' {
+		return ""
+	}
+	id := ""
+	eachField(r, func(k, v []byte) bool {
+		if string(k) == "agentId" {
+			id = rawStr(v)
+			return false
+		}
+		return true
+	})
+	return id
 }
 
 // claudeResultsIn extracts the tool results of a user row, keyed by tool_use_id.
@@ -455,6 +505,7 @@ func claudeResultsIn(line []byte) map[string]claudeResult {
 		return nil
 	}
 	var out map[string]claudeResult
+	agentID := agentIDOf(raw.ToolUseResult)
 	for i := range parts {
 		p := &parts[i]
 		if p.Type != "tool_result" || p.ToolUseID == "" {
@@ -465,7 +516,7 @@ func claudeResultsIn(line []byte) map[string]claudeResult {
 		}
 		out[p.ToolUseID] = claudeResult{
 			content: toolContentText(p.Content), isError: p.IsError,
-			toolUseResult: raw.ToolUseResult, timestamp: raw.Timestamp,
+			toolUseResult: raw.ToolUseResult, timestamp: raw.Timestamp, agentID: agentID,
 		}
 	}
 	return out

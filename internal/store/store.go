@@ -41,6 +41,17 @@ var migrations = []string{
 	);
 	CREATE INDEX transcripts_cwd ON transcripts(cwd, last_ts);
 	CREATE INDEX transcripts_session ON transcripts(provider, session_id);`,
+	// A conversation that goes on in another session: after /clear, or moved to the other agent.
+	`CREATE TABLE session_links (
+		from_provider TEXT NOT NULL,
+		from_id TEXT NOT NULL,
+		to_provider TEXT NOT NULL,
+		to_id TEXT NOT NULL,
+		reason TEXT NOT NULL,
+		at INTEGER NOT NULL,
+		PRIMARY KEY (from_provider, from_id, to_provider, to_id)
+	);
+	CREATE INDEX session_links_to ON session_links(to_provider, to_id);`,
 }
 
 // Open opens (or creates) godcli.db in dataDir and applies pending migrations.

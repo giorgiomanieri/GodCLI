@@ -50,10 +50,24 @@ type Compaction struct {
 	Error      string `json:"error,omitempty"`
 }
 
-// Image is an image attached to a user turn: inline (Data is a data: URL) or a file reference (Path).
+// Image is an image attached to a user turn: inline (MediaType and the base64 Data) or a file
+// reference (Path). An inline image over MaxImageBytes keeps its type and size but no data
+// (Omitted), so one pasted photo cannot make a page weigh tens of megabytes.
 type Image struct {
-	Data string `json:"data,omitempty"`
-	Path string `json:"path,omitempty"`
+	MediaType string `json:"mediaType,omitempty"`
+	Data      string `json:"data,omitempty"`
+	Path      string `json:"path,omitempty"`
+	Omitted   bool   `json:"omitted,omitempty"`
+	Bytes     int    `json:"bytes,omitempty"`
+}
+
+// MaxImageBytes caps the decoded size of one inline image a page carries.
+const MaxImageBytes = 5 << 20
+
+// TokenUsage is how full a session's context is (Codex token_count): used of total tokens.
+type TokenUsage struct {
+	Used  int64 `json:"used"`
+	Total int64 `json:"total"`
 }
 
 // File is a non-image file attached to a user turn.
@@ -110,6 +124,8 @@ type Message struct {
 	ToolInput  json.RawMessage `json:"toolInput,omitempty"`
 	ToolID     string          `json:"toolId,omitempty"`
 	ToolResult *ToolResult     `json:"toolResult,omitempty"`
+	// AgentID names the Claude subagent a Task/Agent call started (its subagents/agent-<id>.jsonl).
+	AgentID string `json:"agentId,omitempty"`
 	// IsError is set on standalone tool results.
 	IsError bool `json:"isError,omitempty"`
 
@@ -135,6 +151,8 @@ type Page struct {
 	Offset  int  `json:"offset"`
 	// Limit is the requested page size, or -1 for "everything".
 	Limit int `json:"limit"`
+	// TokenUsage is the session's latest context usage, when the transcript records it (Codex).
+	TokenUsage *TokenUsage `json:"tokenUsage,omitempty"`
 }
 
 // Meta is what the head and the tail of a transcript say about its session.

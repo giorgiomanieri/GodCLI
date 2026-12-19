@@ -42,6 +42,10 @@ type Request struct {
 	NewSessionID string
 	// Settings is a settings file for this launch only (claude --settings): GodCLI's hooks.
 	Settings string
+	// Model and Effort choose the model of a Claude or Codex start.
+	Model, Effort string
+	// Update runs the CLI's own updater ("claude update", "codex update") instead of a session.
+	Update bool
 	// Env is added to the program's environment.
 	Env        []string
 	Cols, Rows uint16
@@ -189,11 +193,17 @@ func (m *Manager) commandFor(req Request) (string, []string, error) {
 	if (req.Resume != "" && !validSessionID(req.Resume)) || (req.NewSessionID != "" && !validSessionID(req.NewSessionID)) {
 		return "", nil, fmt.Errorf("invalid session id")
 	}
+	if !validOption(req.Model) || !validOption(req.Effort) {
+		return "", nil, fmt.Errorf("invalid model or effort")
+	}
 	switch req.Kind {
 	case Claude:
 		path, err := m.lookPath("claude")
 		if err != nil {
 			return "", nil, fmt.Errorf("Claude Code is not installed or not on the PATH")
+		}
+		if req.Update {
+			return path, []string{"update"}, nil
 		}
 		var args []string
 		switch {
@@ -205,16 +215,32 @@ func (m *Manager) commandFor(req Request) (string, []string, error) {
 		if req.Settings != "" {
 			args = append(args, "--settings", req.Settings)
 		}
+		if req.Model != "" {
+			args = append(args, "--model", req.Model)
+		}
+		if req.Effort != "" {
+			args = append(args, "--effort", req.Effort)
+		}
 		return path, args, nil
 	case Codex:
 		path, err := m.lookPath("codex")
 		if err != nil {
 			return "", nil, fmt.Errorf("Codex is not installed or not on the PATH")
 		}
-		if req.Resume != "" {
-			return path, []string{"resume", req.Resume}, nil
+		if req.Update {
+			return path, []string{"update"}, nil
 		}
-		return path, nil, nil
+		var args []string
+		if req.Resume != "" {
+			args = []string{"resume", req.Resume}
+		}
+		if req.Model != "" {
+			args = append(args, "-m", req.Model)
+		}
+		if req.Effort != "" {
+			args = append(args, "-c", "model_reasoning_effort="+req.Effort)
+		}
+		return path, args, nil
 	case Shell:
 		if path, err := m.lookPath("pwsh"); err == nil {
 			return path, []string{"-NoLogo"}, nil
@@ -228,6 +254,19 @@ func (m *Manager) commandFor(req Request) (string, []string, error) {
 		return "", nil, fmt.Errorf("no shell found")
 	}
 	return "", nil, fmt.Errorf("unknown terminal kind %q", req.Kind)
+}
+
+// validOption accepts model and effort names: letters, digits and . _ - [ ] (as in "opus[1m]").
+func validOption(s string) bool {
+	if len(s) > 80 {
+		return false
+	}
+	for _, r := range s {
+		if !(r == '-' || r == '.' || r == '_' || r == '[' || r == ']' || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z') {
+			return false
+		}
+	}
+	return true
 }
 
 // validSessionID accepts the ids Claude and Codex use: letters, digits and dashes.

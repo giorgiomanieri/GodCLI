@@ -21,28 +21,26 @@ type xLine struct {
 }
 
 type xPayload struct {
-	Type      string          `json:"type"`
-	Role      string          `json:"role"`
-	Kind      string          `json:"kind"`
-	Name      string          `json:"name"`
-	CallID    string          `json:"call_id"`
-	ID        string          `json:"id"`
-	Reason    string          `json:"reason"`
-	Message   json.RawMessage `json:"message"`
-	Content   json.RawMessage `json:"content"`
-	Summary   json.RawMessage `json:"summary"`
-	Arguments json.RawMessage `json:"arguments"`
-	Input     json.RawMessage `json:"input"`
-	Output    json.RawMessage `json:"output"`
-	Action    *struct {
-		Query string `json:"query"`
-	} `json:"action"`
-	Item *struct {
-		Type    string          `json:"type"`
-		Content json.RawMessage `json:"content"`
-	} `json:"item"`
-	LocalImages []string `json:"local_images"`
-	Images      []string `json:"images"`
+	Type        string          `json:"type"`
+	Role        string          `json:"role"`
+	Kind        string          `json:"kind"`
+	Name        string          `json:"name"`
+	CallID      string          `json:"call_id"`
+	ID          string          `json:"id"`
+	Reason      string          `json:"reason"`
+	Message     json.RawMessage `json:"message"`
+	Content     json.RawMessage `json:"content"`
+	Summary     json.RawMessage `json:"summary"`
+	Arguments   json.RawMessage `json:"arguments"`
+	Input       json.RawMessage `json:"input"`
+	Output      json.RawMessage `json:"output"`
+	Action      json.RawMessage `json:"action"`
+	Item        json.RawMessage `json:"item"`
+	Success     json.RawMessage `json:"success"`
+	Stdout      json.RawMessage `json:"stdout"`
+	Stderr      json.RawMessage `json:"stderr"`
+	LocalImages []string        `json:"local_images"`
+	Images      []string        `json:"images"`
 }
 
 var (
@@ -116,12 +114,58 @@ func codexText(content json.RawMessage, anyType bool) string {
 	return strings.Join(texts, "\n")
 }
 
+// xItem is the item of an item_completed event; only the fields read here are declared.
+type xItem struct {
+	Type    string          `json:"type"`
+	Kind    string          `json:"kind"`
+	ID      string          `json:"id"`
+	Content json.RawMessage `json:"content"`
+	Query   string          `json:"query"`
+	Action  json.RawMessage `json:"action"`
+	Results json.RawMessage `json:"results"`
+}
+
+// searchQuery reads the query of a search action: {query} or {queries: [...]}.
+func searchQuery(action json.RawMessage) string {
+	var a struct {
+		Query   *string  `json:"query"`
+		Queries []string `json:"queries"`
+	}
+	if len(action) == 0 || json.Unmarshal(action, &a) != nil {
+		return ""
+	}
+	if a.Query != nil && *a.Query != "" {
+		return *a.Query
+	}
+	return strings.Join(a.Queries, " | ")
+}
+
+// searchResultsText lists the title and address of each web search result, one per line.
+func searchResultsText(raw json.RawMessage) string {
+	var rs []struct {
+		Title string `json:"title"`
+		URL   string `json:"url"`
+	}
+	if len(raw) == 0 || json.Unmarshal(raw, &rs) != nil {
+		return ""
+	}
+	var sb strings.Builder
+	for _, r := range rs {
+		if r.URL == "" && r.Title == "" {
+			continue
+		}
+		sb.WriteString(strings.TrimSpace(r.Title + " " + r.URL))
+		sb.WriteByte('\n')
+	}
+	return strings.TrimRight(sb.String(), "\n")
+}
+
 func codexImage(v string) (Image, bool) {
 	if strings.TrimSpace(v) == "" {
 		return Image{}, false
 	}
 	if strings.HasPrefix(v, "data:") {
-		return Image{Data: v}, true
+		return imageFromDataURL(v)
 	}
 	return Image{Path: strings.ReplaceAll(v, "\\", "/")}, true
 }
@@ -192,15 +236,36 @@ func normalizeCodexLine(line []byte, sessionID string, offset int64) ([]Message,
 				user(msg, images)
 			}
 		case "item_completed":
-			if p.Item != nil && p.Item.Type == "UserMessage" {
-				text := codexText(p.Item.Content, false)
+			var item xItem
+			if len(p.Item) == 0 || p.Item[0] != '{' {
+				break
+			}
+			_ = json.Unmarshal(p.Item, &item) // a field of an unexpected type leaves the others filled
+			if item.Type == "Extension" && item.Kind == "web.search" {
+				q := searchQuery(item.Action)
+				if q == "" {
+					q = item.Query
+				}
+				if strings.TrimSpace(q) == "" {
+					break
+				}
+				id := item.ID
+				if id == "" {
+					id = "codex-search-" + strconv.FormatInt(offset, 10)
+				}
+				add(Message{Kind: KindToolUse, ToolName: "WebSearch", ToolInput: jsonString(mustJSON(map[string]string{"query": q})), ToolID: id,
+					ToolResult: &ToolResult{Content: truncateChars(searchResultsText(item.Results)), Timestamp: l.Timestamp}})
+				break
+			}
+			if item.Type == "UserMessage" {
+				text := codexText(item.Content, false)
 				var images []Image
 				var parts []struct {
 					Type     string `json:"type"`
 					Path     string `json:"path"`
 					ImageURL string `json:"image_url"`
 				}
-				if json.Unmarshal(p.Item.Content, &parts) == nil {
+				if json.Unmarshal(item.Content, &parts) == nil {
 					for _, e := range parts {
 						v := ""
 						switch e.Type {
@@ -265,13 +330,22 @@ func normalizeCodexLine(line []byte, sessionID string, offset int64) ([]Message,
 				add(Message{Kind: KindThinking, Content: text})
 			}
 		case "web_search_call":
-			if p.Action != nil && p.Action.Query != "" {
+			if q := searchQuery(p.Action); q != "" {
 				id := p.ID
 				if id == "" {
 					id = "codex-search-" + strconv.FormatInt(offset, 10)
 				}
-				add(Message{Kind: KindToolUse, ToolName: "WebSearch", ToolInput: jsonString(mustJSON(map[string]string{"query": p.Action.Query})), ToolID: id})
+				add(Message{Kind: KindToolUse, ToolName: "WebSearch", ToolInput: jsonString(mustJSON(map[string]string{"query": q})), ToolID: id})
 			}
+		case "local_shell_call":
+			id := p.CallID
+			if id == "" {
+				id = p.ID
+			}
+			if id == "" {
+				id = "codex-call-" + strconv.FormatInt(offset, 10)
+			}
+			add(Message{Kind: KindToolUse, ToolName: "Bash", ToolInput: jsonString(mustJSON(map[string]string{"command": localShellCommand(p.Action)})), ToolID: id})
 		case "function_call", "custom_tool_call":
 			if codexIgnoredTool(p.Name) {
 				break
@@ -293,6 +367,14 @@ func normalizeCodexLine(line []byte, sessionID string, offset int64) ([]Message,
 				add(Message{Kind: KindToolUse, ToolName: "Task", ToolInput: jsonString(mustJSON(map[string]string{"description": humanize(spawnTaskName(raw))})), ToolID: id})
 			case "update_plan":
 				add(Message{Kind: KindToolUse, ToolName: "TodoWrite", ToolInput: jsonString(planTodos(raw)), ToolID: id})
+			case "apply_patch":
+				for _, m := range patchMessages(patchTextOf(raw), id) {
+					add(m)
+				}
+			case "exec":
+				for _, m := range execMessages(raw, id) {
+					add(m)
+				}
 			case "shell_command", "exec_command":
 				add(Message{Kind: KindToolUse, ToolName: "Bash", ToolInput: jsonString(mustJSON(map[string]string{"command": shellCommandOf(raw)})), ToolID: id})
 			default:
@@ -456,18 +538,66 @@ func codexOutputText(raw json.RawMessage) string {
 	return sb.String()
 }
 
-// codexResultIn reads the call id and output of a function_call_output line.
-func codexResultIn(line []byte) (callID string, output string, timestamp string, ok bool) {
+// codexResult is what a result line says about one call: a call's output, or the outcome
+// patch_apply_end reports for a patch.
+type codexResult struct {
+	callID    string
+	output    string
+	timestamp string
+	patch     bool // patch_apply_end
+	failed    bool // patch_apply_end with success:false
+}
+
+// codexResultIn reads a function_call_output, custom_tool_call_output or patch_apply_end line.
+func codexResultIn(line []byte) (r codexResult, ok bool) {
 	var l xLine
 	if json.Unmarshal(line, &l) != nil || len(l.Payload) == 0 {
-		return
+		return r, false
 	}
 	var p xPayload
 	if json.Unmarshal(l.Payload, &p) != nil {
-		return
+		return r, false
 	}
-	if p.Type != "function_call_output" && p.Type != "custom_tool_call_output" {
-		return
+	r.callID, r.timestamp = p.CallID, l.Timestamp
+	switch p.Type {
+	case "function_call_output", "custom_tool_call_output":
+		r.output = codexOutputText(p.Output)
+	case "patch_apply_end":
+		r.patch = true
+		r.failed = string(bytes.TrimSpace(p.Success)) == "false"
+		if r.failed {
+			r.output, _ = contentIsString(p.Stderr)
+			if r.output == "" {
+				r.output, _ = contentIsString(p.Stdout)
+			}
+			if r.output == "" {
+				r.output = "Patch failed"
+			}
+		}
+	default:
+		return r, false
 	}
-	return p.CallID, codexOutputText(p.Output), l.Timestamp, p.CallID != ""
+	return r, r.callID != ""
+}
+
+// tokenUsageIn reads a token_count line: the session's total tokens and its context window.
+func tokenUsageIn(line []byte) *TokenUsage {
+	var l struct {
+		Payload struct {
+			Info *struct {
+				Total struct {
+					TotalTokens int64 `json:"total_tokens"`
+				} `json:"total_token_usage"`
+				Window int64 `json:"model_context_window"`
+			} `json:"info"`
+		} `json:"payload"`
+	}
+	if json.Unmarshal(line, &l) != nil || l.Payload.Info == nil {
+		return nil
+	}
+	u := &TokenUsage{Used: l.Payload.Info.Total.TotalTokens, Total: l.Payload.Info.Window}
+	if u.Total == 0 {
+		u.Total = 200000
+	}
+	return u
 }

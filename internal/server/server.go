@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/giorgiomanieri/godcli/internal/agents"
 	"github.com/giorgiomanieri/godcli/internal/auth"
 	"github.com/giorgiomanieri/godcli/internal/catalog"
 	"github.com/giorgiomanieri/godcli/internal/chat"
@@ -21,6 +22,9 @@ type Deps struct {
 	Terminals *terminals.Manager
 	Catalog   *catalog.Catalog
 	Chat      *chat.Service
+	Agents    *agents.Service
+	// AssetsDir holds the images attached in the chat.
+	AssetsDir string
 }
 
 // New builds the HTTP handler: the API under /api and the interface everywhere else.
@@ -33,6 +37,12 @@ func New(d Deps) http.Handler {
 	a.register(mux)
 	if d.Catalog != nil {
 		(&catalogRoutes{auth: a, cat: d.Catalog}).register(mux)
+	}
+	if d.Agents != nil && d.Terminals != nil {
+		(&agentRoutes{auth: a, svc: d.Agents, terms: d.Terminals}).register(mux)
+	}
+	if d.AssetsDir != "" {
+		(&assetRoutes{auth: a, dir: d.AssetsDir}).register(mux)
 	}
 	if d.Chat != nil {
 		(&chatRoutes{auth: a, svc: d.Chat}).register(mux)

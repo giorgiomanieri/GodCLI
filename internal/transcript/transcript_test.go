@@ -107,7 +107,7 @@ func TestClaudeConversation(t *testing.T) {
 	})
 	t.Run("image and anchor", func(t *testing.T) {
 		m := p.Messages[5]
-		if len(m.Images) != 1 || m.Images[0].Data != "data:image/png;base64,iVBORw0KGgo=" {
+		if len(m.Images) != 1 || m.Images[0].Data != "iVBORw0KGgo=" || m.Images[0].MediaType != "image/png" {
 			t.Errorf("images = %+v", m.Images)
 		}
 		if m.TranscriptAnchorID != "u5" {
@@ -187,7 +187,7 @@ func TestCodexConversation(t *testing.T) {
 	for i, m := range p.Messages {
 		kinds[i] = string(m.Kind) + "/" + m.ToolName
 	}
-	wantKinds := []string{"text/", "thinking/", "tool_use/Bash", "text/", "text/", "tool_use/TodoWrite", "tool_use/WebSearch", "tool_use/apply_patch", "task_notification/"}
+	wantKinds := []string{"text/", "thinking/", "tool_use/Bash", "text/", "text/", "tool_use/TodoWrite", "tool_use/WebSearch", "tool_use/ApplyPatch", "task_notification/"}
 	if !reflect.DeepEqual(kinds, wantKinds) {
 		t.Fatalf("kinds = %v\nwant   %v", kinds, wantKinds)
 	}
@@ -213,14 +213,14 @@ func TestCodexConversation(t *testing.T) {
 	if m := p.Messages[8]; m.Summary != "Turn interrupted" {
 		t.Errorf("note = %+v", m)
 	}
-	if pg := mustPage(t, ix, 2, 1); len(pg.Messages) != 2 || pg.Messages[1].ToolName != "apply_patch" || !pg.HasMore {
+	if pg := mustPage(t, ix, 2, 1); len(pg.Messages) != 2 || pg.Messages[1].ToolName != "ApplyPatch" || !pg.HasMore {
 		t.Errorf("page = %+v", pg)
 	}
 }
 
 // The count the index derives by scanning must equal what the normalizer produces, line by line.
 func TestIndexCountsMatchNormalizer(t *testing.T) {
-	for _, path := range []string{claudeFixture, codexFixture} {
+	for _, path := range []string{claudeFixture, codexFixture, codexToolsFixture, claudeExtrasFixture} {
 		ix := mustIndex(t, path)
 		f, err := os.Open(path)
 		if err != nil {

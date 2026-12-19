@@ -70,6 +70,12 @@ type Catalog struct {
 	idxByKey map[string]*list.Element
 	// MaxIndexes bounds the open transcript indexes (about 32 bytes per line each).
 	MaxIndexes int
+
+	subOnce sync.Once
+	sub     *subagentState
+
+	namesMu sync.Mutex
+	names   threadNames
 }
 
 type cachedIndex struct {
@@ -239,7 +245,22 @@ func (c *Catalog) Sessions(ctx context.Context, project string, limit int) ([]Se
 		}
 		out = append(out, s)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	var names map[string]string
+	for i := range out {
+		if out[i].Provider != string(transcript.ProviderCodex) {
+			continue
+		}
+		if names == nil {
+			names = c.codexThreadNames()
+		}
+		if n := names[out[i].ID]; n != "" {
+			out[i].Title = n
+		}
+	}
+	return out, nil
 }
 
 // IndexFile reads one transcript into the catalog now, without waiting for the
@@ -304,7 +325,11 @@ func (c *Catalog) Messages(ctx context.Context, provider, sessionID string, limi
 	if limit == 0 || limit > 500 {
 		limit = 50
 	}
-	return idx.ReadPage(limit, offset)
+	page, err := idx.ReadPage(limit, offset)
+	if err == nil && provider == string(transcript.ProviderClaude) {
+		c.fillAgentIDs(path, page.Messages)
+	}
+	return page, err
 }
 
 // index returns the open index of a transcript, extended to the end of the file.

@@ -7,9 +7,12 @@ package chat
 import (
 	"context"
 	"crypto/rand"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -31,6 +34,13 @@ type live struct {
 	ready      bool
 	queue      []string
 	path       string
+	// state is the last activity: "working", "idle" or "waiting".
+	state string
+	// cwd and started help find a new Codex session's rollout.
+	cwd     string
+	started time.Time
+	// codexOffset is how far the Codex rollout has been scanned for turn events.
+	codexOffset int64
 }
 
 // Service is the chat runtime.
@@ -43,10 +53,17 @@ type Service struct {
 	// hookURL, hookToken and settings are what each Claude terminal is started with.
 	hookURL, hookToken, settings string
 
+	db        *sql.DB
+	codexHome string
+	assetsDir string
+
 	mu         sync.Mutex
 	running    map[key]*live
 	byTerminal map[string]key
 	totals     map[key]int
+	// turnEnd receives the agent's last message when its turn ends (handoffs wait on it).
+	turnEnd  map[key][]chan string
+	handoffs map[string]*handoff
 }
 
 // Config is what New needs.
@@ -57,6 +74,10 @@ type Config struct {
 	HookURL, HookToken string
 	// ClaudeSettings is the settings file with GodCLI's hooks, passed to claude --settings.
 	ClaudeSettings string
+	// DB keeps the links between sessions (after /clear, after an agent switch).
+	DB *sql.DB
+	// CodexHome is where Codex writes its sessions; AssetsDir where uploaded images are.
+	CodexHome, AssetsDir string
 }
 
 // New returns a Service.
@@ -65,63 +86,112 @@ func New(cfg Config) *Service {
 		Bus: NewBus(), Permissions: NewPermissions(),
 		cat: cfg.Catalog, terms: cfg.Terminals,
 		hookURL: cfg.HookURL, hookToken: cfg.HookToken, settings: cfg.ClaudeSettings,
+		db: cfg.DB, codexHome: cfg.CodexHome, assetsDir: cfg.AssetsDir,
 		running: map[key]*live{}, byTerminal: map[string]key{}, totals: map[key]int{},
+		turnEnd: map[key][]chan string{}, handoffs: map[string]*handoff{},
 	}
 }
 
 // HookToken is the secret the hook routes require.
 func (s *Service) HookToken() string { return s.hookToken }
 
-// Send delivers text to a session, starting its CLI if it is not running.
-// With no sessionID it starts a new Claude session and returns its id.
-func (s *Service) Send(ctx context.Context, provider, sessionID, cwd, text string) (string, string, error) {
-	text = sanitize(text)
-	if text == "" {
+// SendRequest is a message for a session.
+type SendRequest struct {
+	Provider, SessionID, Cwd, Text string
+	// Images are paths of uploaded images (inside the assets folder).
+	Images []string
+	// Model and Effort apply when this send starts the CLI.
+	Model, Effort string
+	// HandoffID puts a prepared handoff before the text and links the sessions.
+	HandoffID string
+}
+
+// Send delivers a message to a session, starting its CLI if it is not running.
+// With no session id it starts a new session and returns its id.
+func (s *Service) Send(ctx context.Context, r SendRequest) (string, string, error) {
+	text := sanitize(r.Text)
+	if text == "" && len(r.Images) == 0 {
 		return "", "", errors.New("empty message")
 	}
-	if provider != "claude" && provider != "codex" {
-		return "", "", fmt.Errorf("unknown provider %q", provider)
+	if r.Provider != "claude" && r.Provider != "codex" {
+		return "", "", fmt.Errorf("unknown provider %q", r.Provider)
 	}
-	if sessionID == "" && provider == "codex" {
-		return "", "", errors.New("a new Codex session starts from its terminal for now")
+	images, err := s.imagePaths(r.Images)
+	if err != nil {
+		return "", "", err
+	}
+	if len(images) > 0 {
+		text += "\n\nImmagini allegate (aprile con lo strumento di lettura dei file):"
+		for _, p := range images {
+			text += "\n- " + p
+		}
+		text = strings.TrimSpace(text)
+	}
+	var ho *handoff
+	if r.HandoffID != "" {
+		s.mu.Lock()
+		ho = s.handoffs[r.HandoffID]
+		s.mu.Unlock()
+		if ho == nil {
+			return "", "", errors.New("the handoff is no longer available")
+		}
+		text = ho.text + "\n\n---\n\n" + text
 	}
 
-	s.mu.Lock()
-	k := key{provider, sessionID}
-	l := s.running[k]
-	if l != nil {
-		if t, err := s.terms.Get(l.terminalID); err != nil || exited(t) {
-			delete(s.running, k)
-			delete(s.byTerminal, l.terminalID)
-			l = nil
-		}
-	}
-	if l != nil {
-		if l.ready {
-			s.mu.Unlock()
-			return sessionID, l.terminalID, s.paste(l.terminalID, text)
-		}
-		l.queue = append(l.queue, text)
+	id, term, err := s.deliver(ctx, r, text)
+	if err == nil && ho != nil {
+		s.mu.Lock()
+		delete(s.handoffs, r.HandoffID)
 		s.mu.Unlock()
-		return sessionID, l.terminalID, nil
+		s.link(ho.from, key{r.Provider, id}, "switch")
 	}
-	s.mu.Unlock()
+	return id, term, err
+}
+
+func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (string, string, error) {
+	provider, sessionID := r.Provider, r.SessionID
+	if sessionID != "" {
+		s.mu.Lock()
+		k := key{provider, sessionID}
+		l := s.running[k]
+		if l != nil {
+			if t, err := s.terms.Get(l.terminalID); err != nil || exited(t) {
+				delete(s.running, k)
+				delete(s.byTerminal, l.terminalID)
+				l = nil
+			}
+		}
+		if l != nil {
+			if l.ready {
+				s.mu.Unlock()
+				return sessionID, l.terminalID, s.paste(l.terminalID, text)
+			}
+			l.queue = append(l.queue, text)
+			s.mu.Unlock()
+			return sessionID, l.terminalID, nil
+		}
+		s.mu.Unlock()
+	}
 
 	terminalID := terminals.NewID()
-	req := terminals.Request{ID: terminalID, Kind: terminals.Kind(provider), Dir: cwd, Cols: 120, Rows: 40,
-		Env: HookEnv(s.hookURL, s.hookToken, terminalID)}
-	if sessionID == "" {
+	req := terminals.Request{ID: terminalID, Kind: terminals.Kind(provider), Dir: r.Cwd, Cols: 120, Rows: 40,
+		Model: r.Model, Effort: r.Effort, Env: HookEnv(s.hookURL, s.hookToken, terminalID)}
+	switch {
+	case sessionID != "":
+		req.Resume = sessionID
+	case provider == "claude":
 		sessionID = newUUID()
 		req.NewSessionID = sessionID
-	} else {
-		req.Resume = sessionID
+	default:
+		// Codex chooses its own id: the session is known by its terminal until its rollout appears.
+		sessionID = pendingPrefix + terminalID
 	}
 	if provider == "claude" {
 		req.Settings = s.settings
 	}
-	k = key{provider, sessionID}
+	k := key{provider, sessionID}
 	// Registered before the start: Claude's first hook can come before Start returns.
-	l = &live{terminalID: terminalID, queue: []string{text}}
+	l := &live{terminalID: terminalID, queue: []string{text}, cwd: r.Cwd, started: time.Now()}
 	s.mu.Lock()
 	s.running[k] = l
 	s.byTerminal[terminalID] = k
@@ -134,18 +204,46 @@ func (s *Service) Send(ctx context.Context, provider, sessionID, cwd, text strin
 		s.mu.Unlock()
 		return "", "", err
 	}
-	s.Bus.Broadcast(Event{"type": "session_started", "provider": provider, "sessionId": sessionID, "terminalId": term.ID})
 
-	// Codex has no hooks: it is ready when its screen has been quiet a moment.
+	if provider == "codex" {
+		if r.SessionID != "" {
+			// A resumed rollout is scanned for turns from its current end.
+			if path := s.cat.Path(ctx, "codex", sessionID); path != "" {
+				if info, err := os.Stat(path); err == nil {
+					s.mu.Lock()
+					l.path, l.codexOffset = path, info.Size()
+					s.mu.Unlock()
+				}
+			}
+		}
+		// Codex says on its screen when it is ready, or blocked on a question only
+		// the terminal can answer (trusting a folder, a login): then nothing is
+		// pasted, since a paste with Enter would answer it.
+		if !s.waitCodexReady(ctx, term, k, r.Cwd) {
+			// The terminal stays for the user to answer; the next send starts afresh.
+			s.mu.Lock()
+			delete(s.running, k)
+			delete(s.byTerminal, terminalID)
+			s.mu.Unlock()
+			return "", term.ID, errors.New("Codex aspetta una risposta nel suo terminale: aprilo, rispondi e invia di nuovo")
+		}
+		s.markReady(k)
+		if r.SessionID == "" {
+			id, err := s.discoverCodex(ctx, k, 25*time.Second)
+			if err != nil {
+				return "", term.ID, err
+			}
+			sessionID = id
+		}
+		s.Bus.Broadcast(Event{"type": "session_started", "provider": provider, "sessionId": sessionID, "terminalId": term.ID})
+		return sessionID, term.ID, nil
+	}
+
+	s.Bus.Broadcast(Event{"type": "session_started", "provider": provider, "sessionId": sessionID, "terminalId": term.ID})
 	// Claude is ready at its SessionStart hook; until then it may be asking
 	// something only the terminal can answer (trusting a new folder, a login),
 	// and a paste would answer it, so the interface is told to show the terminal.
 	go func() {
-		if provider == "codex" {
-			waitQuiet(term, 1500*time.Millisecond, ReadyTimeout)
-			s.markReady(k)
-			return
-		}
 		time.Sleep(ReadyTimeout)
 		s.mu.Lock()
 		waiting := s.running[k] != nil && !s.running[k].ready
@@ -156,6 +254,29 @@ func (s *Service) Send(ctx context.Context, provider, sessionID, cwd, text strin
 		}
 	}()
 	return sessionID, term.ID, nil
+}
+
+// imagePaths keeps only images inside the assets folder.
+func (s *Service) imagePaths(paths []string) ([]string, error) {
+	if len(paths) > 10 {
+		return nil, errors.New("at most 10 images per message")
+	}
+	var out []string
+	for _, p := range paths {
+		abs, err := filepath.Abs(p)
+		if err != nil || s.assetsDir == "" {
+			return nil, errors.New("unknown image")
+		}
+		rel, err := filepath.Rel(s.assetsDir, abs)
+		if err != nil || rel == "." || strings.HasPrefix(rel, "..") || strings.ContainsAny(rel, `/\`) {
+			return nil, errors.New("unknown image")
+		}
+		if _, err := os.Stat(abs); err != nil {
+			return nil, errors.New("unknown image")
+		}
+		out = append(out, filepath.ToSlash(abs))
+	}
+	return out, nil
 }
 
 // Interrupt stops the current turn (Esc in the CLI).
@@ -224,14 +345,23 @@ func (s *Service) HandleHook(ctx context.Context, event string, input map[string
 
 	s.mu.Lock()
 	k, known := s.byTerminal[terminalID]
-	if known && claudeID != "" && claudeID != k.session {
+	if known && claudeID != "" && claudeID != k.session && validID(claudeID) {
 		// After /clear Claude goes on with a new id in the same terminal.
+		old := k
 		l := s.running[k]
 		delete(s.running, k)
 		k = key{k.provider, claudeID}
 		s.running[k] = l
 		s.byTerminal[terminalID] = k
-		go s.Bus.Broadcast(Event{"type": "session_started", "provider": k.provider, "sessionId": k.session, "terminalId": terminalID})
+		if w := s.turnEnd[old]; w != nil {
+			delete(s.turnEnd, old)
+			s.turnEnd[k] = w
+		}
+		go func() {
+			s.link(old, k, "clear")
+			s.Bus.Broadcast(Event{"type": "session_started", "provider": k.provider, "sessionId": k.session, "terminalId": terminalID,
+				"previousSessionId": old.session, "reason": "clear"})
+		}()
 	}
 	if known && transcriptPath != "" {
 		if l := s.running[k]; l != nil && l.path != transcriptPath {
@@ -245,6 +375,7 @@ func (s *Service) HandleHook(ctx context.Context, event string, input map[string
 	}
 
 	activity := func(state, tool string) {
+		s.setState(k, state)
 		e := Event{"type": "activity", "provider": k.provider, "sessionId": k.session, "state": state}
 		if tool != "" {
 			e["tool"] = tool
@@ -266,6 +397,8 @@ func (s *Service) HandleHook(ctx context.Context, event string, input map[string
 		activity("working", "")
 	case "Stop", "StopFailure", "SessionEnd":
 		activity("idle", "")
+		msg, _ := input["last_assistant_message"].(string)
+		s.endTurn(k, msg)
 	case "PermissionRequest":
 		return s.holdPermission(ctx, k, input, activity)
 	}
@@ -314,6 +447,7 @@ func (s *Service) Run(ctx context.Context) {
 }
 
 func (s *Service) pollTranscripts(ctx context.Context) {
+	s.scanCodexTurns(ctx)
 	watched := s.Bus.Watched()
 	for pair := range watched {
 		k := key{pair[0], pair[1]}
