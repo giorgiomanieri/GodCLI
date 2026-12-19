@@ -1,8 +1,11 @@
 import { Show } from 'solid-js';
 
 import { folderName } from '@/format';
+import { HeaderMenu } from '@/HeaderMenu';
 import { Icon } from '@/icons';
-import { openPalette, setView, sidebarHidden, toggleSidebar, view } from '@/store';
+import { openPalette, sidebarHidden, toggleSidebar } from '@/store';
+import type { View } from '@/tabs';
+import { sessionTitle } from '@/titles';
 import type { Session } from '@/types';
 import { ProviderBadge } from '@/ui';
 
@@ -26,8 +29,19 @@ function StatePill(props: { state: HeaderState }) {
 }
 
 /** Title, agent, folder and state of the session, with the Chat | Terminale switch. */
-export function SessionHeader(props: { session: Session; state: HeaderState }) {
-  const title = () => props.session.title || (props.session.id ? 'Sessione ' + props.session.id.slice(0, 8) : 'Nuova sessione');
+export function SessionHeader(props: {
+  session: Session;
+  tabKey: string;
+  state: HeaderState;
+  view: View;
+  onView: (v: View) => void;
+  subagents: number;
+  panelOpen: boolean;
+  onSubagents: () => void;
+}) {
+  const title = () => (props.session.id ? sessionTitle(props.session) : 'Nuova sessione');
+  const view = () => props.view;
+  const setView = (v: View) => props.onView(v);
   const canTerminal = () => !!props.session.id;
   return (
     <header class="session-head">
@@ -49,6 +63,12 @@ export function SessionHeader(props: { session: Session; state: HeaderState }) {
           <Show when={props.session.model}>
             <span class="head-model">{props.session.model}</span>
           </Show>
+          <Show when={props.subagents > 0}>
+            <button type="button" class="head-link" aria-pressed={props.panelOpen} onClick={() => props.onSubagents()} title="Mostra i sottoagenti nel pannello laterale">
+              <Icon name="bot" size={13} />
+              Sottoagenti ({props.subagents})
+            </button>
+          </Show>
         </div>
       </div>
       <StatePill state={props.state} />
@@ -67,6 +87,7 @@ export function SessionHeader(props: { session: Session; state: HeaderState }) {
           <span class="seg-label">Terminale</span>
         </button>
       </div>
+      <HeaderMenu session={props.session} tabKey={props.tabKey} />
       <button class="icon-btn" onClick={() => openPalette({ mode: 'all' })} aria-label="Comandi" title="Comandi e ricerca (Ctrl+K)">
         <Icon name="command" size={18} />
       </button>

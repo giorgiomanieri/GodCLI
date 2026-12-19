@@ -1,21 +1,41 @@
-import { onCleanup, onMount, Show } from 'solid-js';
+import { createEffect, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 
 import { loadProjects, refreshCatalog } from '@/catalog';
 import { CommandPalette } from '@/CommandPalette';
+import { DialogHost } from '@/DialogHost';
 import { EmptyState } from '@/EmptyState';
-import { useEvent } from '@/events';
+import { useEvent, watch } from '@/events';
 import { isEditable } from '@/format';
 import { SessionView } from '@/SessionView';
 import { ShortcutSheet } from '@/ShortcutSheet';
 import { Sidebar } from '@/Sidebar';
-import { closePalette, drawerOpen, help, narrow, openPalette, palette, session, setDrawerOpen, setHelp, sidebarOpen, toggleSidebar, toggleView } from '@/store';
+import { closePalette, drawerOpen, help, narrow, openPalette, palette, setControls, setDrawerOpen, setHelp, sidebarOpen, toggleSidebar, toggleView } from '@/store';
+import { TabBar } from '@/TabBar';
+import { activeKey, closeTab, cycleTab, jumpTab, moveSession, tabKeys, tabs } from '@/tabs';
 import { useTerminalEvents } from '@/terminals';
 
 /** The signed-in screen: where (projects and sessions) on the left, the session in the centre. */
 export function Workspace() {
   useTerminalEvents();
   useEvent('session_started', refreshCatalog);
+  // /clear: Claude goes on under a new id, and the tabs of the old one follow it.
+  useEvent('session_started', (e) => {
+    if (e.previousSessionId && e.reason === 'clear') moveSession(e.provider, e.previousSessionId, e.sessionId);
+  });
   onMount(() => void loadProjects());
+
+  // A tab's view is built the first time it is shown, then kept (scroll, draft, terminal).
+  const [visited, setVisited] = createSignal<ReadonlySet<string>>(new Set());
+  createEffect(() => {
+    const k = activeKey();
+    if (k && !visited().has(k)) setVisited(new Set([...visited(), k]));
+  });
+  const mounted = () => tabKeys().filter((k) => visited().has(k));
+  createEffect(() => {
+    if (activeKey()) return;
+    watch();
+    setControls(undefined);
+  });
 
   const onKey = (e: KeyboardEvent) => {
     const mod = e.ctrlKey || e.metaKey;
@@ -23,6 +43,18 @@ export function Workspace() {
     if (mod && !e.altKey && (e.code === 'Backquote' || e.key === '`')) {
       e.preventDefault();
       toggleView();
+      return;
+    }
+    // Tabs: also from inside the terminal, except Ctrl+W (delete word there).
+    if (mod && !e.altKey && e.key === 'Tab') {
+      e.preventDefault();
+      cycleTab(e.shiftKey ? -1 : 1);
+      return;
+    }
+    const digit = /^Digit([1-9])$/.exec(e.code)?.[1] ?? (/^[1-9]$/.test(e.key) ? e.key : undefined);
+    if (mod && !e.altKey && !e.shiftKey && digit && tabs().length) {
+      e.preventDefault();
+      jumpTab(Number(digit));
       return;
     }
     // Inside the terminal every other key belongs to the CLI.
@@ -34,6 +66,9 @@ export function Workspace() {
     } else if (mod && !e.shiftKey && !e.altKey && key === 'n') {
       e.preventDefault();
       openPalette({ mode: 'new' });
+    } else if (mod && !e.shiftKey && !e.altKey && key === 'w' && activeKey()) {
+      e.preventDefault();
+      closeTab(activeKey() ?? '');
     } else if (mod && !e.shiftKey && !e.altKey && key === 'b') {
       e.preventDefault();
       toggleSidebar();
@@ -54,9 +89,13 @@ export function Workspace() {
         <div class="backdrop" onClick={() => setDrawerOpen(false)} />
       </Show>
       <main class="main">
-        <Show when={session()} fallback={<EmptyState />}>
-          <SessionView session={session()!} />
+        <Show when={tabs().length}>
+          <TabBar />
         </Show>
+        <Show when={!activeKey()}>
+          <EmptyState />
+        </Show>
+        <For each={mounted()}>{(key) => <SessionView tabKey={key} active={activeKey() === key} />}</For>
       </main>
       <Show when={palette()} keyed>
         {(m) => <CommandPalette mode={m} />}
@@ -64,6 +103,7 @@ export function Workspace() {
       <Show when={help()}>
         <ShortcutSheet />
       </Show>
+      <DialogHost />
     </div>
   );
 }

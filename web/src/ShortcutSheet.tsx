@@ -15,12 +15,22 @@ const GROUPS: [string, [string, string][]][] = [
     ],
   ],
   [
+    'Schede',
+    [
+      ['Ctrl+Tab', 'Scheda successiva (Ctrl+Maiusc+Tab: precedente)'],
+      ['Ctrl+1', 'Vai alla scheda 1…8 (Ctrl+9: l’ultima)'],
+      ['Ctrl+W', 'Chiudi la scheda (anche clic centrale)'],
+    ],
+  ],
+  [
     'Sessione',
     [
       ['Ctrl+`', 'Passa da chat a terminale e ritorno (il tasto sotto Esc)'],
       ['Invio', 'Invia il messaggio'],
       ['Maiusc+Invio', 'A capo, continuando gli elenchi'],
       ['Esc', 'Interrompi il turno in corso'],
+      ['Ctrl+V', 'Incolla un’immagine nel messaggio'],
+      ['/clear', 'Azzera il contesto (Claude)'],
     ],
   ],
   [

@@ -1,0 +1,45 @@
+import { createSignal } from 'solid-js';
+
+import { modelChoice } from '@/agents';
+import { activeTab, tabByKey } from '@/tabs';
+import { otherProvider, type ModelChoice, type Provider } from '@/types';
+
+/** The dialog over the workspace, at most one at a time. */
+export type DialogState =
+  | { kind: 'clear'; tabKey: string }
+  | { kind: 'switch'; tabKey: string; to: Provider; choice: ModelChoice }
+  | { kind: 'agents' }
+  | { kind: 'terminal'; terminalId: string; title: string }
+  | { kind: 'image'; src: string; alt: string };
+
+const [dialog, setDialog] = createSignal<DialogState>();
+
+export { dialog };
+export const openDialog = (d: DialogState) => setDialog(d);
+export const closeDialog = () => setDialog(undefined);
+
+/** True when the tab holds a Claude session whose context can be cleared. */
+export function canClear(tabKey: string | undefined): boolean {
+  const s = tabByKey(tabKey)?.session;
+  return !!s && s.provider === 'claude' && !!s.id;
+}
+
+/** Asks to confirm "Azzera contesto" for a tab (the shown one by default). */
+export function requestClear(tabKey = activeTab()?.key) {
+  if (tabKey && canClear(tabKey)) openDialog({ kind: 'clear', tabKey });
+}
+
+/** True when the tab's conversation can move to the other agent. */
+export const canSwitch = (tabKey: string | undefined): boolean => !!tabByKey(tabKey)?.session.id;
+
+/** Opens "Passa a …" for a tab, with the model chosen (the last one for that agent by default). */
+export function requestSwitch(tabKey = activeTab()?.key, to?: Provider, choice?: ModelChoice) {
+  const tab = tabByKey(tabKey);
+  if (!tab || !tab.session.id) return;
+  const target = to ?? otherProvider(tab.session.provider);
+  openDialog({ kind: 'switch', tabKey: tab.key, to: target, choice: choice ?? modelChoice(target) });
+}
+
+export const openTerminalDialog = (terminalId: string, title: string) => openDialog({ kind: 'terminal', terminalId, title });
+export const openAgents = () => openDialog({ kind: 'agents' });
+export const openImage = (src: string, alt: string) => openDialog({ kind: 'image', src, alt });

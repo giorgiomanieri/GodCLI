@@ -14,6 +14,8 @@ export type Session = {
   lastActivity: string;
 };
 
+export type MessageImage = { data?: string; mediaType?: string; url?: string };
+
 export type ToolResult = { content?: unknown; isError?: boolean };
 
 export type Message = {
@@ -28,7 +30,9 @@ export type Message = {
   toolInput?: unknown;
   toolResult?: ToolResult;
   isError?: boolean;
-  images?: { data?: string; mediaType?: string; url?: string }[];
+  images?: MessageImage[];
+  /** The subagent a Task/Agent tool call started (Claude). */
+  agentId?: string;
   summary?: string;
 };
 
@@ -62,3 +66,35 @@ export type SendResult = { provider: Provider; sessionId: string; terminalId: st
 export type TerminalInfo = { id: string; kind: string; dir: string; exited: boolean };
 
 export const providerLabel: Record<Provider, string> = { claude: 'Claude', codex: 'Codex' };
+
+export const otherProvider = (p: Provider): Provider => (p === 'claude' ? 'codex' : 'claude');
+
+/** A model an agent offers, as GET /api/agents gives it. */
+export type ModelInfo = { id: string; label: string; efforts: string[]; defaultEffort: string };
+
+/** One agent CLI: whether it is installed, its version and its models. */
+export type AgentInfo = {
+  provider: Provider;
+  installed: boolean;
+  version: string;
+  latest: string;
+  updateAvailable: boolean;
+  models: ModelInfo[];
+  defaultModel: string;
+};
+
+/** The model and effort a CLI is started with; empty strings leave the CLI's defaults. */
+export type ModelChoice = { model: string; effort: string };
+
+/** An uploaded image, as POST /api/assets answers. */
+export type Asset = { name: string; path: string; url: string; mediaType: string };
+
+export type LinkReason = 'clear' | 'switch';
+export type SessionLink = { provider: Provider; sessionId: string; reason: LinkReason; at: string };
+export type SessionLinks = { previous: SessionLink[]; next: SessionLink[] };
+
+export type SwitchMode = 'handoff' | 'transcript';
+export type SwitchResult = { handoffId: string; handoff: string };
+
+/** A subagent of a Claude session. */
+export type SubagentInfo = { agentId: string; description: string; toolUseId: string; total: number; lastTimestamp: string };

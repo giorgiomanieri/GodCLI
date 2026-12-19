@@ -23,6 +23,15 @@ export function forgetTerminal(provider: string, id: string) {
   setTerminals(rest);
 }
 
+const newKey = (provider: string, cwd: string) => key(provider, 'new:' + cwd.replace(/\\/g, '/').toLowerCase());
+
+/** A question in the terminal of a new session for a folder, still being sent. */
+export const attentionForNew = (provider: string, cwd: string): Attention | undefined => attention()[newKey(provider, cwd)];
+
+export function clearAttentionForNew(provider: string, cwd: string) {
+  clearAttention(provider, 'new:' + cwd.replace(/\\/g, '/').toLowerCase());
+}
+
 export const attentionFor = (provider: string, id: string): Attention | undefined => attention()[key(provider, id)];
 
 export function clearAttention(provider: string, id: string) {
@@ -36,10 +45,19 @@ export function clearAttention(provider: string, id: string) {
 export function useTerminalEvents() {
   useEvent('session_started', (e) => rememberTerminal(e.provider, e.sessionId, e.terminalId));
   useEvent('attention', (e) => {
+    // A new session (its first send still waiting) has no id yet: it is known by folder.
+    if (!e.sessionId) {
+      if (e.cwd) setAttention((prev) => ({ ...prev, [newKey(e.provider, e.cwd ?? '')]: { terminalId: e.terminalId, reason: e.reason } }));
+      return;
+    }
     rememberTerminal(e.provider, e.sessionId, e.terminalId);
     setAttention((prev) => ({ ...prev, [key(e.provider, e.sessionId)]: { terminalId: e.terminalId, reason: e.reason } }));
   });
   // Once the CLI works or writes, the terminal question has been answered.
   useEvent('activity', (e) => e.state === 'working' && clearAttention(e.provider, e.sessionId));
+  useEvent('session_started', (e) => {
+    // The new session's CLI got going: its folder question has been answered.
+    for (const k of Object.keys(attention())) if (k.startsWith(e.provider + ':new:') && attention()[k].terminalId === e.terminalId) clearAttention(e.provider, k.slice(e.provider.length + 1));
+  });
   useEvent('messages', (e) => clearAttention(e.provider, e.sessionId));
 }

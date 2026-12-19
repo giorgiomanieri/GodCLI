@@ -1,19 +1,41 @@
 import { createEffect, createSignal, For, on, Show } from 'solid-js';
 
-import type { ConversationState } from '@/conversationState';
+import { choiceText } from '@/agents';
 import { Composer } from '@/Composer';
+import { LinksAfter, LinksBefore } from '@/ConversationLinks';
+import type { ConversationState } from '@/conversationState';
+import { canClear, requestClear, requestSwitch } from '@/dialogs';
 import { folderName } from '@/format';
+import { HandoffChip } from '@/HandoffChip';
 import { Icon } from '@/icons';
+import { MessageImages } from '@/MessageImages';
 import { MessageList } from '@/MessageList';
 import { PermissionDock } from '@/PermissionCard';
-import { providerLabel, type Session } from '@/types';
+import { tabByKey, updateTab } from '@/tabs';
+import { terminalFor } from '@/terminals';
+import type { Asset, ModelChoice, Provider, Session, SessionLinks } from '@/types';
+import { providerLabel } from '@/types';
 import { ProviderBadge } from '@/ui';
 
 /** The chat of a session: messages in a reading column, and the requests, banners and composer pinned under them. */
-export function Conversation(props: { c: ConversationState; session: Session; hidden: boolean; onOpenTerminal: (terminalId: string) => void }) {
+export function Conversation(props: {
+  c: ConversationState;
+  session: Session;
+  tabKey: string;
+  /** Hidden: another tab is shown, or this tab shows its terminal. */
+  hidden: boolean;
+  /** The tab is the one shown. */
+  active: boolean;
+  links: SessionLinks;
+  onOpenTerminal: (terminalId: string) => void;
+  onOpenSubagent: (agentId: string) => void;
+}) {
   let scroller!: HTMLDivElement;
   const [pinned, setPinned] = createSignal(true);
   const c = props.c;
+  /** Where the reader was, kept while the chat is hidden (a hidden scroller can lose it). */
+  let lastTop = 0;
+  const tab = () => tabByKey(props.tabKey);
 
   const scrollToBottom = () => queueMicrotask(() => (scroller.scrollTop = scroller.scrollHeight));
 
@@ -21,11 +43,47 @@ export function Conversation(props: { c: ConversationState; session: Session; hi
   createEffect(on(() => props.session.id, (_current, previous) => previous !== '' && setPinned(true)));
   // Stay at the bottom while the user is there.
   createEffect(
-    on([c.messages, c.pending, c.permissions, c.activity, c.attention, () => props.hidden], () => {
+    on([c.messages, c.pending, c.permissions, c.activity, c.attention], () => {
       if (pinned() && !props.hidden) scrollToBottom();
     }),
   );
-  const onScroll = () => setPinned(scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 48);
+  // Shown again: back to the bottom, or to where the reader was.
+  createEffect(
+    on(
+      () => props.hidden,
+      (hidden) => {
+        if (hidden) return;
+        if (pinned()) scrollToBottom();
+        else queueMicrotask(() => (scroller.scrollTop = lastTop));
+      },
+      { defer: true },
+    ),
+  );
+  const onScroll = () => {
+    if (!scroller.clientHeight) return;
+    lastTop = scroller.scrollTop;
+    setPinned(scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 48);
+  };
+
+  const running = () => !!props.session.id && !!terminalFor(props.session.provider, props.session.id);
+  const fixedModel = () => {
+    const launch = tab()?.launch;
+    if (launch?.model) return choiceText(props.session.provider, launch);
+    return props.session.model || undefined;
+  };
+
+  const send = async (text: string, images: Asset[], choice: ModelChoice | undefined) => {
+    const handoff = tab()?.handoff;
+    const ok = await c.send(text, images, { model: choice?.model, effort: choice?.effort, handoffId: handoff?.id });
+    if (ok) updateTab(props.tabKey, { handoff: undefined, ...(choice ? { launch: choice } : {}) });
+    return ok;
+  };
+
+  /** Another agent's model: a new conversation just changes agent, an existing one moves with a handoff. */
+  const otherAgent = (to: Provider, choice: ModelChoice) => {
+    if (props.session.id) return requestSwitch(props.tabKey, to, choice);
+    updateTab(props.tabKey, { session: { ...props.session, provider: to } });
+  };
 
   const older = async () => {
     const before = scroller.scrollHeight;
@@ -45,6 +103,9 @@ export function Conversation(props: { c: ConversationState; session: Session; hi
               Messaggi precedenti
             </button>
           </Show>
+          <Show when={!c.hasMore()}>
+            <LinksBefore links={props.links} cwd={props.session.cwd} />
+          </Show>
           <Show when={!props.session.id && !c.pending().length}>
             <div class="new-hero">
               <ProviderBadge provider={props.session.provider} />
@@ -55,12 +116,17 @@ export function Conversation(props: { c: ConversationState; session: Session; hi
               </p>
             </div>
           </Show>
-          <MessageList messages={c.messages()} cwd={props.session.cwd} />
+          <MessageList messages={c.messages()} cwd={props.session.cwd} sessionId={props.session.id || undefined} onOpenSubagent={props.onOpenSubagent} />
           <For each={c.pending()}>
             {(m) => (
-              <div class="msg user pending" title="Invio in corso">
-                {m.content}
-              </div>
+              <>
+                <MessageImages images={m.images} align="end" />
+                <Show when={m.content}>
+                  <div class="msg user pending" title="Invio in corso">
+                    {m.content}
+                  </div>
+                </Show>
+              </>
             )}
           </For>
           <Show when={c.activity().state === 'working'}>
@@ -69,6 +135,7 @@ export function Conversation(props: { c: ConversationState; session: Session; hi
               {providerLabel[props.session.provider]} sta lavorando{c.activity().tool ? ' · ' + c.activity().tool : '…'}
             </div>
           </Show>
+          <LinksAfter links={props.links} cwd={props.session.cwd} />
         </div>
       </div>
       <div class="dock">
@@ -112,15 +179,23 @@ export function Conversation(props: { c: ConversationState; session: Session; hi
               </button>
             </div>
           </Show>
-          <PermissionDock requests={c.permissions()} onRespond={c.answer} />
+          <PermissionDock requests={c.permissions()} active={props.active} onRespond={c.answer} />
+          <Show when={tab()?.handoff}>{(h) => <HandoffChip handoff={h()} onDiscard={() => updateTab(props.tabKey, { handoff: undefined })} />}</Show>
           <Composer
             sessionKey={sessionKey()}
+            inputId={'composer-' + props.tabKey}
             provider={props.session.provider}
             working={working()}
             cardWaiting={c.permissions().length > 0}
             active={!props.hidden}
-            onSend={c.send}
+            exists={!!props.session.id}
+            running={running()}
+            fixedModel={fixedModel()}
+            canClear={canClear(props.tabKey)}
+            onSend={send}
             onStop={() => void c.stop()}
+            onClear={() => requestClear(props.tabKey)}
+            onOtherAgent={otherAgent}
           />
         </div>
       </div>

@@ -1,8 +1,12 @@
 import { createEffect, createSignal, on, Show } from 'solid-js';
 
+import { modelChoice } from '@/agents';
+import { AttachmentStrip } from '@/AttachmentStrip';
+import { IMAGE_TYPES, imageFiles, useAttachments } from '@/attachments';
 import { Icon } from '@/icons';
 import { continueList } from '@/listContinuation';
-import { providerLabel, type Provider } from '@/types';
+import { ModelPicker } from '@/ModelPicker';
+import { providerLabel, type Asset, type ModelChoice, type Provider } from '@/types';
 import { Kbd } from '@/ui';
 
 const MAX_HEIGHT = 240;
@@ -16,16 +20,30 @@ const drafts = new Map<string, string>();
  */
 export function Composer(props: {
   sessionKey: string;
+  inputId: string;
   provider: Provider;
   working: boolean;
   cardWaiting: boolean;
   active: boolean;
-  onSend: (text: string) => Promise<boolean>;
+  /** The conversation exists already. */
+  exists: boolean;
+  /** Its CLI runs: model and effort are fixed. */
+  running: boolean;
+  /** What the running CLI was started with. */
+  fixedModel?: string;
+  /** "/clear" alone asks to clear the context instead of being sent. */
+  canClear: boolean;
+  onSend: (text: string, images: Asset[], choice: ModelChoice | undefined) => Promise<boolean>;
   onStop: () => void;
+  onClear: () => void;
+  onOtherAgent: (to: Provider, choice: ModelChoice) => void;
 }) {
   const [text, setText] = createSignal('');
   const [sending, setSending] = createSignal(false);
+  const [dragging, setDragging] = createSignal(false);
+  const files = useAttachments();
   let area!: HTMLTextAreaElement;
+  let picker!: HTMLInputElement;
 
   const resize = () => {
     area.style.height = 'auto';
@@ -56,13 +74,23 @@ export function Composer(props: {
     if (props.active) queueMicrotask(() => area.focus());
   });
 
+  const canSend = () => (!!text().trim() || files.ready().length > 0) && !sending() && !files.uploading();
+
   const submit = async () => {
     const value = text().trim();
-    if (!value || sending()) return;
+    if (value === '/clear' && props.canClear && !files.items().length) {
+      update('');
+      props.onClear();
+      return;
+    }
+    if (!canSend()) return;
     setSending(true);
     try {
-      if (await props.onSend(value)) {
+      // Model and effort only matter for a send that starts the CLI.
+      const choice = props.running ? undefined : modelChoice(props.provider);
+      if (await props.onSend(value, files.ready(), choice)) {
         update('');
+        files.clear();
         drafts.delete(props.sessionKey);
       }
     } finally {
@@ -82,7 +110,7 @@ export function Composer(props: {
     }
     if (e.key !== 'Enter') return;
     if (!e.shiftKey) {
-      if (!text().trim()) {
+      if (!text().trim() && !files.ready().length) {
         if (!props.cardWaiting) e.preventDefault();
         return;
       }
@@ -97,26 +125,75 @@ export function Composer(props: {
     }
   };
 
+  const onPaste = (e: ClipboardEvent) => {
+    const list = imageFiles(e.clipboardData);
+    if (!list.length) return;
+    e.preventDefault();
+    files.add(list);
+  };
+  const hasFiles = (e: DragEvent) => !!e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files');
+
   return (
     <form
       class="composer"
+      classList={{ dragging: dragging() }}
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
       }}
+      onDragOver={(e) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setDragging(false);
+      }}
+      onDrop={(e) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        setDragging(false);
+        files.add(imageFiles(e.dataTransfer));
+        area.focus();
+      }}
     >
-      <label class="visually-hidden" for="composer-input">
+      <AttachmentStrip a={files} />
+      <label class="visually-hidden" for={props.inputId}>
         Messaggio per {providerLabel[props.provider]}
       </label>
       <textarea
-        id="composer-input"
+        id={props.inputId}
+        data-composer
         ref={area}
         rows={1}
         placeholder={'Scrivi a ' + providerLabel[props.provider] + '… (Invio per inviare)'}
         onInput={(e) => update(e.currentTarget.value)}
         onKeyDown={onKeyDown}
+        onPaste={onPaste}
       />
+      <Show when={dragging()}>
+        <div class="drop-hint" aria-hidden="true">
+          <Icon name="image" size={18} /> Rilascia le immagini per allegarle
+        </div>
+      </Show>
       <div class="composer-bar">
+        <input
+          ref={picker}
+          type="file"
+          accept={IMAGE_TYPES.join(',')}
+          multiple
+          class="visually-hidden"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(e) => {
+            files.add(Array.from(e.currentTarget.files ?? []));
+            e.currentTarget.value = '';
+          }}
+        />
+        <button type="button" class="icon-btn" onClick={() => picker.click()} aria-label="Allega immagini" title="Allega immagini (anche incolla o trascina)">
+          <Icon name="paperclip" size={17} />
+        </button>
+        <ModelPicker provider={props.provider} running={props.running} fixed={props.fixedModel} exists={props.exists} onOtherAgent={props.onOtherAgent} />
         <span class="composer-hint">
           <Kbd keys="Invio" /> per inviare · <Kbd keys="Maiusc+Invio" /> a capo
           <Show when={props.working}>
@@ -127,7 +204,7 @@ export function Composer(props: {
         <Show
           when={props.working}
           fallback={
-            <button type="submit" class="btn primary" disabled={!text().trim() || sending()} title="Invia (Invio)">
+            <button type="submit" class="btn primary" disabled={!canSend()} title={files.uploading() ? 'Attendi il caricamento delle immagini' : 'Invia (Invio)'}>
               <Icon name="send" /> Invia
             </button>
           }

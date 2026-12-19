@@ -2,6 +2,7 @@ import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
 
 import { hasSessions, loadMany, loadSessions, projects, projectsError, sessionsOf } from '@/catalog';
 import { ago } from '@/format';
+import { openAgents } from '@/dialogs';
 import { fuzzy } from '@/fuzzy';
 import { Icon, Logo } from '@/icons';
 import { expandProject, goHome, isExpanded, logout, openPalette, selectSession, session, setHelp, startNew, toggleSidebar } from '@/store';
@@ -180,6 +181,9 @@ export function Sidebar() {
           <Icon name="command" size={15} />
           <span class="grow">Comandi</span>
           <Kbd keys="Ctrl+K" />
+        </button>
+        <button class="icon-btn" onClick={openAgents} aria-label="Agenti e modelli" title="Agenti: versioni, aggiornamenti e modelli">
+          <Icon name="settings" size={17} />
         </button>
         <button class="icon-btn" onClick={() => setHelp(true)} aria-label="Scorciatoie da tastiera" title="Scorciatoie da tastiera (?)">
           <Icon name="keyboard" size={17} />

@@ -8,8 +8,8 @@ export type ServerEvent =
   | { type: 'permission'; request: PermissionRequest }
   | { type: 'permission_resolved'; id: string; sessionId: string }
   | { type: 'activity'; provider: Provider; sessionId: string; state: ActivityState; tool?: string }
-  | { type: 'session_started'; provider: Provider; sessionId: string; terminalId: string }
-  | { type: 'attention'; provider: Provider; sessionId: string; terminalId: string; reason: string };
+  | { type: 'session_started'; provider: Provider; sessionId: string; terminalId: string; previousSessionId?: string; reason?: string }
+  | { type: 'attention'; provider: Provider; sessionId: string; terminalId: string; reason: string; cwd?: string };
 
 export type EventType = ServerEvent['type'];
 export type EventOf<T extends EventType> = Extract<ServerEvent, { type: T }>;

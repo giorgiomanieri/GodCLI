@@ -1,4 +1,4 @@
-import { createSignal, For, Index, Match, onCleanup, Show, Switch } from 'solid-js';
+import { createContext, createSignal, For, Index, Match, onCleanup, Show, Switch, useContext } from 'solid-js';
 
 import { isEditable } from '@/format';
 import { Icon } from '@/icons';
@@ -47,13 +47,18 @@ function forCard(e: KeyboardEvent, kind: 'enter' | 'escape' | 'digit'): boolean 
   if (kind === 'enter' && (e.shiftKey || (t instanceof HTMLElement && /^(BUTTON|A|SUMMARY)$/.test(t.tagName)))) return false;
   if (isEditable(t)) {
     if (kind === 'digit') return false;
-    return t instanceof HTMLTextAreaElement && t.id === 'composer-input' && t.value.trim() === '';
+    return t instanceof HTMLTextAreaElement && t.dataset.composer !== undefined && t.value.trim() === '';
   }
   return true;
 }
 
+/** False for the cards of a tab not shown: only the shown tab's card takes keys. */
+const DockActive = createContext<() => boolean>(() => true);
+
 function useCardKeys(keys: Keys) {
+  const active = useContext(DockActive);
   const listener = (e: KeyboardEvent) => {
+    if (!active()) return;
     if (e.key === 'Enter' && keys.enter && forCard(e, 'enter')) {
       e.preventDefault();
       keys.enter();
@@ -348,8 +353,9 @@ export function PermissionCard(props: { request: PermissionRequest; onRespond: (
 }
 
 /** The oldest open request, pinned above the composer; the others wait their turn. */
-export function PermissionDock(props: { requests: PermissionRequest[]; onRespond: (request: PermissionRequest, answer: PermissionAnswer) => Promise<void> }) {
+export function PermissionDock(props: { requests: PermissionRequest[]; active?: boolean; onRespond: (request: PermissionRequest, answer: PermissionAnswer) => Promise<void> }) {
   return (
+    <DockActive.Provider value={() => props.active !== false}>
     <Show when={props.requests[0]} keyed>
       {(first) => (
         <div class="dock-card">
@@ -362,5 +368,6 @@ export function PermissionDock(props: { requests: PermissionRequest[]; onRespond
         </div>
       )}
     </Show>
+    </DockActive.Provider>
   );
 }

@@ -3,8 +3,13 @@ import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js';
 import { clip, stringify } from '@/format';
 import { Icon } from '@/icons';
 import { renderMarkdown } from '@/markdown';
+import { MessageImages } from '@/MessageImages';
+import { SubagentThread } from '@/SubagentThread';
 import { toolLabel } from '@/tools';
 import type { Message } from '@/types';
+
+/** Where the messages belong: the folder for short paths, the session for its subagents. */
+export type ListContext = { cwd: string; sessionId?: string; onOpenSubagent?: (agentId: string) => void };
 
 /** A message on its own, or a run of work (tool calls, results, reasoning) shown as one group. */
 type Item = { kind: 'message'; key: string; message: Message } | { kind: 'work'; key: string; messages: Message[] };
@@ -33,14 +38,16 @@ type Toggle = { isOpen: (key: string) => boolean; toggle: (key: string) => void 
 const hasError = (m: Message) => !!m.isError || !!m.toolResult?.isError;
 
 /** One line of work: icon, tool and target; a click shows input and result. */
-function WorkRow(props: { message: Message; cwd: string; open: Toggle }) {
+function WorkRow(props: { message: Message; ctx: ListContext; open: Toggle }) {
   const m = () => props.message;
   const key = () => 'r:' + m().id;
   const label = () => {
     if (m().kind === 'thinking') return { name: 'Ragionamento', target: clip(m().content ?? '', 90), icon: 'sparkle' as const };
     if (m().kind === 'tool_result') return { name: 'Risultato', target: clip(stringify(m().content), 90), icon: 'check' as const };
-    return toolLabel(m(), props.cwd);
+    return toolLabel(m(), props.ctx.cwd);
   };
+  const agentId = () => (m().kind === 'tool_use' && props.ctx.sessionId ? m().agentId : undefined);
+  const threadKey = () => 'sa:' + m().id;
   const result = () => m().toolResult;
   return (
     <div class="work-row" classList={{ error: hasError(m()) }}>
@@ -52,6 +59,9 @@ function WorkRow(props: { message: Message; cwd: string; open: Toggle }) {
         </Show>
         <Show when={hasError(m())}>
           <span class="work-flag">errore</span>
+        </Show>
+        <Show when={agentId()}>
+          <span class="work-chip">sottoagente</span>
         </Show>
         <Icon name="chevron" size={14} class="chev" />
       </button>
@@ -67,6 +77,26 @@ function WorkRow(props: { message: Message; cwd: string; open: Toggle }) {
             </Match>
             <Match when={m().kind === 'tool_use'}>
               <pre class="code-block">{stringify(m().toolInput)}</pre>
+              <Show when={agentId()}>
+                {(aid) => (
+                  <div class="subagent-actions">
+                    <button type="button" class="btn sm" aria-expanded={props.open.isOpen(threadKey())} onClick={() => props.open.toggle(threadKey())}>
+                      <Icon name="bot" size={14} />
+                      {props.open.isOpen(threadKey()) ? 'Nascondi i messaggi del sottoagente' : 'Mostra i messaggi del sottoagente'}
+                    </button>
+                    <Show when={props.ctx.onOpenSubagent}>
+                      {(openPanel) => (
+                        <button type="button" class="btn ghost sm" onClick={() => openPanel()(aid())}>
+                          <Icon name="panel" size={14} /> Apri nel pannello
+                        </button>
+                      )}
+                    </Show>
+                  </div>
+                )}
+              </Show>
+              <Show when={agentId() && props.open.isOpen(threadKey())}>
+                <SubagentThread sessionId={props.ctx.sessionId ?? ''} agentId={agentId() ?? ''} cwd={props.ctx.cwd} />
+              </Show>
               <Show when={result()}>
                 <pre class="code-block" classList={{ error: !!result()?.isError }}>{stringify(result()?.content).slice(0, 20000)}</pre>
               </Show>
@@ -81,7 +111,7 @@ function WorkRow(props: { message: Message; cwd: string; open: Toggle }) {
 const FOLD = 3;
 
 /** A run of work: up to three rows shown, a longer run folded into one summary line. */
-function WorkGroup(props: { item: Extract<Item, { kind: 'work' }>; cwd: string; open: Toggle }) {
+function WorkGroup(props: { item: Extract<Item, { kind: 'work' }>; ctx: ListContext; open: Toggle }) {
   const list = () => props.item.messages;
   const summary = () => {
     const counts = new Map<string, number>();
@@ -114,7 +144,7 @@ function WorkGroup(props: { item: Extract<Item, { kind: 'work' }>; cwd: string; 
             Riduci
           </button>
         </Show>
-        <For each={list()}>{(m) => <WorkRow message={m} cwd={props.cwd} open={props.open} />}</For>
+        <For each={list()}>{(m) => <WorkRow message={m} ctx={props.ctx} open={props.open} />}</For>
       </Show>
     </div>
   );
@@ -125,18 +155,33 @@ function MessageView(props: { message: Message }) {
   return (
     <Switch fallback={<div class="msg note">{m().summary || m().content || m().kind}</div>}>
       <Match when={m().kind === 'text' && m().role === 'user'}>
-        <div class="msg user">{m().content}</div>
+        <MessageImages images={m().images} align="end" />
+        <Show when={m().content}>
+          <div class="msg user">{m().content}</div>
+        </Show>
       </Match>
       <Match when={m().kind === 'text'}>
         {/* sanitized by DOMPurify in renderMarkdown */}
         <div class="msg assistant markdown" classList={{ error: !!m().isError }} innerHTML={renderMarkdown(m().content ?? '')} />
+        <MessageImages images={m().images} />
       </Match>
     </Switch>
   );
 }
 
 /** The conversation's messages, with runs of tool calls grouped and folded. */
-export function MessageList(props: { messages: Message[]; cwd: string }) {
+export function MessageList(props: { messages: Message[]; cwd: string; sessionId?: string; onOpenSubagent?: (agentId: string) => void }) {
+  const ctx: ListContext = {
+    get cwd() {
+      return props.cwd;
+    },
+    get sessionId() {
+      return props.sessionId;
+    },
+    get onOpenSubagent() {
+      return props.onOpenSubagent;
+    },
+  };
   const [opened, setOpened] = createSignal<ReadonlySet<string>>(new Set());
   const open: Toggle = {
     isOpen: (key) => opened().has(key),
@@ -162,7 +207,7 @@ export function MessageList(props: { messages: Message[]; cwd: string }) {
   });
   return (
     <For each={items()}>
-      {(it) => (it.kind === 'work' ? <WorkGroup item={it} cwd={props.cwd} open={open} /> : <MessageView message={it.message} />)}
+      {(it) => (it.kind === 'work' ? <WorkGroup item={it} ctx={ctx} open={open} /> : <MessageView message={it.message} />)}
     </For>
   );
 }

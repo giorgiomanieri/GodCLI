@@ -4,15 +4,18 @@ import { api, ApiError } from '@/api';
 import { unwatch, useEvent, useReconnect, watch } from '@/events';
 import { errorText } from '@/format';
 import { sessionCreated } from '@/store';
-import { attentionFor, clearAttention, rememberTerminal } from '@/terminals';
-import type { ActivityState, Message, Page, PermissionAnswer, PermissionRequest, SendResult, Session } from '@/types';
+import { attentionFor, attentionForNew, clearAttention, clearAttentionForNew, rememberTerminal } from '@/terminals';
+import type { ActivityState, Asset, Message, Page, PermissionAnswer, PermissionRequest, SendResult, Session } from '@/types';
 
 const PAGE = 50;
+
+/** What a send may add: model and effort for a CLI it starts, and a pending handoff. */
+export type SendExtras = { model?: string; effort?: string; handoffId?: string };
 
 export type Activity = { state: ActivityState; tool?: string };
 
 /** Merges messages by id: a known id replaces its old copy in place, new ones go after (or before, for older pages). */
-function mergeMessages(current: Message[], incoming: Message[], where: 'append' | 'prepend'): Message[] {
+export function mergeMessages(current: Message[], incoming: Message[], where: 'append' | 'prepend'): Message[] {
   const index = new Map(current.map((m, i) => [m.id, i]));
   const next = current.slice();
   const fresh: Message[] = [];
@@ -30,9 +33,10 @@ function mergeMessages(current: Message[], incoming: Message[], where: 'append' 
 /**
  * A session's conversation, older pages on request, kept live through
  * /api/events. A session with an empty id is a new one for session.cwd: its
- * first message creates it, and the store gets the new id.
+ * first message creates it, and its tab gets the new id. Only the active tab
+ * watches its session; a tab shown again catches up.
  */
-export function useConversation(session: () => Session) {
+export function useConversation(session: () => Session, active: () => boolean, tabKey: string) {
   const [messages, setMessages] = createSignal<Message[]>([]);
   const [pending, setPending] = createSignal<Message[]>([]);
   const [permissions, setPermissions] = createSignal<PermissionRequest[]>([]);
@@ -92,9 +96,20 @@ export function useConversation(session: () => Session) {
         setError('');
       }
       // Watch first, then load: whatever arrives in between is merged by id.
-      watch(provider(), current || undefined);
+      if (active()) watch(provider(), current || undefined);
       if (current) void refresh(current);
     }),
+  );
+  createEffect(
+    on(
+      active,
+      (now) => {
+        if (!now) return;
+        watch(provider(), id() || undefined);
+        if (id()) void refresh(id());
+      },
+      { defer: true },
+    ),
   );
   onCleanup(() => id() && unwatch(provider(), id()));
 
@@ -121,22 +136,41 @@ export function useConversation(session: () => Session) {
   };
 
   let localCount = 0;
-  const send = async (text: string): Promise<boolean> => {
+  const send = async (text: string, images: Asset[] = [], extras: SendExtras = {}): Promise<boolean> => {
     setError('');
-    const echo: Message = { id: 'local:' + ++localCount, timestamp: new Date().toISOString(), provider: provider(), kind: 'text', role: 'user', content: text };
+    const echo: Message = {
+      id: 'local:' + ++localCount,
+      timestamp: new Date().toISOString(),
+      provider: provider(),
+      kind: 'text',
+      role: 'user',
+      content: text,
+      images: images.map((a) => ({ url: a.url, mediaType: a.mediaType })),
+    };
     setPending((list) => [...list, echo]);
     setActivity({ state: 'working' });
     try {
       const res = await api<SendResult>('/chat/send', {
         method: 'POST',
-        json: { provider: provider(), sessionId: id() || undefined, cwd: session().cwd, text },
+        json: {
+          provider: provider(),
+          sessionId: id() || undefined,
+          cwd: session().cwd,
+          text,
+          images: images.length ? images.map((a) => a.path) : undefined,
+          model: extras.model || undefined,
+          effort: extras.effort || undefined,
+          handoffId: extras.handoffId || undefined,
+        },
       });
       rememberTerminal(res.provider, res.sessionId, res.terminalId);
-      if (!id()) sessionCreated(res.sessionId);
+      clearAttentionForNew(provider(), session().cwd);
+      if (!id()) sessionCreated(tabKey, res.sessionId);
       return true;
     } catch (e) {
       setPending((list) => list.filter((m) => m.id !== echo.id));
       setActivity({ state: 'idle' });
+      if (!id()) clearAttentionForNew(provider(), session().cwd);
       setError(errorText(e));
       return false;
     }
@@ -155,8 +189,12 @@ export function useConversation(session: () => Session) {
     setPermissions((list) => list.filter((p) => p.id !== request.id));
   };
 
-  const attention = () => (id() ? attentionFor(provider(), id()) : undefined);
-  const dismissAttention = () => id() && clearAttention(provider(), id());
+  /** A question waiting in the terminal; for a new session, only while its first send waits. */
+  const attention = () => {
+    if (id()) return attentionFor(provider(), id());
+    return pending().length ? attentionForNew(provider(), session().cwd) : undefined;
+  };
+  const dismissAttention = () => (id() ? clearAttention(provider(), id()) : clearAttentionForNew(provider(), session().cwd));
   /** The user has something to answer: a request, a question in the terminal, or the CLI says it waits. */
   const needsYou = () => permissions().length > 0 || !!attention() || activity().state === 'waiting';
 

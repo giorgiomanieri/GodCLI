@@ -2,8 +2,10 @@ import { refreshCatalog } from '@/catalog';
 import { ago, folderName } from '@/format';
 import { fuzzy } from '@/fuzzy';
 import type { IconName } from '@/icons';
+import { canClear, canSwitch, openAgents, requestClear, requestSwitch } from '@/dialogs';
 import { controls, goHome, logout, openPalette, session, setHelp, startNew, toggleSidebar, toggleView, view } from '@/store';
-import { PROVIDERS, providerLabel, type Project, type Provider, type Session } from '@/types';
+import { activeKey, closeTab, tabs } from '@/tabs';
+import { otherProvider, PROVIDERS, providerLabel, type Project, type Provider, type Session } from '@/types';
 
 export type PaletteItem = {
   id: string;
@@ -34,6 +36,13 @@ export function actionItems(): PaletteItem[] {
   }
   const ctl = controls();
   if (ctl?.working) items.push({ id: 'a:stop', section: 'Azioni', label: 'Interrompi il turno in corso', icon: 'stop', shortcut: 'Esc', run: ctl.stop });
+  const key = activeKey();
+  if (s && canClear(key))
+    items.push({ id: 'a:clear', section: 'Azioni', label: 'Azzera contesto', detail: 'Claude riparte da zero, nello stesso terminale', icon: 'eraser', shortcut: '/clear', run: () => requestClear(key) });
+  if (s && canSwitch(key))
+    items.push({ id: 'a:switch', section: 'Azioni', label: 'Passa a ' + providerLabel[otherProvider(s.provider)] + '…', detail: 'continua il lavoro con l’altro agente', icon: 'swap', run: () => requestSwitch(key) });
+  if (key && tabs().length) items.push({ id: 'a:close', section: 'Azioni', label: 'Chiudi scheda', icon: 'close', shortcut: 'Ctrl+W', run: () => closeTab(key) });
+  items.push({ id: 'a:agents', section: 'Azioni', label: 'Agenti e modelli', detail: 'versioni, aggiornamenti, modelli', icon: 'settings', run: openAgents });
   if (s) items.push({ id: 'a:home', section: 'Azioni', label: 'Vai alla schermata iniziale', icon: 'home', run: goHome });
   items.push(
     { id: 'a:sidebar', section: 'Azioni', label: 'Mostra o nascondi progetti e sessioni', icon: 'sidebar', shortcut: 'Ctrl+B', run: toggleSidebar },

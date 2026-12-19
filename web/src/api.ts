@@ -20,3 +20,10 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
 }
 
 export type AuthStatus = { needsSetup: boolean; signedIn: boolean };
+
+/** Uploads one file as multipart/form-data field "file". */
+export function upload<T>(path: string, file: File): Promise<T> {
+  const form = new FormData();
+  form.append('file', file);
+  return api<T>(path, { method: 'POST', body: form });
+}

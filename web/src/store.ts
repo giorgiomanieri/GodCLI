@@ -1,10 +1,10 @@
 import { createSignal } from 'solid-js';
 
 import { api } from '@/api';
+import { activeTab, focusTab, openNew, openSession, tabByKey, updateTab, type View } from '@/tabs';
 import type { Provider, Session } from '@/types';
 
-/** What the session area shows: the chat or the session's terminal. */
-export type View = 'chat' | 'terminal';
+export type { View };
 /** The command palette: everything, a new session (folder first), or one project. */
 export type PaletteMode = { mode: 'all' } | { mode: 'new'; provider?: Provider } | { mode: 'project'; path: string };
 /** What the shown conversation lets others (the palette) do. */
@@ -12,8 +12,6 @@ export type Controls = { working: boolean; stop: () => void };
 
 const narrowQuery = window.matchMedia('(max-width: 899px)');
 const [narrow, setNarrow] = createSignal(narrowQuery.matches);
-const [session, setSession] = createSignal<Session>();
-const [view, setView] = createSignal<View>('chat');
 const [palette, setPalette] = createSignal<PaletteMode>();
 const [help, setHelp] = createSignal(false);
 const [sidebarOpen, setSidebarOpen] = createSignal(true);
@@ -26,7 +24,7 @@ narrowQuery.addEventListener('change', (e) => {
   setDrawerOpen(false);
 });
 
-export { narrow, session, view, setView, palette, help, setHelp, sidebarOpen, drawerOpen, setDrawerOpen, controls, setControls };
+export { narrow, palette, help, setHelp, sidebarOpen, drawerOpen, setDrawerOpen, controls, setControls };
 
 const PROVIDER_KEY = 'godcli.provider';
 
@@ -48,34 +46,39 @@ export function expandProject(path: string, open = true) {
 /** True when the menu button must be shown, because the sidebar is hidden. */
 export const sidebarHidden = () => (narrow() ? !drawerOpen() : !sidebarOpen());
 
+/** The session of the tab shown. */
+export const session = (): Session | undefined => activeTab()?.session;
+/** Chat or terminal, for the tab shown. */
+export const view = (): View => activeTab()?.view ?? 'chat';
+
+export function setView(v: View) {
+  const t = activeTab();
+  if (t) updateTab(t.key, { view: v });
+}
+
+/** Opens (or shows) the session's tab. */
 export function selectSession(s: Session) {
-  setView('chat');
-  setSession(s);
+  openSession(s);
   expandProject(s.cwd);
   setDrawerOpen(false);
 }
 
-/** An empty conversation for a folder: its first message creates the session. */
+/** An empty conversation for a folder, in a tab: its first message creates the session. */
 export function startNew(cwd: string, provider: Provider) {
   localStorage.setItem(PROVIDER_KEY, provider);
-  setView('chat');
-  // Unmount any conversation first, so nothing of it (a message still being sent) carries over.
-  setSession(undefined);
-  setSession({ provider, id: '', title: '', cwd, model: '', firstTimestamp: '', lastActivity: '' });
+  openNew(cwd, provider);
   expandProject(cwd);
   setDrawerOpen(false);
 }
 
-/** The new conversation got its id from the server. */
-export function sessionCreated(id: string) {
-  const s = session();
-  if (s) setSession({ ...s, id, lastActivity: new Date().toISOString() });
+/** The new conversation of a tab got its id from the server. */
+export function sessionCreated(tabKey: string, id: string) {
+  const t = tabByKey(tabKey);
+  if (t) updateTab(tabKey, { session: { ...t.session, id, lastActivity: new Date().toISOString() } });
 }
 
-export function goHome() {
-  setView('chat');
-  setSession(undefined);
-}
+/** The start screen; the tabs stay open. */
+export const goHome = () => focusTab(undefined);
 
 /** Chat ⇄ terminal, for a session that exists. */
 export function toggleView() {
