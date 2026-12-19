@@ -25,6 +25,8 @@ if (!/^\d+\.\d+\.\d+$/.test(version)) {
 const flag = (n) => args.includes(n);
 const notesAt = args.indexOf('--notes');
 const notes = notesAt > 0 ? args[notesAt + 1] : `GodCLI ${version}`;
+// Go from GO when it is not on the PATH.
+const GO = process.env.GO || 'go';
 const run = (cmd, a, opts = {}) => execFileSync(cmd, a, { cwd: root, stdio: 'inherit', ...opts });
 const out = (cmd, a) => execFileSync(cmd, a, { cwd: root, encoding: 'utf8' }).trim();
 
@@ -51,11 +53,11 @@ console.log('· interface');
 run('npm', ['ci'], { cwd: path.join(root, 'web'), shell: true });
 run('npm', ['run', 'build'], { cwd: path.join(root, 'web'), shell: true });
 console.log('· tests');
-run('go', ['vet', './...']);
-run('go', ['test', './...']);
+run(GO, ['vet', './...']);
+run(GO, ['test', './...']);
 console.log('· program');
 const exe = path.join(dir, 'godcli-windows-amd64.exe');
-run('go', ['build', '-trimpath', '-ldflags', `-s -w -H windowsgui -X main.version=${version}`, '-o', exe, './cmd/godcli'], {
+run(GO, ['build', '-trimpath', '-ldflags', `-s -w -H windowsgui -X main.version=${version}`, '-o', exe, './cmd/godcli'], {
   env: { ...process.env, GOOS: 'windows', GOARCH: 'amd64', CGO_ENABLED: '0' },
 });
 const data = fs.readFileSync(exe);
