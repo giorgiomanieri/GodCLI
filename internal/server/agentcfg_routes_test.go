@@ -96,6 +96,11 @@ func TestAgentConfigRoutes(t *testing.T) {
 	expect(js("DELETE", "/api/agents/codex/accounts/default", ""), 400, "ACCOUNT_DEFAULT")
 	expect(js("POST", "/api/agents/codex/accounts/nobody/login", ""), 404, "NOT_FOUND")
 	expect(js("DELETE", "/api/agents/codex/accounts/work", ""), 204, "")
+	sid := "/api/agents/claude/sessions/99999999-9999-9999-9999-999999999999/account"
+	expect(js("GET", sid, ""), 200, `"account":"default"`)
+	expect(js("GET", "/api/agents/claude/sessions/nope/account", ""), 404, "NOT_FOUND")
+	expect(js("PUT", sid, `{"name":"default"}`), 200, `"moved":false`)
+	expect(js("PUT", sid, `{"name":"nobody"}`), 404, "NOT_FOUND")
 
 	// Permissions.
 	expect(js("PUT", "/api/agents/claude/permissions", `{"scope":"user","allow":["Read"]}`), 200, `"allow":["Read"]`)

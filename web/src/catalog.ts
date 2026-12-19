@@ -6,8 +6,8 @@ import { t } from '@/i18n';
 import type { Project, Provider, Session } from '@/types';
 
 const byRecent = <T extends { lastActivity: string }>(a: T, b: T) => Date.parse(b.lastActivity || '') - Date.parse(a.lastActivity || '') || 0;
-/** Pinned first (in the order the server gave), the others newest first. */
-const byPinnedRecent = <T extends { lastActivity: string; pinned?: boolean }>(a: T, b: T) => {
+/** Pinned (favourites) first (in the order the server gave), the others newest first. */
+export const byPinnedRecent = <T extends { lastActivity: string; pinned?: boolean }>(a: T, b: T) => {
   if (a.pinned && b.pinned) return 0;
   return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || byRecent(a, b);
 };

@@ -180,6 +180,7 @@ function AccountsTab(props: { provider: Provider }) {
   const p = props.provider;
   const l = loader(() => agentCfg.accounts(p));
   const [term, setTerm] = createSignal<{ id: string; title: string }>();
+  const reloadedFor = new Set<string>();
   const [name, setName] = createSignal('');
   const [busy, setBusy] = createSignal(false);
   onMount(() => void l.reload());
@@ -268,7 +269,20 @@ function AccountsTab(props: { provider: Provider }) {
         </button>
       </form>
       <Show when={term()} keyed>
-        {(tm) => <InlineTerminal id={tm.id} title={tm.title} hint={t('agentcfg.acc.loginHint')} onClosed={() => void l.reload()} onHide={() => setTerm(undefined)} />}
+        {(tm) => (
+          <InlineTerminal
+            id={tm.id}
+            title={tm.title}
+            hint={t('agentcfg.acc.loginHint')}
+            onClosed={() => {
+              // Once per login: if reloading draws the terminal again, it is told again that it closed.
+              if (reloadedFor.has(tm.id)) return;
+              reloadedFor.add(tm.id);
+              void l.reload();
+            }}
+            onHide={() => setTerm(undefined)}
+          />
+        )}
       </Show>
     </div>
   );

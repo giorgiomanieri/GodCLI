@@ -32,6 +32,8 @@ const GROUPS: [Key, [string, Key][]][] = [
       ['Shift+Enter', 'sheet.newline'],
       ['Esc', 'common.stopTurn'],
       ['Ctrl+V', 'sheet.pasteImage'],
+      ['Ctrl+F', 'chattools.find.open'],
+      ['Alt+B', 'chattools.sheet.background'],
       ['/clear', 'sheet.clearCmd'],
     ],
   ],

@@ -50,6 +50,15 @@ export const it = {
   'images.view.counter': '{n} di {total}',
   'images.view.zoomLevel': 'Zoom {percent}%',
   'images.view.help': 'Rotella o pizzica per ingrandire, trascina per spostare, doppio clic per alternare adatta e 100%.',
+  'images.att.attach': 'Allega file',
+  'images.att.attachTitle': 'Allega immagini o file (anche incolla o trascina)',
+  'images.att.drop': 'Rilascia i file per allegarli',
+  'images.att.file': 'File',
+  'images.att.tooMany': 'Al massimo {n} allegati per messaggio.',
+  'images.att.download': 'Scarica {name}',
+  'images.att.downloadFailed': 'Download non riuscito',
+  'images.view.editAttach': 'Modifica e allega',
+  'images.view.editAttachTitle': 'Apri l’immagine nell’editor e allegala al messaggio che stai scrivendo',
 } as const;
 
 type D = Record<keyof typeof it, string>;
@@ -105,6 +114,15 @@ export const en: D = {
   'images.view.counter': '{n} of {total}',
   'images.view.zoomLevel': 'Zoom {percent}%',
   'images.view.help': 'Wheel or pinch to zoom, drag to move, double-click to switch between fit and 100%.',
+  'images.att.attach': 'Attach files',
+  'images.att.attachTitle': 'Attach images or files (you can also paste or drag them)',
+  'images.att.drop': 'Drop files to attach them',
+  'images.att.file': 'File',
+  'images.att.tooMany': 'At most {n} attachments per message.',
+  'images.att.download': 'Download {name}',
+  'images.att.downloadFailed': 'Download failed',
+  'images.view.editAttach': 'Edit and attach',
+  'images.view.editAttachTitle': 'Open the image in the editor and attach it to the message you are writing',
 };
 
 export const fr: D = {
@@ -158,6 +176,15 @@ export const fr: D = {
   'images.view.counter': '{n} sur {total}',
   'images.view.zoomLevel': 'Zoom {percent} %',
   'images.view.help': 'Molette ou pincement pour zoomer, glisser pour déplacer, double-clic pour alterner entre ajusté et 100 %.',
+  'images.att.attach': 'Joindre des fichiers',
+  'images.att.attachTitle': 'Joindre des images ou des fichiers (vous pouvez aussi coller ou glisser)',
+  'images.att.drop': 'Déposez les fichiers pour les joindre',
+  'images.att.file': 'Fichier',
+  'images.att.tooMany': '{n} pièces jointes au maximum par message.',
+  'images.att.download': 'Télécharger {name}',
+  'images.att.downloadFailed': 'Échec du téléchargement',
+  'images.view.editAttach': 'Modifier et joindre',
+  'images.view.editAttachTitle': 'Ouvrir l’image dans l’éditeur et la joindre au message en cours',
 };
 
 export const es: D = {
@@ -211,6 +238,15 @@ export const es: D = {
   'images.view.counter': '{n} de {total}',
   'images.view.zoomLevel': 'Zoom {percent} %',
   'images.view.help': 'Rueda o pellizco para acercar, arrastra para mover, doble clic para alternar entre ajustar y 100 %.',
+  'images.att.attach': 'Adjuntar archivos',
+  'images.att.attachTitle': 'Adjuntar imágenes o archivos (también puedes pegarlos o arrastrarlos)',
+  'images.att.drop': 'Suelta los archivos para adjuntarlos',
+  'images.att.file': 'Archivo',
+  'images.att.tooMany': 'Como máximo {n} adjuntos por mensaje.',
+  'images.att.download': 'Descargar {name}',
+  'images.att.downloadFailed': 'Error en la descarga',
+  'images.view.editAttach': 'Editar y adjuntar',
+  'images.view.editAttachTitle': 'Abrir la imagen en el editor y adjuntarla al mensaje que estás escribiendo',
 };
 
 export const de: D = {
@@ -264,4 +300,13 @@ export const de: D = {
   'images.view.counter': '{n} von {total}',
   'images.view.zoomLevel': 'Zoom {percent} %',
   'images.view.help': 'Mausrad oder Zwei-Finger-Geste zum Zoomen, ziehen zum Verschieben, Doppelklick wechselt zwischen Anpassen und 100 %.',
+  'images.att.attach': 'Dateien anhängen',
+  'images.att.attachTitle': 'Bilder oder Dateien anhängen (auch einfügen oder hineinziehen)',
+  'images.att.drop': 'Dateien zum Anhängen hier ablegen',
+  'images.att.file': 'Datei',
+  'images.att.tooMany': 'Höchstens {n} Anhänge pro Nachricht.',
+  'images.att.download': '{name} herunterladen',
+  'images.att.downloadFailed': 'Download fehlgeschlagen',
+  'images.view.editAttach': 'Bearbeiten und anhängen',
+  'images.view.editAttachTitle': 'Das Bild im Editor öffnen und an die Nachricht anhängen, die du schreibst',
 };

@@ -97,3 +97,48 @@
 .msg-tools { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
 /* Room between the API keys and the webhooks in the Integrations tab. */
 .settings-panel .set-section + .set-section { margin-top: var(--s5, 24px); }
+
+/* ---------- Composer: the "/" and "@" menus, the permission mode ---------- */
+.cx-suggest { position: absolute; z-index: 45; left: 0; right: 0; bottom: calc(100% + 6px); display: flex; flex-direction: column; max-height: min(50vh, 22rem); padding: 4px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r-lg); box-shadow: var(--shadow-lg); animation: rise .12s ease-out; }
+.cx-suggest-head { display: flex; align-items: baseline; gap: var(--s2); padding: 4px 8px 2px; font-size: var(--fs-xs); font-weight: 600; color: var(--text-2); }
+.cx-suggest-hint { margin-left: auto; font-weight: 400; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.cx-suggest-list { overflow-y: auto; min-height: 0; }
+.cx-option { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 3px 8px; border-radius: var(--r-sm); font-size: var(--fs-sm); color: var(--text); cursor: pointer; min-width: 0; }
+.cx-option[aria-selected="true"] { background: var(--accent-soft); }
+.cx-option-icon { flex: none; color: var(--text-3); }
+.cx-option[aria-selected="true"] .cx-option-icon { color: var(--accent); }
+.cx-option-label { flex: none; max-width: 55%; font-family: var(--mono); font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cx-option-detail { flex: 1; min-width: 0; color: var(--text-3); font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cx-option-hint { max-width: 8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.cx-mode-btn.on { color: var(--accent); }
+.cx-mode-btn.danger { color: var(--warning); }
+.cx-mode-menu { width: min(22rem, calc(100vw - 2rem)); max-width: min(22rem, calc(100vw - 2rem)); }
+.cx-mode-item { align-items: flex-start; min-height: 0; padding: 6px 10px; }
+.cx-mode-item .menu-check { margin-top: 2px; flex: none; }
+.cx-mode-text { display: grid; gap: 1px; min-width: 0; }
+.cx-mode-name { font-weight: 500; }
+.cx-mode-desc { font-size: var(--fs-xs); color: var(--text-3); white-space: normal; }
+.cx-mode-item.danger .cx-mode-name { color: var(--warning); }
+.cx-bypass, .cx-mode-note { display: flex; align-items: center; gap: var(--s2); margin: 0 0 4px; padding: 4px var(--s2); border-radius: var(--r-sm); font-size: var(--fs-xs); }
+.cx-bypass { background: var(--warning-soft); color: var(--text); border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent); }
+.cx-bypass > .icon { flex: none; color: var(--warning); }
+.cx-bypass .link-btn { margin-left: auto; flex: none; font-weight: 600; }
+.cx-mode-note { background: var(--surface-2); color: var(--text-2); }
+.cx-mode-note .icon-btn { margin-left: auto; color: inherit; }
+/* On a phone the mode is its icon; the menu says its name. */
+@media (max-width: 720px) {
+  .cx-mode-label { display: none; }
+  .cx-suggest-hint { display: none; }
+  .cx-option-label { max-width: 60%; }
+}
+/* The mode button keeps its size: the model name gives way first. */
+.composer-bar > .picker.cx-mode { flex-shrink: 0; }
+@media (max-width: 720px) {
+  .cx-mode-btn { padding: 0 6px; }
+}
+/* On a phone the mode menu spans the message box instead of hanging off its button. */
+@media (max-width: 720px) {
+  .composer-bar > .picker.cx-mode { position: static; }
+  .cx-mode-menu { left: 0; right: 0; width: auto; max-width: none; bottom: calc(100% + 6px); }
+}

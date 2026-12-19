@@ -332,23 +332,29 @@ func Hide(project, source, item string) error {
 
 // HasTask reports whether a session's file lists a task with this id.
 func HasTask(project, sessionID, taskID string) bool {
+	_, ok := TaskOf(project, sessionID, taskID)
+	return ok
+}
+
+// TaskOf returns a session's task with this id, as its file lists it now.
+func TaskOf(project, sessionID, taskID string) (Task, bool) {
 	if !ValidStem(sessionID) {
-		return false
+		return Task{}, false
 	}
 	dir, err := safeDir(project)
 	if err != nil || dir == "" {
-		return false
+		return Task{}, false
 	}
 	raw, err := readJSON(filepath.Join(dir, sessionID+".json"))
 	if err != nil {
-		return false
+		return Task{}, false
 	}
 	for _, t := range tasks(raw["compiti"]) {
 		if t.ID == taskID {
-			return true
+			return t, true
 		}
 	}
-	return false
+	return Task{}, false
 }
 
 // Ensure makes the project's queue folder, with a .gitignore of "*" so the
@@ -415,12 +421,25 @@ func Rules(project, sessionID, name string) string {
 		"\"testo\" is one short sentence in the person's language; \"attesa\" lists what waits for the person's action. " +
 		"Read the time from the clock, never guess it. If the person makes you the coordinator of the project, you also keep " + project2 + ": " +
 		"{\"aggiornata\": \"...\", \"utente\": [...], \"domani\": {\"<session name>\": [...]}}. " +
-		"A message that starts with \"" + MessagePrefix + "\" comes from the person's panel: \"pause <id>\" means stop that task at the first safe point, " +
-		"without leaving the project broken, mark it \"inPausa\" and go on with the rest; \"resume <id>\" means take it up again in its place in the order " +
+		"A message that starts with \"" + MessagePrefix + "\" comes from the person's panel: \"pause\" means stop that task at the first safe point, " +
+		"without leaving the project broken, mark it \"inPausa\" and go on with the rest; \"resume\" means take it up again in its place in the order " +
 		"and mark it so. Confirm in one line."
 }
 
-// Command is the message that asks a session to pause or resume a task.
+// Request is the message the panel beside the chat sends a session to pause
+// or resume one of its tasks, worded as CodeCLI's own ("[CodeCLI queue] pause
+// task c1: «text»") with GodCLI's name, so either app's rules read it.
+func Request(action string, task Task) (string, error) {
+	if action != "pause" && action != "resume" {
+		return "", errors.New("action must be pause or resume")
+	}
+	if !ValidStem(task.ID) {
+		return "", errors.New("invalid task id")
+	}
+	return MessagePrefix + " " + action + " task " + task.ID + ": «" + text(task.Text) + "»", nil
+}
+
+// Command is the shorter message the palette's queue dialog sends to pause or resume a task.
 func Command(action, taskID string) (string, error) {
 	if action != "pause" && action != "resume" {
 		return "", errors.New("action must be pause or resume")

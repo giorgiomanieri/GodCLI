@@ -59,8 +59,9 @@ export function parseDiff(text: string): DiffFile[] {
 
 const SHOWN = 4000;
 
-/** A diff drawn with both line numbers, additions and deletions coloured. */
-export function DiffView(props: { diff: string; truncated?: boolean; onOpen?: (path: string, line?: number) => void }) {
+/** A diff drawn with both line numbers, additions and deletions coloured; canOpen says which files onOpen can show. */
+export function DiffView(props: { diff: string; truncated?: boolean; onOpen?: (path: string, line?: number) => void; canOpen?: (path: string) => boolean }) {
+  const openable = (path: string) => !!props.onOpen && !!path && (props.canOpen?.(path) ?? true);
   const files = createMemo(() => parseDiff(props.diff));
   const [all, setAll] = createSignal(false);
   const total = () => files().reduce((n, f) => n + f.lines.length, 0);
@@ -81,7 +82,7 @@ export function DiffView(props: { diff: string; truncated?: boolean; onOpen?: (p
                     <span class="ws-diff-count">
                       <span class="ws-add">+{f.adds}</span> <span class="ws-del">−{f.dels}</span>
                     </span>
-                    <Show when={props.onOpen && f.path}>
+                    <Show when={openable(f.path)}>
                       <button type="button" class="btn ghost sm" onClick={() => props.onOpen?.(f.path)}>
                         {t('ws.openFile')}
                       </button>
@@ -91,7 +92,7 @@ export function DiffView(props: { diff: string; truncated?: boolean; onOpen?: (p
                     <tbody>
                       <For each={lines()}>
                         {(l) => (
-                          <tr class={'ws-dl ' + l.kind} onDblClick={() => props.onOpen && f.path && l.new && props.onOpen(f.path, l.new)}>
+                          <tr class={'ws-dl ' + l.kind} onDblClick={() => openable(f.path) && l.new && props.onOpen?.(f.path, l.new)}>
                             <td class="ws-ln">{l.old ?? ''}</td>
                             <td class="ws-ln">{l.new ?? ''}</td>
                             <td class="ws-sign">{l.kind === 'add' ? '+' : l.kind === 'del' ? '−' : ''}</td>

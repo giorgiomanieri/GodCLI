@@ -1,0 +1,101 @@
+/* Sidebar block: favourites, nested sessions, folder colours, selection, width. */
+
+/* Width: the handle on the right edge (desktop only; on a phone the sidebar is an overlay). */
+@media (min-width: 900px) {
+  .sidebar { position: relative; }
+}
+.side-resize { position: absolute; top: 0; right: -3px; z-index: 6; width: 7px; height: 100%; cursor: col-resize; touch-action: none; }
+.side-resize::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 1px; background: transparent; transition: background-color .12s; }
+.side-resize:hover::after, .side-resize:focus-visible::after, body.side-resizing .side-resize::after { left: 2px; width: 3px; background: var(--accent); }
+.side-resize:focus-visible { outline: none; }
+body.side-resizing { cursor: col-resize; user-select: none; }
+body.side-resizing iframe, body.side-resizing .xterm { pointer-events: none; }
+@media (max-width: 899px) {
+  .side-resize { display: none; }
+}
+
+/* Favourites: a star on each row, outline on hover or focus, filled (and always shown) when on. */
+.fav-btn { width: 24px; height: 24px; flex: none; color: var(--text-3); }
+.fav-btn:hover { color: var(--warning); }
+.fav-btn.on { color: var(--warning); }
+.icon.star-on { fill: currentColor; }
+.sess-row .sess-fav { position: absolute; right: 30px; top: 50%; margin-top: -12px; opacity: 0; background: var(--surface-3); }
+.sess-row:hover .sess-fav, .sess-row:focus-within .sess-fav, .sess-row .sess-fav.on { opacity: 1; }
+.sess-row .sess-fav.on { background: transparent; }
+.sess-row:hover .sess-fav.on, .sess-row:focus-within .sess-fav.on { background: var(--surface-3); }
+.sess-row.fav .tree-session { padding-right: 30px; }
+/* A favourite's star rests where the "⋯" button shows on hover, and moves left of it then. */
+.sess-row.fav .sess-fav { right: 2px; }
+.sess-row.fav:hover .sess-fav, .sess-row.fav:focus-within .sess-fav { right: 30px; }
+.tree-row .proj-fav { opacity: 0; }
+.tree-row:hover .proj-fav, .tree-row:focus-within .proj-fav, .proj-fav.on { opacity: 1; }
+@media (max-width: 899px) {
+  /* The "⋯" button is always shown here: the star of a favourite sits left of it. */
+  .sess-row.fav .sess-fav { right: 30px; }
+  .sess-row .tree-session { padding-right: 30px; }
+  .sess-row.fav .tree-session { padding-right: 58px; }
+}
+@media (hover: none) {
+  .sess-row .sess-fav:not(.on) { display: none; }
+  .tree-row .proj-fav:not(.on) { display: none; }
+}
+
+/* Nested sessions: indented under their parent, with a chevron to fold them. */
+.sess-row .tree-session { padding-left: calc(30px + var(--indent, 0px)); }
+.sess-row.checking .tree-session { padding-left: calc(52px + var(--indent, 0px)); }
+.nest-toggle { position: absolute; left: calc(10px + var(--indent, 0px)); top: 50%; z-index: 1; display: grid; place-items: center; width: 18px; height: 18px; margin-top: -9px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-3); }
+.nest-toggle:hover { background: var(--surface-2); color: var(--text); }
+.nest-toggle .icon { transition: transform .15s; }
+.nest-toggle[aria-expanded="true"] .icon { transform: rotate(90deg); }
+.sess-row.nested::before { content: ""; position: absolute; top: 4px; bottom: 4px; left: calc(19px + var(--indent, 0px) - 14px); width: 1px; background: var(--border-strong); }
+.nest-count { flex: none; min-width: 18px; padding: 0 5px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text-3); font-size: var(--fs-xs); text-align: center; font-variant-numeric: tabular-nums; }
+.wt-badge { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 5px; border-radius: var(--r-sm); border: 1px solid var(--border); color: var(--text-3); font-size: var(--fs-xs); }
+.sess-row.drop-over, .tree-row.drop-over { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.sess-row.dragged { opacity: .5; }
+
+.nest-dialog { width: min(30rem, calc(100vw - 2rem)); }
+.nest-options { max-height: min(50vh, 24rem); overflow-y: auto; }
+.nest-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.nest-option { display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: 36px; padding: 0 var(--s2); border: 0; border-radius: var(--r-sm); background: none; color: var(--text); text-align: left; font-size: var(--fs-sm); }
+.nest-option:hover:not(:disabled), .nest-option:focus-visible { background: var(--surface-3); }
+.nest-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Folder colours: the folder icon and a thin bar on the left of the row. */
+.tree-project.colored > .tree-row { box-shadow: inset 3px 0 0 var(--proj-color); }
+.tree-project.colored > .tree-row .folder { color: var(--proj-color); fill: color-mix(in srgb, var(--proj-color) 28%, transparent); }
+.color-pick { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px var(--s2) 8px 30px; }
+.swatch { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 2px solid transparent; background: var(--swatch); box-shadow: 0 0 0 1px var(--border-strong); }
+.swatch.none { display: grid; place-items: center; background: var(--surface); color: var(--text-3); }
+.swatch[aria-pressed="true"] { border-color: var(--bg); box-shadow: 0 0 0 2px var(--accent); }
+.swatch:hover { transform: scale(1.1); }
+
+/* Multiple selection: checkboxes, the chosen rows, and the bar of actions. */
+.sess-check { position: absolute; left: calc(30px + var(--indent, 0px)); top: 50%; z-index: 1; width: 15px; height: 15px; margin: -7.5px 0 0; accent-color: var(--accent); }
+.sess-row.selected .tree-session { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); }
+.sess-row.selected .tree-session.active { background: var(--accent-soft); }
+.select-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; margin: 0 var(--s3) var(--s2); padding: 6px 6px 6px var(--s3); border-radius: var(--r); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); font-size: var(--fs-sm); animation: rise .15s ease-out; }
+.select-count { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+.select-actions { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }.select-bar .btn.sm { height: 28px; padding: 0 10px; font-size: var(--fs-sm); }
+.bulk-list { margin: 0; padding-left: 1.2em; display: grid; gap: 2px; font-size: var(--fs-sm); color: var(--text-2); max-height: 12rem; overflow-y: auto; }
+
+/* Status dots: waiting for an answer (amber), working (accent, pulsing), free (green) */
+.status-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.status-dot.waiting { background: var(--warning); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warning) 25%, transparent); }
+.status-dot.working { background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+.status-dot.idle { background: var(--success); }
+.tree-head .status-dot.proj { margin: 0 2px 0 4px; }
+
+/* Tabs All / Favourites / Running */
+.side-filters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; border-radius: var(--r); background: var(--surface-2, var(--surface)); border: 1px solid var(--border); }
+.side-filter { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; height: 26px; padding: 0 6px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-3); font-size: var(--fs-sm); }
+.side-filter:hover { color: var(--text); }
+.side-filter[aria-pressed="true"] { background: var(--surface-3); color: var(--text); font-weight: 600; }
+.side-filter-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-filter-count { flex: none; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--success); }
+@media (max-width: 899px) { .side-filter { height: 36px; } }
+
+/* "Projects" with the sort menu */
+.tree-label-row { display: flex; align-items: center; justify-content: space-between; padding-right: 2px; }
+.tree-label-row .sort-btn { width: 24px; height: 22px; color: var(--text-3); }
+.tree-label-row .sort-btn:hover, .tree-label-row .sort-btn[aria-expanded="true"] { color: var(--text); }
+.tree-label-row .row-menu { text-transform: none; letter-spacing: normal; font-weight: 400; }

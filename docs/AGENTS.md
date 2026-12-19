@@ -48,6 +48,14 @@ lists the sessions of every profile.
 - `DELETE /api/agents/{provider}/accounts/{name}` → 204. Moves the profile folder (with its sessions)
   to the Windows Recycle Bin; elsewhere it is deleted. Only profiles GodCLI created: 400 `ACCOUNT_DEFAULT`
   for `default`, 409 `ACCOUNT_IN_USE` while a session of it runs in GodCLI. An active profile removed: `default` becomes active.
+- `GET /api/agents/{provider}/sessions/{id}/account` → `{ "account": "work" }`: the account a session resumes with
+  (the one whose folder holds its transcript). 404 for an unknown session.
+- `PUT /api/agents/{provider}/sessions/{id}/account` body `{ "name": "work" }` → `{ "account": "work", "moved": true }`:
+  moves a session to another account. Its CLI is stopped, then its files go to the same place in that
+  account's folder (Claude: `projects/<folder>/<id>.jsonl` and `<id>/`, `file-history/<id>/`, `todos/<id>-*.json`;
+  Codex: the rollout under `sessions/`), and the next message resumes it with that account's login.
+  409 `SESSION_BUSY` during a turn or a question, 409 `SESSION_EXISTS` when the other account already has it,
+  404 for an unknown session or account. `moved: false` when it is already there.
 
 ## Permissions
 

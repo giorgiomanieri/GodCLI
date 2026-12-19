@@ -64,8 +64,10 @@ const isTextField = (el: EventTarget | null): boolean => el instanceof HTMLInput
  * The image editor shown before sending: crop, rotate, draw, arrows, boxes, highlighter,
  * text, blur and pixelate. Everything happens on canvases in the page; nothing leaves it
  * until the parent uploads the saved file.
+ * `saveUnchanged` saves the picture even with no edits (the viewer's "Edit and attach" attaches
+ * it either way); otherwise saving without edits only closes the editor.
  */
-export function ImageEditor(props: { src: string; name: string; onSave: (file: File) => void; onClose: () => void }) {
+export function ImageEditor(props: { src: string; name: string; saveUnchanged?: boolean; onSave: (file: File) => void; onClose: () => void }) {
   let view!: HTMLCanvasElement;
   let ov!: HTMLCanvasElement;
   let stage!: HTMLDivElement;
@@ -350,7 +352,7 @@ export function ImageEditor(props: { src: string; name: string; onSave: (file: F
   async function save() {
     if (saving() || !ready()) return;
     finishText(true);
-    if (!ops.length) {
+    if (!ops.length && !props.saveUnchanged) {
       props.onClose();
       return;
     }

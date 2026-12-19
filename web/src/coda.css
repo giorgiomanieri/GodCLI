@@ -1,0 +1,75 @@
+/* Work-queue panel beside the chat (CodaPanel) and the task bar above the composer (TaskProgressBar). */
+
+.coda-panel { position: relative; font-size: var(--fs-sm); }
+.coda-resize { position: absolute; inset: 0 auto 0 0; z-index: 2; width: 6px; transform: translateX(-50%); cursor: col-resize; transition: background .12s; }
+.coda-resize:hover, .coda-resize:focus-visible { background: color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }
+body.coda-resizing { cursor: col-resize; user-select: none; }
+.coda-body { display: grid; align-content: start; gap: var(--s3); }
+.coda-error { margin: 0; color: var(--danger); font-size: var(--fs-xs); }
+.coda-empty { margin: 0; color: var(--text-3); font-size: var(--fs-xs); }
+
+.coda-waiting { padding: var(--s2) var(--s3); border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent); border-radius: var(--r); background: var(--warning-soft); }
+.coda-waiting h3 { margin: 0 0 4px; font-size: var(--fs-xs); font-weight: 600; color: var(--warning); }
+.coda-waiting ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.coda-waiting li { display: flex; align-items: flex-start; gap: var(--s1); }
+.coda-waiting-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.coda-who { font-weight: 600; color: var(--text-2); }
+.coda-who::after { content: ':'; }
+
+.icon-btn.coda-press { flex: none; width: 22px; height: 22px; min-width: 22px; padding: 0; color: var(--text-3); }
+.icon-btn.coda-press:hover { color: var(--text); }
+
+.coda-session { display: grid; gap: 2px; }
+.coda-session-head { display: flex; align-items: baseline; gap: var(--s2); min-width: 0; }
+.coda-session-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; color: var(--text); text-align: left; }
+button.coda-session-name { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; cursor: pointer; }
+button.coda-session-name:hover { text-decoration: underline; color: var(--accent-soft-text); }
+.coda-tag { flex: none; padding: 0 6px; border-radius: var(--r-pill); background: var(--surface-3); color: var(--text-2); font-size: var(--fs-xs); }
+.coda-upd { flex: none; color: var(--text-3); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.coda-tasks { list-style: none; margin: 0; padding: 0; display: grid; }
+.coda-task-row { display: flex; align-items: flex-start; gap: 6px; min-height: 22px; padding: 1px 0; }
+.coda-marker { flex: none; width: 1.25rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-2); line-height: 20px; }
+.coda-task-text { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 20px; }
+.coda-task.inCoda .coda-task-text, .coda-task.inPausa .coda-task-text, .coda-task.inPausa .coda-marker { color: var(--text-3); }
+.coda-task.inCorso .coda-marker { color: var(--accent-soft-text); }
+.coda-sent { flex: none; color: var(--text-3); font-size: var(--fs-xs); line-height: 20px; }
+.coda-notice { margin: 0 0 2px 1.6rem; color: var(--warning); font-size: var(--fs-xs); }
+.coda-later-toggle { padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; }
+.coda-later-toggle:hover { color: var(--text); }
+.coda-later-group { margin-top: 4px; font-size: var(--fs-xs); }
+.coda-later-group p { margin: 0; font-weight: 600; }
+.coda-later-group ul { list-style: none; margin: 0; padding: 0; color: var(--text-2); }
+
+/* The "Coda" button in the session header, with the count of waiting items. */
+.coda-toggle { flex: none; }
+@media (max-width: 899px) {
+  .coda-toggle { padding: 0 4px; gap: 2px; }
+  .coda-toggle .coda-label { display: none; }
+}
+.coda-count { min-width: 16px; padding: 0 5px; border-radius: var(--r-pill); background: var(--warning-soft); color: var(--warning); font-size: 10px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* Task bar above the composer. */
+.taskbar { margin-bottom: var(--s2); border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); overflow: hidden; }
+.taskbar-list { list-style: none; margin: 0; padding: var(--s2) var(--s3); max-height: 15rem; overflow-y: auto; display: grid; gap: 3px; border-bottom: 1px solid var(--border); font-size: var(--fs-sm); }
+.taskbar-item { display: flex; align-items: flex-start; gap: var(--s2); }
+.taskbar-check { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; margin-top: 2px; border: 1.5px solid var(--border-strong); border-radius: 50%; }
+.taskbar-item.completed .taskbar-check { border-color: var(--success); background: var(--success); color: var(--surface); }
+.taskbar-item.in_progress .taskbar-check { border-color: var(--accent); }
+.taskbar-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.taskbar-item.completed .taskbar-item-text { color: var(--text-3); text-decoration: line-through; }
+.taskbar-item.in_progress .taskbar-item-text { font-weight: 600; }
+.taskbar-head { display: block; width: 100%; padding: 6px var(--s3); border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.taskbar-head:focus-visible { outline: none; box-shadow: inset var(--ring); }
+.taskbar-line { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--text-2); }
+.taskbar-count { flex: none; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.taskbar-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.taskbar-chev { flex: none; transform: rotate(-90deg); transition: transform .15s; }
+.taskbar-chev.open { transform: rotate(90deg); }
+.taskbar-track { display: flex; height: 4px; margin-top: 5px; overflow: hidden; border-radius: var(--r-pill); }
+.taskbar-track.gaps { gap: 2px; }
+.taskbar-seg { flex: 1; min-width: 0; height: 100%; background: color-mix(in srgb, var(--text-3) 30%, transparent); transition: background-color .5s; }
+.taskbar-seg.done { background: var(--accent); }
+.taskbar.complete .taskbar-seg.done { background: var(--success); }
+.taskbar-seg.now { background: color-mix(in srgb, var(--accent) 50%, transparent); animation: taskbar-pulse 1.6s ease-in-out infinite; }
+@keyframes taskbar-pulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .taskbar-seg.now { animation: none; } }

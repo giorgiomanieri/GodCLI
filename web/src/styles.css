@@ -407,7 +407,7 @@ textarea.input { resize: vertical; line-height: 1.45; }
 .side-foot .icon-btn { flex: none; }
 /* The shortcut is on the home page and in the help; the foot keeps room for its buttons. */
 .foot-btn .keys { display: none; }
-.side-foot { justify-content: space-between; }
+.side-foot { justify-content: flex-start; gap: 4px; }
 .side-foot .foot-btn { flex: none; }
 .side-foot .foot-btn .grow { display: none; }
 
@@ -416,7 +416,7 @@ textarea.input { resize: vertical; line-height: 1.45; }
 .session-head { display: flex; align-items: center; gap: var(--s3); min-height: 58px; padding: var(--s2) var(--s3) var(--s2) var(--s4); border-bottom: 1px solid var(--border); }
 .head-main { flex: 1; min-width: 0; }
 .head-title { margin: 0; font-size: var(--fs-md); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.head-meta { display: flex; align-items: center; gap: var(--s2); margin-top: 3px; min-width: 0; font-size: var(--fs-xs); color: var(--text-3); }
+.head-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s2); margin-top: 3px; min-width: 0; font-size: var(--fs-xs); color: var(--text-3); }
 .folder-chip { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 18rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .head-model { font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .pill { display: inline-flex; align-items: center; gap: 7px; flex: none; height: 28px; max-width: 16rem; padding: 0 12px; border-radius: var(--r-pill); border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font-size: var(--fs-sm); font-weight: 500; }

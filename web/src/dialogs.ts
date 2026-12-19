@@ -5,7 +5,7 @@ import { activeTab, tabByKey } from '@/tabs';
 import { otherProvider, type ModelChoice, type Provider, type Session } from '@/types';
 
 /** The sections of the settings window, in order. */
-export type SettingsTab = 'appearance' | 'notifications' | 'agents' | 'remote' | 'language' | 'voice' | 'integrations' | 'plugins' | 'desktop' | 'browser' | 'import' | 'about';
+export type SettingsTab = 'appearance' | 'notifications' | 'agents' | 'remote' | 'language' | 'voice' | 'integrations' | 'plugins' | 'desktop' | 'browser' | 'import' | 'usage' | 'about';
 
 /** The dialog over the workspace, at most one at a time. */
 export type DialogState =

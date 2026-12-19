@@ -8,6 +8,7 @@ import { sessionCreated } from '@/store';
 import { attentionFor, attentionForNew, clearAttention, clearAttentionForNew, rememberTerminal } from '@/terminals';
 import { providerLabel, type ActivityState, type Asset, type CacheInfo, type ContextInfo, type Message, type Page, type PermissionAnswer, type PermissionRequest, type SendResult, type Session } from '@/types';
 import { codeModeForNewSession, setCodeModeForNewSession } from '@/agentcfg';
+import { editFor, editSent, type EditResult } from '@/messageEdit';
 
 const PAGE = 50;
 
@@ -55,8 +56,9 @@ export function useConversation(session: () => Session, active: () => boolean, t
   const provider = () => session().provider;
   const isMine = (p: string | undefined, sessionId: string) => !!id() && sessionId === id() && (p === undefined || p === provider());
 
-  const loadPage = (sessionId: string, offset: number) =>
-    api<Page>('/sessions/' + provider() + '/' + sessionId + '/messages?limit=' + PAGE + '&offset=' + offset);
+  /** One page before the newest `offset` messages; limit -1 reads every one of them. */
+  const loadPage = (sessionId: string, offset: number, limit = PAGE) =>
+    api<Page>('/sessions/' + provider() + '/' + sessionId + '/messages?limit=' + limit + '&offset=' + offset);
 
   /** Received messages: replace their old copies, and drop the local echo of a user message the server now has. */
   const receive = (incoming: Message[], where: 'append' | 'prepend') => {
@@ -152,10 +154,12 @@ export function useConversation(session: () => Session, active: () => boolean, t
   });
   useReconnect(() => id() && void refresh(id()));
 
-  const older = async () => {
+  /** The page before the loaded ones; `all` reads every older message at once (find in chat, a quote's source). */
+  const older = async (all = false) => {
+    if (all && !hasMore()) return;
     setLoading(true);
     try {
-      const page = await loadPage(id(), messages().length);
+      const page = await loadPage(id(), messages().length, all ? -1 : PAGE);
       receive(page.messages, 'prepend');
       setHasMore(page.hasMore);
     } catch (e) {
@@ -179,10 +183,13 @@ export function useConversation(session: () => Session, active: () => boolean, t
     };
     setPending((list) => [...list, echo]);
     setActivity({ state: 'working' });
+    // A message being edited: the server replaces it and what followed (see messageEdit).
+    const edit = editFor(provider(), id());
     try {
-      const res = await api<SendResult>('/chat/send', {
+      const res = await api<SendResult & Partial<EditResult>>(edit ? '/chat/edit' : '/chat/send', {
         method: 'POST',
         json: {
+          anchorId: edit?.anchorId,
           provider: provider(),
           sessionId: id() || undefined,
           cwd: session().cwd,
@@ -195,6 +202,7 @@ export function useConversation(session: () => Session, active: () => boolean, t
         },
       });
       rememberTerminal(res.provider, res.sessionId, res.terminalId);
+      if (edit) editSent(edit, res as EditResult);
       clearAttentionForNew(provider(), session().cwd);
       if (!id()) {
         setCodeModeForNewSession(undefined);

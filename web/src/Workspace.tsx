@@ -1,6 +1,7 @@
 import { createEffect, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 
 import { loadProjects, refreshCatalog } from '@/catalog';
+import { requestChatTool } from '@/chatTools';
 import { CommandPalette } from '@/CommandPalette';
 import { DialogHost } from '@/DialogHost';
 import { openSettings } from '@/dialogs';
@@ -16,7 +17,7 @@ import { TabBar } from '@/TabBar';
 import { activeKey, closeTab, cycleTab, jumpTab, moveSession, tabKeys, tabs } from '@/tabs';
 import { useTerminalEvents } from '@/terminals';
 import { WorkspaceDialogHost } from '@/WorkspaceDialogs';
-import { sendRequest, setPane, type Pane } from '@/workspaceState';
+import { paneOf, sendRequest, setPane, type Pane } from '@/workspaceState';
 
 /** The signed-in screen: where (projects and sessions) on the left, the session in the centre. */
 export function Workspace() {
@@ -85,6 +86,18 @@ export function Workspace() {
     if (mod && !e.altKey && e.shiftKey && key === 'f' && tab && hasFolder) {
       e.preventDefault();
       sendRequest(tab, { kind: 'search' });
+      return;
+    }
+    // The chat's own tools: Ctrl+F find in chat, Alt+B (Ctrl+B is the sidebar here) the running command to the background.
+    const inChat = !!tab && paneOf(tab) === 'chat' && tabs().find((x) => x.key === tab)?.view !== 'terminal';
+    if (mod && !e.altKey && !e.shiftKey && key === 'f' && tab && inChat) {
+      e.preventDefault();
+      requestChatTool(tab, { kind: 'find' });
+      return;
+    }
+    if (e.altKey && !mod && !e.shiftKey && e.code === 'KeyB' && tab && inChat) {
+      e.preventDefault();
+      requestChatTool(tab, { kind: 'background' });
       return;
     }
     if (mod && !e.shiftKey && !e.altKey && key === 'k') {

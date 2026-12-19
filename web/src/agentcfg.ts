@@ -88,6 +88,11 @@ export const agentCfg = {
   login: (p: Provider, name: string) => api<{ terminalId: string }>(base(p) + '/accounts/' + seg(name) + '/login', { method: 'POST' }),
   setActive: (p: Provider, name: string) => api<Accounts>(base(p) + '/accounts/active', { method: 'PUT', json: { name } }),
   removeAccount: (p: Provider, name: string) => api<null>(base(p) + '/accounts/' + seg(name), { method: 'DELETE' }),
+  /** The account a session resumes with: the one whose folder holds its conversation. */
+  sessionAccount: (p: Provider, id: string) => api<{ account: string }>(base(p) + '/sessions/' + seg(id) + '/account'),
+  /** Moves a session to another account; its CLI stops and the next message resumes it there. 409 SESSION_BUSY during a turn. */
+  moveSession: (p: Provider, id: string, name: string) =>
+    api<{ account: string; moved: boolean }>(base(p) + '/sessions/' + seg(id) + '/account', { method: 'PUT', json: { name } }),
 
   permissions: (p: Provider, project?: string) => api<Permissions>(base(p) + '/permissions' + q({ project })),
   setClaudeRules: (r: { scope: RuleScope; project?: string; allow: string[]; ask: string[]; deny: string[]; defaultMode?: string }) =>

@@ -26,7 +26,8 @@ export type Session = {
   archived?: boolean;
 };
 
-export type MessageImage = { data?: string; mediaType?: string; url?: string };
+/** `path`: a file on disk the message names (an upload in the assets folder is served by GET /api/assets/{name}). */
+export type MessageImage = { data?: string; mediaType?: string; url?: string; path?: string };
 
 export type ToolResult = { content?: unknown; isError?: boolean };
 

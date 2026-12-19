@@ -2,15 +2,19 @@ import { createEffect, createSignal, on, onCleanup, onMount, Show } from 'solid-
 
 import { modelChoice } from '@/agents';
 import { AttachmentStrip } from '@/AttachmentStrip';
+import { quoteRequest } from '@/chatTools';
 import { QueueStrip, ScheduleButton, ScheduledStrip, VoiceButton } from '@/ComposerExtras';
 import { ExtrasIcon } from '@/ExtrasIcons';
 import { draftApi, loadVoice, queueApi, scheduledApi, sessionOfKey, useSessionExtras } from '@/extras';
 import { errorText } from '@/format';
-import { IMAGE_TYPES, imageFiles, useAttachments } from '@/attachments';
+import { droppedFiles, offerAttachTarget, useAttachments } from '@/attachments';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { continueList } from '@/listContinuation';
 import { CodeModeSwitch } from '@/CodeModeSwitch';
+import { useComposerAssist } from '@/composerAssist';
+import { composerApi, moveHistory, type ModeState, type PermissionMode } from '@/composerApi';
+import { BypassNotice, modeName, PermissionMenu, SuggestMenu } from '@/ComposerMenus';
 import { ModelPicker } from '@/ModelPicker';
 import { isPerTurn, providerLabel, type Asset, type ModelChoice, type Provider } from '@/types';
 import { Kbd } from '@/ui';
@@ -28,11 +32,15 @@ const drafts = new Map<string, string>();
  * terminal); Accoda or Alt+Enter puts it in the server's queue instead, sent in
  * order when the turn ends. Agents that run one turn at a time (Cursor,
  * OpenCode) can take nothing mid-turn: for them Enter queues. The clock schedules it, the microphone dictates, and the draft follows the user
- * to other devices.
+ * to other devices. "/" opens the agent's commands, "@" the project's files,
+ * the arrow keys bring back what was sent, and the shield chooses the
+ * permission mode the CLI starts with (Shift+Tab cycles it).
  */
 export function Composer(props: {
   /** The session's id, once it exists (Code Mode is chosen per session). */
   sessionId?: string;
+  /** The session's folder: "@" suggests its files, "/" its project commands. */
+  cwd?: string;
   sessionKey: string;
   inputId: string;
   provider: Provider;
@@ -56,6 +64,9 @@ export function Composer(props: {
   const [sending, setSending] = createSignal(false);
   const [dragging, setDragging] = createSignal(false);
   const files = useAttachments();
+  // The active tab's composer takes what the image viewer's "Edit and attach" makes.
+  createEffect(() => offerAttachTarget(files, props.active));
+  onCleanup(() => offerAttachTarget(files, false));
   const extras = useSessionExtras(() => props.sessionKey);
   const [extrasError, setExtrasError] = createSignal('');
   const session = () => sessionOfKey(props.sessionKey);
@@ -70,6 +81,59 @@ export function Composer(props: {
   /** The user typed since the session was shown: a draft read later from the server does not replace it. */
   let typed = false;
   let draftGen = 0;
+
+  const assist = useComposerAssist({
+    area: () => area,
+    provider: () => props.provider,
+    sessionId: () => props.sessionId,
+    cwd: () => props.cwd,
+    sessionKey: () => props.sessionKey,
+    canClear: () => props.canClear,
+    edit: (value, cursor) => {
+      update(value, cursor);
+      typed = true;
+      saveDraft(props.sessionKey, value);
+    },
+    show: (value) => update(value, value.length),
+    submit: () => void submit(),
+  });
+
+  /* The permission mode: the session's, or for a new one the one new sessions start with. */
+  const hasModes = () => props.provider === 'claude' || props.provider === 'codex';
+  const [mode, setMode] = createSignal<ModeState>();
+  const [modeNote, setModeNote] = createSignal('');
+  let modeGen = 0;
+  const loadMode = () => {
+    const gen = ++modeGen;
+    if (!hasModes()) return setMode(undefined);
+    composerApi
+      .mode(props.provider, props.sessionId)
+      .then((m) => gen === modeGen && setMode(m))
+      .catch(() => gen === modeGen && setMode(undefined));
+  };
+  createEffect(on([() => props.sessionKey, () => props.provider], () => setModeNote('')));
+  createEffect(on([() => props.sessionKey, () => props.provider, () => props.running], loadMode));
+  const chooseMode = async (m: PermissionMode) => {
+    const gen = ++modeGen;
+    const wasRunning = !!mode()?.running;
+    try {
+      const next = await composerApi.setMode(props.provider, props.sessionId, m);
+      if (gen !== modeGen) return;
+      setMode(next);
+      const agent = providerLabel[props.provider];
+      if (next.restarting) setModeNote(t('extras.composer.mode.restarting', { agent, mode: modeName(m) }));
+      else if (wasRunning && !next.running) setModeNote(t('extras.composer.mode.closed', { mode: modeName(m) }));
+      else setModeNote('');
+    } catch (e) {
+      setExtrasError(t('extras.composer.mode.failed', { error: errorText(e) }));
+    }
+  };
+  /** Shift+Tab in the box: the next mode, as in the CLI. */
+  const cycleMode = () => {
+    const m = mode();
+    if (!m || !m.modes.length) return;
+    void chooseMode(m.modes[(m.modes.indexOf(m.mode) + 1) % m.modes.length]);
+  };
 
   const flushDraft = () => {
     clearTimeout(saveTimer);
@@ -127,6 +191,7 @@ export function Composer(props: {
         }
         // A new session that just got its id keeps what is typed.
         if (prev.endsWith(':new')) {
+          moveHistory(prev, key);
           if (text()) {
             forgetDraft(prev);
             saveDraft(key, text());
@@ -195,6 +260,23 @@ export function Composer(props: {
     area.focus();
   };
 
+  // "Quote in reply": the quote goes under what is typed already, the cursor after it.
+  createEffect(
+    on(
+      quoteRequest,
+      (q) => {
+        if (!q || q.inputId !== props.inputId) return;
+        const kept = area.value.replace(/\s+$/, '');
+        const value = (kept ? kept + '\n\n' : '') + q.text;
+        update(value, value.length);
+        typed = true;
+        saveDraft(props.sessionKey, value);
+        area.focus();
+      },
+      { defer: true },
+    ),
+  );
+
   const submit = async () => {
     const value = text().trim();
     if (value === '/clear' && props.canClear && !files.items().length) {
@@ -204,6 +286,7 @@ export function Composer(props: {
     }
     if (!canSend()) return;
     setSending(true);
+    assist.record(value);
     if (queueing()) {
       try {
         await enqueue(value);
@@ -238,6 +321,7 @@ export function Composer(props: {
   const queueNow = async () => {
     if (!canQueue() || !canSend()) return;
     setSending(true);
+    assist.record(text().trim());
     try {
       await enqueue(text().trim());
     } finally {
@@ -248,6 +332,12 @@ export function Composer(props: {
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.isComposing) return;
+    if (assist.onKeyDown(e)) return;
+    if (e.key === 'Tab' && e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && mode()) {
+      e.preventDefault();
+      cycleMode();
+      return;
+    }
     if (e.key === 'Escape') {
       if (props.working && !props.cardWaiting) {
         e.preventDefault();
@@ -278,7 +368,7 @@ export function Composer(props: {
   };
 
   const onPaste = (e: ClipboardEvent) => {
-    const list = imageFiles(e.clipboardData);
+    const list = droppedFiles(e.clipboardData);
     if (!list.length) return;
     e.preventDefault();
     files.add(list);
@@ -305,7 +395,7 @@ export function Composer(props: {
         if (!hasFiles(e)) return;
         e.preventDefault();
         setDragging(false);
-        files.add(imageFiles(e.dataTransfer));
+        files.add(droppedFiles(e.dataTransfer));
         area.focus();
       }}
     >
@@ -320,6 +410,31 @@ export function Composer(props: {
         </p>
       </Show>
       <AttachmentStrip a={files} />
+      <BypassNotice state={mode()} onDisable={() => void chooseMode('default')} />
+      <Show when={modeNote()}>
+        <p class="cx-mode-note" role="status">
+          {modeNote()}
+          <button type="button" class="icon-btn sm" onClick={() => setModeNote('')} aria-label={t('common.close')}>
+            <Icon name="close" size={12} />
+          </button>
+        </p>
+      </Show>
+      <Show when={assist.open()}>
+        <SuggestMenu
+          id={props.inputId + '-suggest'}
+          title={assist.title()}
+          hint={assist.hint()}
+          items={assist.rows()}
+          active={assist.active()}
+          note={assist.note()}
+          error={assist.isError()}
+          onPick={(i) => {
+            assist.pick(i, 'insert');
+            area.focus();
+          }}
+          onHover={assist.setActive}
+        />
+      </Show>
       <label class="visually-hidden" for={props.inputId}>
         {t('composer.label', { agent: providerLabel[props.provider] })}
       </label>
@@ -329,24 +444,34 @@ export function Composer(props: {
         ref={area}
         rows={1}
         placeholder={t('composer.placeholder', { agent: providerLabel[props.provider] })}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={assist.open()}
+        aria-controls={assist.open() ? props.inputId + '-suggest' : undefined}
+        aria-activedescendant={assist.open() && assist.rows().length ? `${props.inputId}-suggest-${assist.active()}` : undefined}
         onInput={(e) => {
           update(e.currentTarget.value);
           typed = true;
           saveDraft(props.sessionKey, e.currentTarget.value);
+          assist.refresh();
         }}
         onKeyDown={onKeyDown}
+        onKeyUp={(e) => {
+          if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) assist.refresh();
+        }}
+        onClick={() => assist.refresh()}
+        onBlur={() => assist.close()}
         onPaste={onPaste}
       />
       <Show when={dragging()}>
         <div class="drop-hint" aria-hidden="true">
-          <Icon name="image" size={18} /> {t('composer.drop')}
+          <Icon name="paperclip" size={18} /> {t('images.att.drop')}
         </div>
       </Show>
       <div class="composer-bar">
         <input
           ref={picker}
           type="file"
-          accept={IMAGE_TYPES.join(',')}
           multiple
           class="visually-hidden"
           tabIndex={-1}
@@ -356,12 +481,15 @@ export function Composer(props: {
             e.currentTarget.value = '';
           }}
         />
-        <button type="button" class="icon-btn" onClick={() => picker.click()} aria-label={t('composer.attach')} title={t('composer.attachTitle')}>
+        <button type="button" class="icon-btn" onClick={() => picker.click()} aria-label={t('images.att.attach')} title={t('images.att.attachTitle')}>
           <Icon name="paperclip" size={17} />
         </button>
         <VoiceButton onText={insertText} onError={setExtrasError} />
         <ScheduleButton canSchedule={!!session()} hasText={!!text().trim()} onSchedule={schedule} />
         <ModelPicker provider={props.provider} running={props.running} fixed={props.fixedModel} exists={props.exists} onOtherAgent={props.onOtherAgent} />
+        <Show when={hasModes()}>
+          <PermissionMenu provider={props.provider} state={mode()} exists={props.exists} onPick={(m) => void chooseMode(m)} />
+        </Show>
         <Show when={props.provider === 'claude'}>
           <CodeModeSwitch sessionId={props.sessionId} compact />
         </Show>

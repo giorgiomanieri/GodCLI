@@ -3,18 +3,22 @@ package transcript
 import (
 	"encoding/json"
 	"fmt"
+	pathpkg "path"
 	"regexp"
 	"strings"
 	"unicode/utf8"
 )
 
 var (
-	ansiRE      = regexp.MustCompile("\x1b\\[[0-9;?]*[ -/]*[@-~]")
-	filesTagRE  = regexp.MustCompile(`(?s)\s*<files_input>(.*?)</files_input>\s*`)
-	numberedRE  = regexp.MustCompile(`(?:^|\s)\d+\.\s+`)
-	origNameRE  = regexp.MustCompile(`\(original name: ([^)]*)\)\s*$`)
-	pastedOpen  = "<pasted_content id=\""
-	pastedClose = "</pasted_content"
+	ansiRE     = regexp.MustCompile("\x1b\\[[0-9;?]*[ -/]*[@-~]")
+	filesTagRE = regexp.MustCompile(`(?s)\s*<files_input>(.*?)</files_input>\s*`)
+	numberedRE = regexp.MustCompile(`(?:^|\s)\d+\.\s+`)
+	origNameRE = regexp.MustCompile(`\(original name: ([^)]*)\)\s*$`)
+	// imagesBlockRE is the list of attached images GodCLI appends to a message
+	// (chat.withAttachments): a heading line, then one "- path" line per image.
+	imagesBlockRE = regexp.MustCompile(`(?s)\s*Immagini allegate \(aprile con lo strumento di lettura dei file\):((?:\r?\n- [^\r\n]*)+)\s*$`)
+	pastedOpen    = "<pasted_content id=\""
+	pastedClose   = "</pasted_content"
 )
 
 func stripANSI(s string) string { return ansiRE.ReplaceAllString(s, "") }
@@ -103,6 +107,36 @@ func unwrapPasted(text string) string {
 		return text
 	}
 	return strings.Trim(sb.String(), "\r\n")
+}
+
+// parseAttachments strips the attachment blocks GodCLI appends to a message and
+// returns the files and the images they list.
+// The message may come wrapped in <pasted_content>, so it is unwrapped first.
+func parseAttachments(text string) (string, []File, []Image) {
+	text, files := parseFilesInput(unwrapPasted(text))
+	text, images := parseImagesBlock(text)
+	return text, files, images
+}
+
+// imageTypes maps an attached image's extension to its media type.
+var imageTypes = map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
+
+// parseImagesBlock strips the trailing "Immagini allegate" list and returns its images by path.
+func parseImagesBlock(text string) (string, []Image) {
+	m := imagesBlockRE.FindStringSubmatchIndex(text)
+	if m == nil {
+		return text, nil
+	}
+	var images []Image
+	for _, line := range strings.Split(text[m[2]:m[3]], "\n") {
+		path := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "- "))
+		if path == "" {
+			continue
+		}
+		path = strings.ReplaceAll(path, "\\", "/")
+		images = append(images, Image{Path: path, MediaType: imageTypes[strings.ToLower(pathpkg.Ext(path))]})
+	}
+	return strings.TrimSpace(text[:m[0]]), images
 }
 
 // parseFilesInput strips the last <files_input> block and returns the attachments it lists.

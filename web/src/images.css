@@ -76,3 +76,33 @@
   .iv-btn { min-width: 40px; height: 40px; }
   .iv-nav { width: 40px; height: 40px; margin-top: -20px; }
 }
+.iv-attach { position: absolute; left: 50%; bottom: calc(var(--s4) + env(safe-area-inset-bottom, 0px)); z-index: 3; transform: translateX(-50%); display: inline-flex; align-items: center; gap: var(--s2); height: 40px; padding: 0 var(--s4); border: 0; border-radius: var(--r-pill); background: var(--accent, #6b5cff); color: #fff; font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; box-shadow: 0 4px 16px rgb(0 0 0 / .4); cursor: pointer; }
+.iv-attach:hover { filter: brightness(1.1); }
+.iv.has-attach .iv-status { bottom: calc(var(--s4) + 52px + env(safe-area-inset-bottom, 0px)); }
+
+/* ---------- Attached files (composer and messages) ---------- */
+.file-chip { position: relative; display: flex; align-items: center; gap: var(--s2); min-width: 0; max-width: 100%; padding: 6px 10px 6px 6px; border: 1px solid var(--border-strong); border-radius: var(--r); background: var(--surface); color: var(--text); text-align: left; font: inherit; }
+.file-chip.failed { border-color: var(--danger); }
+.file-chip.busy .file-tile { opacity: .55; }
+.attachment-file { width: 220px; height: 56px; }
+.file-tile { position: relative; flex: none; display: grid; place-items: center; width: 38px; height: 42px; border-radius: calc(var(--r) - 2px); background: color-mix(in srgb, var(--accent, #6b5cff) 12%, transparent); color: var(--accent, #6b5cff); }
+.file-tile svg { margin-top: -8px; }
+.file-kind { position: absolute; bottom: 3px; left: 0; right: 0; text-align: center; font-size: 9px; font-weight: 700; letter-spacing: .02em; line-height: 1; }
+.file-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); font-weight: 600; }
+.file-size { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-2); }
+.file-chip.failed .file-size { color: var(--danger); }
+.file-action { flex: none; display: grid; place-items: center; width: 20px; color: var(--text-2); }
+.file-chip.failed .file-action { color: var(--danger); }
+.msg-files { display: flex; flex-wrap: wrap; gap: var(--s2); max-width: 100%; }
+.msg-files.end { align-self: flex-end; justify-content: flex-end; }
+.msg-file { width: 256px; cursor: pointer; box-shadow: var(--shadow-sm); transition: background .12s; }
+.msg-file:hover:not(:disabled) { background: var(--surface-2); }
+.msg-file:hover:not(:disabled) .file-action { color: var(--text); }
+.msg-file:disabled { cursor: default; }
+.file-action.busy { animation: file-pulse 1s ease-in-out infinite; }
+@keyframes file-pulse { 50% { opacity: .35; } }
+@media (max-width: 720px) {
+  .attachment-file { width: min(220px, calc(100vw - 80px)); }
+  .msg-file { width: min(256px, calc(100vw - 48px)); }
+}

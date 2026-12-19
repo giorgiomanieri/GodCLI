@@ -7,6 +7,7 @@ import { canClear, canSwitch, openDialog, openAgents, openArchived, openRemote, 
 import { archiveSession, liveSession, pinSession, requestRename } from '@/sessionActions';
 import { controls, goHome, logout, openPalette, session, setHelp, startNew, toggleSidebar, toggleView, view } from '@/store';
 import { activeKey, closeTab, tabs } from '@/tabs';
+import { openWorktrees } from '@/worktreesApi';
 import { otherProvider, PROVIDERS, providerLabel, type Project, type Provider, type Session } from '@/types';
 
 export type PaletteItem = {
@@ -50,12 +51,13 @@ export function actionItems(): PaletteItem[] {
     const sid = s.id;
     items.push({ id: 'a:side', section: act, label: t('palette.sideQuestion'), detail: t('palette.sideQuestionDetail'), icon: 'chat', run: () => openDialog({ kind: 'sideQuestion', provider: s.provider, sessionId: sid }) });
   }
+  if (s) items.push({ id: 'a:worktrees', section: act, label: t('wt.palette', { name: folderName(s.cwd) }), detail: t('wt.paletteDetail'), icon: 'branch', run: () => openWorktrees(s.cwd, folderName(s.cwd)) });
   items.push({ id: 'a:queue', section: act, label: t('palette.workQueue'), detail: t('palette.workQueueDetail'), icon: 'list', run: () => openDialog({ kind: 'workQueue' }) });
   if (s?.id) {
     const live = liveSession(s);
     items.push(
       { id: 'a:rename', section: act, label: t('palette.rename'), icon: 'edit', run: () => requestRename(key) },
-      { id: 'a:pin', section: act, label: live.pinned ? t('palette.unpin') : t('palette.pin'), icon: 'pin', run: () => void pinSession(live, !live.pinned) },
+      { id: 'a:pin', section: act, label: live.pinned ? t('sidebar.fav.paletteRemove') : t('sidebar.fav.paletteAdd'), icon: 'star', run: () => void pinSession(live, !live.pinned) },
       { id: 'a:archive', section: act, label: t('palette.archive'), icon: 'archive', run: () => void archiveSession(live, true) },
     );
   }

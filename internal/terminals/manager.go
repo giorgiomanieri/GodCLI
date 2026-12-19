@@ -44,6 +44,10 @@ type Request struct {
 	Settings string
 	// Model and Effort choose the model of a Claude or Codex start.
 	Model, Effort string
+	// PermissionMode is the permission mode of a Claude or Codex start ("" =
+	// the CLI's own settings): claude --permission-mode; Codex maps it to its
+	// sandbox and approval policy (see codexModeArgs).
+	PermissionMode string
 	// Update runs the CLI's own updater ("claude update", "codex update") instead of a session.
 	Update bool
 	// MCPConfig is a file passed to claude --mcp-config; CodexConfig are "key=value"
@@ -202,6 +206,9 @@ func (m *Manager) commandFor(req Request) (string, []string, error) {
 	if !validOption(req.Model) || !validOption(req.Effort) {
 		return "", nil, fmt.Errorf("invalid model or effort")
 	}
+	if !validMode(req.Kind, req.PermissionMode) {
+		return "", nil, fmt.Errorf("invalid permission mode")
+	}
 	switch req.Kind {
 	case Claude:
 		path, err := m.lookPath("claude")
@@ -233,6 +240,9 @@ func (m *Manager) commandFor(req Request) (string, []string, error) {
 		if req.Effort != "" {
 			args = append(args, "--effort", req.Effort)
 		}
+		if req.PermissionMode != "" {
+			args = append(args, "--permission-mode", req.PermissionMode)
+		}
 		return path, args, nil
 	case Codex:
 		path, err := m.lookPath("codex")
@@ -252,6 +262,7 @@ func (m *Manager) commandFor(req Request) (string, []string, error) {
 		if req.Effort != "" {
 			args = append(args, "-c", "model_reasoning_effort="+req.Effort)
 		}
+		args = append(args, codexModeArgs(req.PermissionMode)...)
 		for _, kv := range req.CodexConfig {
 			args = append(args, "-c", kv)
 		}
@@ -305,3 +316,33 @@ func newID() string {
 
 // NewID returns a fresh terminal id, for a caller that needs it before Start.
 func NewID() string { return newID() }
+
+// validMode accepts the permission modes each CLI takes ("" = none chosen).
+func validMode(kind Kind, mode string) bool {
+	if mode == "" {
+		return true
+	}
+	switch kind {
+	case Claude:
+		switch mode {
+		case "default", "auto", "acceptEdits", "plan", "bypassPermissions":
+			return true
+		}
+	case Codex:
+		return mode == "default" || codexModeArgs(mode) != nil
+	}
+	return false
+}
+
+// codexModeArgs are Codex's overrides for a permission mode, as CodeCLI maps
+// them: acceptEdits writes in the project with no questions, bypassPermissions
+// drops the sandbox too. The default keeps the user's config.toml.
+func codexModeArgs(mode string) []string {
+	switch mode {
+	case "acceptEdits":
+		return []string{"-c", "sandbox_mode=workspace-write", "-c", "approval_policy=never"}
+	case "bypassPermissions":
+		return []string{"-c", "sandbox_mode=danger-full-access", "-c", "approval_policy=never"}
+	}
+	return nil
+}

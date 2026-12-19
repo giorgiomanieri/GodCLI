@@ -1,0 +1,53 @@
+/* chatview: styles of this block. */
+
+/* A row of the chat (ChatViewLazyRow): a column like .messages, so its parts keep their spacing. */
+.cv-row { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
+.cv-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.cv-muted { color: var(--text-3); }
+
+/* Time of a message, shown with its actions on hover. */
+.cv-time { padding: 0 4px; color: var(--text-3); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+.msg-actions.user .cv-time { order: -1; }
+
+/* Paths that open in the Files view, reachable with Tab. */
+.markdown code.ws-path:focus-visible { outline: none; box-shadow: var(--ring); }
+
+/* Checklist (TodoWrite, Codex plan). */
+.cv-todo { display: grid; gap: 6px; }
+.cv-todo-bar { height: 3px; overflow: hidden; border-radius: var(--r-pill); background: var(--surface-3); }
+.cv-todo-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--success); transition: width .2s; }
+.cv-todo-list { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.cv-todo-item { display: flex; align-items: flex-start; gap: var(--s2); font-size: var(--fs-sm); line-height: 1.4; color: var(--text-2); }
+.cv-todo-mark { flex: none; display: grid; place-items: center; width: 14px; height: 14px; margin-top: 2px; border: 1.5px solid var(--border-strong); border-radius: 50%; color: var(--accent-text); }
+.cv-todo-item.in_progress .cv-todo-mark { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 3px, transparent 3.5px); }
+.cv-todo-item.in_progress .cv-todo-text { color: var(--text); font-weight: 600; }
+.cv-todo-item.completed .cv-todo-mark { border-color: var(--success); background: var(--success); color: var(--bg); }
+.cv-todo-item.completed .cv-todo-text { color: var(--text-3); text-decoration: line-through; }
+
+/* Workflow run. */
+.cv-wf { display: flex; flex-direction: column; }
+.cv-wf-name { flex: none; color: var(--text-2); }
+.cv-wf-status { flex: none; display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-size: var(--fs-xs); font-weight: 600; }
+.cv-wf-status + .chev { margin-left: 0; }
+.cv-wf-status.running, .cv-wf-status.launched { color: var(--accent); }
+.cv-wf-status.done { color: var(--success); }
+.cv-wf-status.failed, .cv-wf.error .work-name { color: var(--danger); }
+.cv-wf-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.cv-wf-status.running .cv-wf-dot { animation: cv-pulse 1.4s ease-in-out infinite; }
+@keyframes cv-pulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .cv-wf-status.running .cv-wf-dot { animation: none; } }
+.cv-box { padding: var(--s2); border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-2); font-size: var(--fs-sm); }
+.cv-box-title { margin-bottom: 4px; color: var(--text-3); font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+summary.cv-box-title { margin-bottom: 0; cursor: pointer; }
+details[open] > summary.cv-box-title { margin-bottom: 4px; }
+.cv-wf-phases { display: grid; gap: 2px; margin: 0; padding-left: 1.4em; }
+.cv-wf-script { max-height: 24rem; overflow: auto; }
+
+/* Memory a reply drew on. */
+.cv-cite { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.cv-cite-btn { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-3); font-size: var(--fs-xs); }
+.cv-cite-btn:hover { color: var(--text-2); }
+.cv-cite-btn .chev { transition: transform .15s; }
+.cv-cite-btn[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.cv-cite-list { display: grid; gap: 3px; margin: 0; padding: 0 0 0 10px; border-left: 1px solid var(--border); list-style: none; font-size: var(--fs-xs); }
+.cv-cite-list code { font-family: var(--mono); color: var(--text-2); }

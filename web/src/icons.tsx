@@ -5,7 +5,11 @@ export type IconName =
   | 'tool' | 'stop' | 'send' | 'menu' | 'close' | 'keyboard' | 'logout' | 'sparkle' | 'alert' | 'command'
   | 'sidebar' | 'arrowDown' | 'refresh' | 'home' | 'check' | 'settings' | 'more' | 'image' | 'paperclip' | 'swap'
   | 'eraser' | 'link' | 'arrowLeft' | 'panel' | 'download' | 'phone' | 'bell' | 'copy' | 'pin' | 'archive' | 'trash'
-  | 'palette' | 'info' | 'monitor';
+  | 'palette' | 'info' | 'monitor'
+  | 'star' | 'nest' | 'checkSquare' | 'gauge'
+  | 'sort' | 'clock' | 'sortAZ'
+  | 'shield'
+  | 'branch';
 
 const shapes: Record<IconName, () => JSX.Element> = {
   plus: () => <path d="M12 5v14M5 12h14" />,
@@ -139,6 +143,32 @@ const shapes: Record<IconName, () => JSX.Element> = {
     <>
       <rect x="8.5" y="8.5" width="11" height="11" rx="2" />
       <path d="M15.5 8.5V6A1.5 1.5 0 0 0 14 4.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5" />
+    </>
+  ),
+  star: () => <path d="m12 3.8 2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z" />,
+  nest: () => <path d="M6 4.5v8a3 3 0 0 0 3 3h10M15.5 12l3.5 3.5-3.5 3.5" />,
+  checkSquare: () => (
+    <>
+      <rect x="4.5" y="4.5" width="15" height="15" rx="3" />
+      <path d="m8.5 12 2.5 2.5 4.5-5" />
+    </>
+  ),
+  gauge: () => <path d="M4.5 17a7.5 7.5 0 1 1 15 0M12 17l3.5-4.5M12 17h.01" />,
+  sort: () => <path d="M7 5v14M4 16l3 3 3-3M17 19V5M14 8l3-3 3 3" />,
+  clock: () => (
+    <>
+      <circle cx="12" cy="12" r="7.5" />
+      <path d="M12 8v4l2.5 2" />
+    </>
+  ),
+  sortAZ: () => <path d="M4 10l2.75-6 2.75 6M4.9 8h3.7M4 14h5.5L4 20h5.5M17 5v14M14 16l3 3 3-3" />,
+  shield: () => <path d="M12 3.5 5 6.2v5.3c0 4.3 2.9 7.6 7 9 4.1-1.4 7-4.7 7-9V6.2z" />,
+  branch: () => (
+    <>
+      <circle cx="7" cy="5.5" r="2" />
+      <circle cx="7" cy="18.5" r="2" />
+      <circle cx="17" cy="7.5" r="2" />
+      <path d="M7 7.5v9M17 9.5c0 4-4 4.5-8.5 7.5" />
     </>
   ),
 };

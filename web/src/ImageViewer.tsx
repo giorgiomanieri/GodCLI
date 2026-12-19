@@ -1,4 +1,7 @@
-import { createEffect, createMemo, createSignal, on, onCleanup, onMount, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, lazy, on, onCleanup, onMount, Show } from 'solid-js';
+import { Portal } from 'solid-js/web';
+
+import { attachTarget } from '@/attachments';
 
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
@@ -7,6 +10,9 @@ import { clamp, clampPan, newCanvas, zoomAround } from '@/imageOps';
 import { Modal } from '@/ui';
 
 export type ViewImage = { src: string; alt: string };
+
+/** The editor is loaded when first opened, as in the composer. */
+const ImageEditor = lazy(() => import('@/ImageEditor').then((m) => ({ default: m.ImageEditor })));
 
 type View = { s: number | null; tx: number; ty: number };
 const FIT: View = { s: null, tx: 0, ty: 0 };
@@ -52,6 +58,8 @@ async function saveImage(src: string, alt: string) {
 /**
  * A picture full screen: wheel, pinch and double-click to zoom, drag to move, copy and
  * download; with several pictures (one message's images) the arrows move between them.
+ * "Edit and attach" opens the picture in the image editor and adds the result to the
+ * attachments of the active tab's composer, ready to send.
  */
 export function ImageViewer(props: { src: string; alt: string; list?: ViewImage[]; index?: number; onClose: () => void }) {
   const list = (): ViewImage[] => (props.list?.length ? props.list : [{ src: props.src, alt: props.alt }]);
@@ -239,11 +247,20 @@ export function ImageViewer(props: { src: string; alt: string; list?: ViewImage[
   }
 
   const many = () => list().length > 1;
+  const [editing, setEditing] = createSignal<ViewImage | undefined>();
+  const canAttach = () => !!attachTarget() && !broken();
+  const attachEdited = (file: File) => {
+    const target = attachTarget();
+    setEditing(undefined);
+    if (!target) return;
+    target.add([file]);
+    props.onClose();
+  };
   const btn = (label: string, key?: string) => ({ 'aria-label': label, title: key ? label + ' (' + key + ')' : label });
 
   return (
     <Modal label={cur().alt || t('images.view.stage')} class="image-viewer" onClose={props.onClose}>
-      <div class="iv" tabIndex={-1} onKeyDown={onKeyDown}>
+      <div class="iv" classList={{ 'has-attach': canAttach() }} tabIndex={-1} onKeyDown={onKeyDown}>
         <div class="iv-bar">
           <span class="iv-info">
             <Show when={many()}>
@@ -307,10 +324,23 @@ export function ImageViewer(props: { src: string; alt: string; list?: ViewImage[
             <ImgIcon name="next" size={22} />
           </button>
         </Show>
+        <Show when={canAttach()}>
+          <button type="button" class="iv-attach" onClick={() => setEditing(cur())} title={t('images.view.editAttachTitle')}>
+            <Icon name="edit" size={16} />
+            {t('images.view.editAttach')}
+          </button>
+        </Show>
         <p class="iv-status" role="status">
           {status()}
         </p>
       </div>
+      <Show when={editing()} keyed>
+        {(img) => (
+          <Portal>
+            <ImageEditor src={img.src} name={img.alt || t('att.image')} saveUnchanged onClose={() => setEditing(undefined)} onSave={attachEdited} />
+          </Portal>
+        )}
+      </Show>
     </Modal>
   );
 }

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/giorgiomanieri/godcli/internal/agentcfg"
+	"github.com/giorgiomanieri/godcli/internal/catalog"
 	"github.com/giorgiomanieri/godcli/internal/chat"
 	"github.com/giorgiomanieri/godcli/internal/terminals"
 )
@@ -43,13 +44,15 @@ func registerAgentConfigWith(mux *http.ServeMux, a *authRoutes, d Deps, svc *age
 			return false
 		}
 	}
-	r := &agentCfgRoutes{svc: svc, chat: d.Chat, terms: d.Terminals}
+	r := &agentCfgRoutes{svc: svc, chat: d.Chat, terms: d.Terminals, cat: d.Catalog}
 	h := func(f http.HandlerFunc) http.Handler { return a.RequireUser(f) }
 	mux.Handle("GET /api/agents/{provider}/accounts", h(r.accounts))
 	mux.Handle("POST /api/agents/{provider}/accounts", h(r.addAccount))
 	mux.Handle("POST /api/agents/{provider}/accounts/{name}/login", h(r.login))
 	mux.Handle("PUT /api/agents/{provider}/accounts/active", h(r.setActive))
 	mux.Handle("DELETE /api/agents/{provider}/accounts/{name}", h(r.removeAccount))
+	mux.Handle("GET /api/agents/{provider}/sessions/{id}/account", h(r.sessionAccount))
+	mux.Handle("PUT /api/agents/{provider}/sessions/{id}/account", h(r.moveSession))
 	mux.Handle("GET /api/agents/{provider}/permissions", h(r.permissions))
 	mux.Handle("PUT /api/agents/{provider}/permissions", h(r.setPermissions))
 	mux.Handle("GET /api/agents/{provider}/mcp", h(r.mcp))
@@ -71,6 +74,7 @@ type agentCfgRoutes struct {
 	svc   *agentcfg.Service
 	chat  *chat.Service
 	terms *terminals.Manager
+	cat   *catalog.Catalog
 }
 
 // fail answers a service's refusal with its code, anything else as a 500.
@@ -542,4 +546,61 @@ func (r *agentCfgRoutes) setCodeMode(w http.ResponseWriter, req *http.Request) {
 		waiting = r.chat.Restart("claude", body.SessionID)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"codeMode": cm, "waiting": waiting})
+}
+
+// sessionTranscript is the transcript of the session a request names, or an answer already written.
+func (r *agentCfgRoutes) sessionTranscript(w http.ResponseWriter, req *http.Request) (string, string, bool) {
+	p, ok := agentcfgProvider(w, req)
+	if !ok {
+		return "", "", false
+	}
+	path := ""
+	if r.cat != nil {
+		path = r.cat.Path(req.Context(), p, req.PathValue("id"))
+	}
+	if path == "" {
+		writeCoded(w, http.StatusNotFound, "NOT_FOUND", "session not found")
+		return "", "", false
+	}
+	return p, path, true
+}
+
+// sessionAccount answers which account a session resumes with: the one whose folder holds it.
+func (r *agentCfgRoutes) sessionAccount(w http.ResponseWriter, req *http.Request) {
+	p, path, ok := r.sessionTranscript(w, req)
+	if !ok {
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"account": r.svc.ProfileOf(p, path).Name})
+}
+
+// moveSession moves a session to another account: its CLI is stopped, its
+// files go to that account's folder, and the next message resumes it there.
+func (r *agentCfgRoutes) moveSession(w http.ResponseWriter, req *http.Request) {
+	p, path, ok := r.sessionTranscript(w, req)
+	if !ok {
+		return
+	}
+	var body struct {
+		Name string `json:"name"`
+	}
+	if !readJSON(w, req, &body, 4<<10) {
+		return
+	}
+	if r.svc.ProfileOf(p, path).Name == body.Name {
+		writeJSON(w, http.StatusOK, map[string]any{"account": body.Name, "moved": false})
+		return
+	}
+	if r.chat != nil && !r.chat.Stop(p, req.PathValue("id")) {
+		writeCoded(w, http.StatusConflict, "SESSION_BUSY", "the agent is working: wait for the end of the turn")
+		return
+	}
+	if _, err := r.svc.MoveSession(req.Context(), p, path, body.Name); err != nil {
+		r.fail(w, err)
+		return
+	}
+	if r.cat != nil {
+		_, _ = r.cat.Scan(req.Context())
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"account": body.Name, "moved": true})
 }
