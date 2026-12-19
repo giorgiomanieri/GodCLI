@@ -12,7 +12,7 @@ import { Icon } from '@/icons';
 import { continueList } from '@/listContinuation';
 import { CodeModeSwitch } from '@/CodeModeSwitch';
 import { ModelPicker } from '@/ModelPicker';
-import { providerLabel, type Asset, type ModelChoice, type Provider } from '@/types';
+import { isPerTurn, providerLabel, type Asset, type ModelChoice, type Provider } from '@/types';
 import { Kbd } from '@/ui';
 
 const MAX_HEIGHT = 240;
@@ -24,8 +24,10 @@ const drafts = new Map<string, string>();
  * The message box: Enter sends, Shift+Enter starts a new line (continuing
  * lists), Esc or Stop interrupts the turn. While a request card waits, Enter
  * and Esc on an empty box are left to the card. While the agent works, Enter
- * queues the message on the server (sent in order when the turn ends); the
- * clock schedules it, the microphone dictates, and the draft follows the user
+ * still sends at once (the CLI takes it in the middle of its turn, as in the
+ * terminal); Accoda or Alt+Enter puts it in the server's queue instead, sent in
+ * order when the turn ends. Agents that run one turn at a time (Cursor,
+ * OpenCode) can take nothing mid-turn: for them Enter queues. The clock schedules it, the microphone dictates, and the draft follows the user
  * to other devices.
  */
 export function Composer(props: {
@@ -57,8 +59,10 @@ export function Composer(props: {
   const extras = useSessionExtras(() => props.sessionKey);
   const [extrasError, setExtrasError] = createSignal('');
   const session = () => sessionOfKey(props.sessionKey);
-  /** Messages go to the server's queue while the agent works. */
-  const queueing = () => props.working && !!session();
+  /** While the agent works a message can wait in the server's queue. */
+  const canQueue = () => props.working && !!session();
+  /** Enter queues instead of sending: the agent takes nothing in the middle of a turn. */
+  const queueing = () => canQueue() && isPerTurn(props.provider);
   let area!: HTMLTextAreaElement;
   let picker!: HTMLInputElement;
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -209,10 +213,33 @@ export function Composer(props: {
       }
       return;
     }
+    // Emptied before the send: the view can be rebuilt while it waits, and the
+    // draft it would save on the way out would bring the sent text back.
+    const key = props.sessionKey;
+    const images = files.ready();
+    update('');
+    forgetDraft(key);
     try {
       // Model and effort only matter for a send that starts the CLI.
       const choice = props.running ? undefined : modelChoice(props.provider);
-      if (await props.onSend(value, files.ready(), choice)) clearSent();
+      if (await props.onSend(value, images, choice)) {
+        files.clear();
+      } else if (!text() && props.sessionKey === key) {
+        update(value);
+        saveDraft(key, value);
+      }
+    } finally {
+      setSending(false);
+      area.focus();
+    }
+  };
+
+  /** Accoda: the message waits for the end of the turn. */
+  const queueNow = async () => {
+    if (!canQueue() || !canSend()) return;
+    setSending(true);
+    try {
+      await enqueue(text().trim());
     } finally {
       setSending(false);
       area.focus();
@@ -229,6 +256,11 @@ export function Composer(props: {
       return;
     }
     if (e.key !== 'Enter') return;
+    if (e.altKey && !e.shiftKey && canQueue()) {
+      e.preventDefault();
+      void queueNow();
+      return;
+    }
     if (!e.shiftKey) {
       if (!text().trim() && !files.ready().length) {
         if (!props.cardWaiting) e.preventDefault();
@@ -348,13 +380,18 @@ export function Composer(props: {
             </button>
           }
         >
-          <Show when={queueing() && canSend()}>
-            <button type="submit" class="btn" title={t('extras.queue.addTitle', { agent: providerLabel[props.provider] })}>
-              <ExtrasIcon name="queue" /> {t('extras.queue.add')}
+          <Show when={canQueue() && canSend()}>
+            <button type="button" class="btn" onClick={() => void queueNow()} aria-label={t('extras.queue.add')} title={t('extras.queue.addTitle', { agent: providerLabel[props.provider] }) + ' (Alt+Enter)'}>
+              <ExtrasIcon name="queue" /> <span class="btn-label">{t('extras.queue.add')}</span>
             </button>
           </Show>
-          <button type="button" class="btn stop" onClick={() => props.onStop()} title={t('composer.stopTitle')}>
-            <Icon name="stop" /> {t('composer.stop')}
+          <Show when={!queueing() && canSend()}>
+            <button type="submit" class="btn primary" title={t('composer.sendTitle')} aria-label={t('composer.send')}>
+              <Icon name="send" /> <span class="btn-label">{t('composer.send')}</span>
+            </button>
+          </Show>
+          <button type="button" class="btn stop" onClick={() => props.onStop()} title={t('composer.stopTitle')} aria-label={t('composer.stop')}>
+            <Icon name="stop" /> <span class="btn-label">{t('composer.stop')}</span>
           </button>
         </Show>
       </div>
