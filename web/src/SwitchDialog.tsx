@@ -74,7 +74,7 @@ export function SwitchDialog(props: { tabKey: string; to: Provider; choice: Mode
   const efforts = () => modelInfo(props.to, props.choice.model)?.efforts ?? [];
 
   return (
-    <Modal label={t('common.switchTo', { agent: providerLabel[props.to] })} class="dialog switch" onClose={() => (stop(), closeDialog())}>
+    <Modal label={t('common.switchTo', { agent: providerLabel[props.to] })} class="dialog switch-dialog" onClose={() => (stop(), closeDialog())}>
       <header class="dialog-head">
         <span class={'dialog-icon ' + props.to}>
           <Icon name="swap" size={18} />

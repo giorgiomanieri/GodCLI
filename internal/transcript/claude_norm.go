@@ -358,6 +358,12 @@ func claudeUser(raw *cRow, baseID string, content json.RawMessage, mk func(Messa
 		if base == "" {
 			base = strings.TrimSpace(cmdMsg)
 		}
+		// GodCLI's own effort switch: a status line with the level, not a message from the person.
+		if strings.TrimPrefix(strings.TrimSpace(cmdName), "/") == "effort" {
+			if lvl := strings.TrimSpace(cmdArgs); lvl != "" {
+				return []Message{mk(Message{ID: baseID, Kind: KindTaskNotification, Summary: "effort " + lvl, Status: "effort", Content: lvl})}
+			}
+		}
 		if base != "" {
 			display := base
 			if a := strings.TrimSpace(cmdArgs); a != "" {
@@ -369,7 +375,7 @@ func claudeUser(raw *cRow, baseID string, content json.RawMessage, mk func(Messa
 		return nil
 	}
 	if stdout, ok := extractTagged(str, "local-command-stdout"); ok {
-		if t := strings.TrimSpace(stripANSI(stdout)); t != "" {
+		if t := strings.TrimSpace(stripANSI(stdout)); t != "" && !strings.HasPrefix(t, "Set effort level to") {
 			return []Message{mk(Message{ID: baseID, Kind: KindText, Role: "assistant", Content: t, IsLocalCommandStdout: true})}
 		}
 		return nil

@@ -50,6 +50,7 @@ export const it = {
   'wt.removed': 'Worktree {branch} rimosso.',
   'wt.back': 'Indietro',
   'wt.localOnly': 'Si può fare solo dal computer.',
+  'wt.notGit': 'Questa cartella non è un repository git.',
 } as const;
 
 type D = Record<keyof typeof it, string>;
@@ -105,6 +106,7 @@ export const en: D = {
   'wt.removed': 'Worktree {branch} removed.',
   'wt.back': 'Back',
   'wt.localOnly': 'Only from the computer.',
+  'wt.notGit': 'This folder is not a git repository.',
 };
 
 export const fr: D = {
@@ -158,6 +160,7 @@ export const fr: D = {
   'wt.removed': 'Worktree {branch} supprimé.',
   'wt.back': 'Retour',
   'wt.localOnly': 'Uniquement depuis l’ordinateur.',
+  'wt.notGit': 'Ce dossier n’est pas un dépôt git.',
 };
 
 export const es: D = {
@@ -211,6 +214,7 @@ export const es: D = {
   'wt.removed': 'Worktree {branch} eliminado.',
   'wt.back': 'Atrás',
   'wt.localOnly': 'Solo desde el ordenador.',
+  'wt.notGit': 'Esta carpeta no es un repositorio git.',
 };
 
 export const de: D = {
@@ -264,4 +268,5 @@ export const de: D = {
   'wt.removed': 'Worktree {branch} entfernt.',
   'wt.back': 'Zurück',
   'wt.localOnly': 'Nur vom Computer aus.',
+  'wt.notGit': 'Dieser Ordner ist kein Git-Repository.',
 };

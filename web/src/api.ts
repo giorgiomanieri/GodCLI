@@ -16,8 +16,20 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
     body: json === undefined ? rest.body : JSON.stringify(json),
   });
   const body = res.headers.get('Content-Type')?.includes('application/json') ? await res.json() : null;
+  if (res.status === 401 && !path.startsWith('/auth/')) signedOut();
   if (!res.ok) throw new ApiError(res.status, body?.error ?? res.statusText, typeof body?.code === 'string' ? body.code : '');
   return body as T;
+}
+
+let onSignedOut: (() => void) | undefined;
+let signedOutTimer: ReturnType<typeof setTimeout> | undefined;
+/** Who learns that the sign-in ran out or was replaced (the app root, to show the sign-in screen). */
+export function whenSignedOut(fn: () => void) {
+  onSignedOut = fn;
+}
+function signedOut() {
+  clearTimeout(signedOutTimer);
+  signedOutTimer = setTimeout(() => onSignedOut?.(), 200);
 }
 
 export type AuthStatus = { needsSetup: boolean; signedIn: boolean };

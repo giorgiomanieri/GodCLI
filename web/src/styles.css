@@ -1006,6 +1006,9 @@ mark { padding: 0 1px; border-radius: 2px; background: color-mix(in srgb, var(--
   .head-meta::-webkit-scrollbar { display: none; }
   .head-meta > * { flex-shrink: 0; }
   .head-meta > .badge { display: none; }
+  /* The details scroll inside the title column, never under the pill or the view button. */
+  .head-main { overflow: hidden; }
+  .session-head > :not(.head-main) { flex-shrink: 0; }
   .folder-chip { max-width: 7rem; }
   .fill-bar { width: 26px; }
   .ws-view-label { display: none; }

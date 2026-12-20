@@ -178,9 +178,16 @@ export function Composer(props: {
   onCleanup(flushDraft);
 
   const resize = () => {
+    // In a hidden tab the box measures 0: leave it, and measure when it shows.
+    if (!area.isConnected || area.offsetParent === null) return;
     area.style.height = 'auto';
     area.style.height = Math.min(area.scrollHeight, MAX_HEIGHT) + 'px';
   };
+  onMount(() => {
+    const seen = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && resize());
+    seen.observe(area);
+    onCleanup(() => seen.disconnect());
+  });
 
   const update = (value: string, cursor?: number) => {
     area.value = value;

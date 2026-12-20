@@ -41,14 +41,24 @@ export function WorktreesHost() {
 type View = { kind: 'list' } | { kind: 'new' } | { kind: 'merge'; w: Worktree } | { kind: 'remove'; w: Worktree };
 
 /** The message of a failed call; the local-only refusal in the user's language. */
-const failure = (e: unknown) => (e instanceof ApiError && e.code === 'LOCAL_ONLY' ? t('wt.localOnly') : errorText(e));
+const failure = (e: unknown) =>
+  e instanceof ApiError && e.code === 'LOCAL_ONLY' ? t('wt.localOnly') : e instanceof ApiError && e.code === 'NOT_A_GIT_REPOSITORY' ? t('wt.notGit') : errorText(e);
 
 function WorktreesDialog(props: { path: string; name: string; onClose: () => void }) {
   const [view, setView] = createSignal<View>({ kind: 'list' });
   const [error, setError] = createSignal('');
   const [busy, setBusy] = createSignal(false);
   const [conflicts, setConflicts] = createSignal<string[]>([]);
-  const [listing, { refetch }] = createResource(() => props.path, listWorktrees);
+  const [resource, { refetch }] = createResource(() => props.path, listWorktrees);
+  // Reading a resource in error throws: read it only when it holds a listing.
+  const listing = Object.assign(() => (resource.error ? undefined : resource()), {
+    get loading() {
+      return resource.loading;
+    },
+    get error() {
+      return resource.error as unknown;
+    },
+  });
   const back = () => {
     setError('');
     setConflicts([]);

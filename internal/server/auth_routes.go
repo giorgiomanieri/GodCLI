@@ -122,7 +122,7 @@ func (a *authRoutes) logout(w http.ResponseWriter, r *http.Request) {
 	if token := sessionToken(r); token != "" {
 		_ = a.svc.Logout(r.Context(), token)
 	}
-	http.SetCookie(w, &http.Cookie{Name: SessionCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode})
+	clearSessionCookies(w, r)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -142,9 +142,31 @@ func (a *authRoutes) launch(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
+// cookieName is the session cookie of the GodCLI this request reached. Browsers
+// share cookies across ports of one host, so two GodCLIs on one computer (the
+// real one and a test one) would sign each other out with a single name.
+func cookieName(r *http.Request) string {
+	if _, port, err := net.SplitHostPort(r.Host); err == nil && port != "" {
+		return SessionCookie + "_" + port
+	}
+	return SessionCookie
+}
+
+func clearSessionCookies(w http.ResponseWriter, r *http.Request) {
+	for _, name := range []string{cookieName(r), SessionCookie} {
+		http.SetCookie(w, &http.Cookie{Name: name, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode})
+	}
+}
+
 func setSessionCookie(w http.ResponseWriter, r *http.Request, token string) {
+	defer func() {
+		if cookieName(r) != SessionCookie {
+			// The one name used before: drop it, it may belong to another GodCLI.
+			http.SetCookie(w, &http.Cookie{Name: SessionCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode})
+		}
+	}()
 	http.SetCookie(w, &http.Cookie{
-		Name:     SessionCookie,
+		Name:     cookieName(r),
 		Value:    token,
 		Path:     "/",
 		MaxAge:   int(auth.SessionLifetime.Seconds()),
@@ -159,8 +181,20 @@ func sessionToken(r *http.Request) string {
 	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
 		return strings.TrimPrefix(h, "Bearer ")
 	}
+	if c, err := r.Cookie(cookieName(r)); err == nil && c.Value != "" {
+		return c.Value
+	}
 	if c, err := r.Cookie(SessionCookie); err == nil {
 		return c.Value
+	}
+	// Reached by another address than the one that signed in (a proxy, a test):
+	// a GodCLI cookie of another port; a token that is not this GodCLI's is refused anyway.
+	if _, port, err := net.SplitHostPort(r.Host); err != nil || port == "" {
+		for _, c := range r.Cookies() {
+			if strings.HasPrefix(c.Name, SessionCookie+"_") && c.Value != "" {
+				return c.Value
+			}
+		}
 	}
 	return ""
 }

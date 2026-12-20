@@ -1,6 +1,6 @@
 import { createResource, Match, Switch } from 'solid-js';
 
-import { api, type AuthStatus } from '@/api';
+import { api, type AuthStatus, whenSignedOut } from '@/api';
 import { t } from '@/i18n';
 import { Icon, Logo } from '@/icons';
 import { Login } from '@/Login';
@@ -8,6 +8,8 @@ import { Workspace } from '@/Workspace';
 
 export function App() {
   const [status, { refetch }] = createResource(() => api<AuthStatus>('/auth/status'));
+  // A call refused for lack of a sign-in: ask again, and the sign-in screen comes back if it ran out.
+  whenSignedOut(() => void refetch());
   return (
     <Switch
       fallback={

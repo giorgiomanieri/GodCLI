@@ -1,7 +1,7 @@
 import { createEffect, createRoot, createSignal, onMount } from 'solid-js';
 
 import { api, ApiError } from '@/api';
-import { allSessions, projects } from '@/catalog';
+import { allSessions, projects, refreshCatalog } from '@/catalog';
 import { useEvent, useReconnect } from '@/events';
 import { startNew } from '@/store';
 import { activeKey, tabByKey, tabs } from '@/tabs';
@@ -356,6 +356,30 @@ const loadLiveSoon = () => {
   liveTimer = setTimeout(() => void loadLive(), 1000);
 };
 
+/** A session the lists do not hold yet, or hold without its title: they need a reload. */
+const catalogLacks = (provider: Provider, id: string) => {
+  const s = allSessions().find((x) => x.provider === provider && x.id === id);
+  return !s || !s.title;
+};
+
+/** Reloads the lists until they hold a new session with its title: the server
+    lists its file, and its title, some seconds after the event that announced it. */
+const chasing = new Set<string>();
+function refreshForNew(provider: Provider, id: string) {
+  const k = provider + ':' + id;
+  if (chasing.has(k)) return;
+  chasing.add(k);
+  const waits = [0, 2000, 4000, 6000, 8000, 10000, 15000];
+  const step = (i: number) => {
+    if (i >= waits.length || !catalogLacks(provider, id)) return void chasing.delete(k);
+    setTimeout(() => {
+      refreshCatalog();
+      setTimeout(() => step(i + 1), 600);
+    }, waits[i]);
+  };
+  step(0);
+}
+
 /** Keeps the map up to date from the chat's events, for the life of the component (the sidebar). */
 export function useLiveActivity() {
   onMount(() => void loadLive());
@@ -370,6 +394,8 @@ export function useLiveActivity() {
       return;
     }
     if (cur?.state === e.state) return;
+    // A turn ended: a new session now has its file and, soon, its title.
+    if (e.state === 'idle' && cur && catalogLacks(e.provider, e.sessionId)) refreshForNew(e.provider, e.sessionId);
     setLive({ ...live(), [k]: { state: e.state, cwd: cur?.cwd ?? '' } });
     if (!cur?.cwd) loadLiveSoon();
   });
@@ -382,6 +408,7 @@ export function useLiveActivity() {
     next[k] = moved ?? next[k] ?? { state: 'idle', cwd: '' };
     setLive(next);
     if (!next[k].cwd) loadLiveSoon();
+    if (catalogLacks(e.provider, e.sessionId)) refreshForNew(e.provider, e.sessionId);
   });
   useReconnect(() => void loadLive());
 }

@@ -1,6 +1,7 @@
 import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js';
 
 import { clip, stringify } from '@/format';
+import { effortLabel } from '@/agents';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { EditingNote, MessageActions, useLongPress } from '@/MessageActions';
@@ -185,6 +186,9 @@ function MessageView(props: { message: Message; ctx: ListContext }) {
   };
   return (
     <Switch fallback={<div class="msg note">{m().summary || m().content || m().kind}</div>}>
+      <Match when={m().kind === 'task_notification' && (m() as Message & { status?: string }).status === 'effort'}>
+        <div class="msg note">{t('cv.effortSet', { level: effortLabel(m().content ?? '') })}</div>
+      </Match>
       <Match when={m().kind === 'text' && m().role === 'user'}>
         <MessageImages images={m().images} align="end" />
         <MessageFiles files={(m() as Message & { files?: MessageFile[] }).files} align="end" />

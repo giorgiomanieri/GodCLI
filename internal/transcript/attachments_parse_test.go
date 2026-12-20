@@ -1,6 +1,7 @@
 package transcript
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
 )
@@ -37,5 +38,20 @@ func TestTaskNotice(t *testing.T) {
 	}
 	if _, ok := taskNotice("ciao <task-notification>"); ok {
 		t.Fatal("text that only mentions the tag")
+	}
+}
+
+func TestEffortCommandIsANote(t *testing.T) {
+	row := func(content string) []byte {
+		b, _ := json.Marshal(map[string]any{"type": "user", "uuid": "u1", "sessionId": "s", "timestamp": "2026-12-20T00:00:00Z", "message": map[string]any{"role": "user", "content": content}})
+		return b
+	}
+	got, err := normalizeClaudeRow(row("<command-name>/effort</command-name>\n<command-message>effort</command-message>\n<command-args>medium</command-args>"), "s", 0)
+	if err != nil || len(got) != 1 || got[0].Kind != KindTaskNotification || got[0].Status != "effort" || got[0].Content != "medium" {
+		t.Fatalf("%+v %v", got, err)
+	}
+	out, _ := normalizeClaudeRow(row("<local-command-stdout>Set effort level to medium (saved as your default for new sessions)</local-command-stdout>"), "s", 0)
+	if len(out) != 0 {
+		t.Fatalf("stdout kept: %+v", out)
 	}
 }
