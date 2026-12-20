@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 
 import { api } from '@/api';
 import { errorText } from '@/format';
@@ -361,7 +361,7 @@ function ProviderUsage(props: { r: Report }) {
 }
 
 /** "Utilizzo" in Impostazioni: both agents, read again with the refresh button. */
-export function UsagePanel() {
+export function UsagePanel(props: { active?: boolean }) {
   const [reports, setReports] = createSignal<Partial<Record<UsageProvider, Report>>>({});
   const [errors, setErrors] = createSignal<Partial<Record<UsageProvider, string>>>({});
   const [busy, setBusy] = createSignal(false);
@@ -394,6 +394,8 @@ export function UsagePanel() {
     }
   };
   onMount(() => void load());
+  // A pane kept mounted while hidden reads again each time it is shown.
+  createEffect(on(() => props.active, (on, was) => { if (on && was === false) void load(); }, { defer: true }));
   // While Claude's token is expired or refused, the limits are read again (without the history)
   // every 20 seconds, so they come back as soon as claude renews the token.
   const waitingForToken = () => {

@@ -219,11 +219,34 @@ export { selectedProjects };
 export const isProjectSelected = (p: Project) => selectedProjects().has(p.path);
 export const selecting = () => selectMode() || selected().size > 0 || selectedProjects().size > 0;
 
+let projectAnchor = '';
+
 /** Ctrl/Cmd+click on a project, or its box in selection mode. */
 export function toggleProjectSelected(p: Project) {
   const next = new Map(selectedProjects());
   if (next.has(p.path)) next.delete(p.path);
   else next.set(p.path, p);
+  projectAnchor = p.path;
+  setSelectedProjects(next);
+}
+
+/** Where the next Shift+click range starts: the last session or project clicked. */
+export function setAnchor(s: Session) {
+  anchor = keyOf(s);
+}
+export function setProjectAnchor(p: Project) {
+  projectAnchor = p.path;
+}
+
+/** Shift+click on a project: every project from the last one clicked to this one. */
+export function selectProjectRange(p: Project, ordered: Project[]) {
+  const paths = ordered.map((x) => x.path);
+  const from = paths.indexOf(projectAnchor);
+  const to = paths.indexOf(p.path);
+  if (from < 0 || to < 0) return toggleProjectSelected(p);
+  const [a, b] = from < to ? [from, to] : [to, from];
+  const next = new Map(selectedProjects());
+  for (let i = a; i <= b; i++) next.set(paths[i], ordered[i]);
   setSelectedProjects(next);
 }
 
@@ -278,6 +301,7 @@ export function clearSelection() {
   setSelectedProjects(new Map());
   setSelectMode(false);
   anchor = '';
+  projectAnchor = '';
 }
 
 /** Drops from the selection what is no longer listed (archived or deleted). */

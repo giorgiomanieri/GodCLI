@@ -7,6 +7,8 @@ export type Project = {
   lastActivity: string;
   pinned?: boolean;
   archived?: boolean;
+  /** When it went to the trash (Unix ms). */
+  trashedAt?: number;
 };
 
 export type Provider = 'claude' | 'codex' | 'cursor' | 'opencode';
@@ -24,6 +26,8 @@ export type Session = {
   customTitle?: string;
   pinned?: boolean;
   archived?: boolean;
+  /** When it went to the trash (Unix ms). */
+  trashedAt?: number;
 };
 
 /** `path`: a file on disk the message names (an upload in the assets folder is served by GET /api/assets/{name}). */
@@ -83,7 +87,9 @@ export type SearchHit = {
 export type SearchResponse = { results: SearchHit[]; indexing: boolean };
 
 /** What GET /api/archived gives. */
-export type ArchivedList = { projects: Project[]; sessions: Session[] };
+export type ArchivedList = { projects: Project[]; sessions: Session[]; keepDays?: number };
+/** What POST /api/trash/empty gives. */
+export type TrashPurged = { sessions: number; projects: number; kept: number };
 
 /** A tool call waiting for the user's decision. */
 export type PermissionRequest = {

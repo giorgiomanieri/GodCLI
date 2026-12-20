@@ -33,10 +33,11 @@ type SessionPatch struct {
 	Archived *bool
 }
 
-// Archive is what the archive view lists.
+// Archive is what the trash lists; KeepDays is how long an item stays there.
 type Archive struct {
 	Projects []Project `json:"projects"`
 	Sessions []Session `json:"sessions"`
+	KeepDays int       `json:"keepDays"`
 }
 
 // cleanTitle keeps one line of at most MaxTitleChars characters.
@@ -50,7 +51,7 @@ func cleanTitle(s string) string {
 
 // Archived lists the archived projects, and the archived sessions of every project, most recent first.
 func (c *Catalog) Archived(ctx context.Context) (Archive, error) {
-	out := Archive{Projects: []Project{}}
+	out := Archive{Projects: []Project{}, KeepDays: TrashDays}
 	all, err := c.projectRows(ctx, "")
 	if err != nil {
 		return out, err

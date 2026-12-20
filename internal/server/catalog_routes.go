@@ -27,6 +27,7 @@ func (c *catalogRoutes) register(mux *http.ServeMux) {
 	mux.Handle("GET /api/sessions/claude/{id}/subagents/{agentId}/messages", c.auth.RequireUser(http.HandlerFunc(c.subagentMessages)))
 	mux.Handle("PATCH /api/projects", c.auth.RequireUser(http.HandlerFunc(c.patchProject)))
 	mux.Handle("GET /api/archived", c.auth.RequireUser(http.HandlerFunc(c.archived)))
+	mux.Handle("POST /api/trash/empty", c.auth.RequireUser(http.HandlerFunc(c.emptyTrash)))
 	mux.Handle("PATCH /api/sessions/{provider}/{id}", c.auth.RequireUser(http.HandlerFunc(c.patchSession)))
 	mux.Handle("DELETE /api/sessions/{provider}/{id}", c.auth.RequireUser(http.HandlerFunc(c.deleteSession)))
 	mux.Handle("GET /api/search", c.auth.RequireUser(http.HandlerFunc(c.search)))
@@ -90,6 +91,18 @@ func (c *catalogRoutes) patchSession(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeJSON(w, http.StatusOK, out)
 	}
+}
+
+// emptyTrash answers POST /api/trash/empty: everything in the trash goes for good now, except the
+// sessions open in a terminal (counted in kept).
+func (c *catalogRoutes) emptyTrash(w http.ResponseWriter, r *http.Request) {
+	out, err := c.cat.PurgeTrash(r.Context(), time.Time{}, c.running)
+	if err != nil && out.Sessions == 0 && out.Projects == 0 {
+		writeCoded(w, http.StatusInternalServerError, "INTERNAL", "could not empty the trash")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (c *catalogRoutes) deleteSession(w http.ResponseWriter, r *http.Request) {

@@ -33,7 +33,7 @@ func (c *Catalog) AddProject(ctx context.Context, path string) (Project, error) 
 // addedProjects are the folders added by hand that no transcript names, as projects
 // with no sessions (only path when it is not empty).
 func (c *Catalog) addedProjects(ctx context.Context, path string, have map[string]bool) ([]Project, error) {
-	q := `SELECT a.path, a.added_at, COALESCE(pp.name, ''), COALESCE(pp.pinned_at, 0), pp.archived_at IS NOT NULL
+	q := `SELECT a.path, a.added_at, COALESCE(pp.name, ''), COALESCE(pp.pinned_at, 0), COALESCE(pp.archived_at, 0)
 		FROM more_added_projects a LEFT JOIN project_prefs pp ON pp.path = a.path`
 	var args []any
 	if path != "" {
@@ -52,13 +52,14 @@ func (c *Catalog) addedProjects(ctx context.Context, path string, have map[strin
 	for rows.Next() {
 		var p Project
 		var added int64
-		if err := rows.Scan(&p.Path, &added, &p.CustomName, &p.pinnedAt, &p.Archived); err != nil {
+		if err := rows.Scan(&p.Path, &added, &p.CustomName, &p.pinnedAt, &p.TrashedAt); err != nil {
 			return nil, err
 		}
 		if have[p.Path] {
 			continue
 		}
 		p.Pinned = p.pinnedAt != 0
+		p.Archived = p.TrashedAt != 0
 		p.added = true
 		p.Name = p.CustomName
 		if p.Name == "" {
