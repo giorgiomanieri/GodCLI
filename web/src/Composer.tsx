@@ -537,8 +537,8 @@ export function Composer(props: {
         <Show
           when={props.working}
           fallback={
-            <button type="submit" class="btn primary" disabled={!canSend()} title={files.uploading() ? t('composer.waitUploads') : t('composer.sendTitle')}>
-              <Icon name="send" /> {t('composer.send')}
+            <button type="submit" class="btn primary" disabled={!canSend()} title={files.uploading() ? t('composer.waitUploads') : t('composer.sendTitle')} aria-label={t('composer.send')}>
+              <Icon name="send" /> <span class="btn-label">{t('composer.send')}</span>
             </button>
           }
         >

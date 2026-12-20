@@ -52,8 +52,9 @@ type EditRequest struct {
 	Anchor string
 	Text   string
 	Images []string
-	// Model and Effort apply to the CLI the edit starts.
+	// Model and Effort apply to the CLI the edit starts; EffortAuto as for Send.
 	Model, Effort string
+	EffortAuto    bool
 }
 
 // Edit sends a new version of a user message. The conversation up to the turn
@@ -102,7 +103,7 @@ func (s *Service) Edit(ctx context.Context, r EditRequest) (string, string, erro
 			return "", "", err
 		}
 	}
-	id, term, err := s.Send(ctx, SendRequest{Provider: r.Provider, SessionID: target, Cwd: r.Cwd, Text: r.Text, Images: r.Images, Model: r.Model, Effort: r.Effort})
+	id, term, err := s.Send(ctx, SendRequest{Provider: r.Provider, SessionID: target, Cwd: r.Cwd, Text: r.Text, Images: r.Images, Model: r.Model, Effort: r.Effort, EffortAuto: r.EffortAuto})
 	if err != nil {
 		return "", "", err
 	}

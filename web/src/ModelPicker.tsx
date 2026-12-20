@@ -57,10 +57,11 @@ export function ModelPicker(props: {
         ref={pop.trigger}
         aria-haspopup="menu"
         aria-expanded={pop.open()}
+        aria-label={t('picker.menuAria') + ': ' + label()}
         onClick={toggle}
         title={props.running ? t('picker.titleRunning', { agent: providerLabel[other()] }) : t('picker.titleNew')}
       >
-        <Icon name="sparkle" size={14} />
+        <Icon name="cpu" size={15} />
         <span class="picker-label">{label()}</span>
         <Icon name="chevron" size={12} class="picker-chev" />
       </button>

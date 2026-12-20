@@ -29,3 +29,10 @@
 .chattools-task { display: inline-flex; align-items: center; gap: var(--s1); min-width: 0; max-width: 100%; flex: 0 1 auto; }
 .chattools-task-kind { color: var(--text-3); }
 .chattools-task-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.chat-working-text { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* On a phone the button is its icon, so the row keeps one line and its height while commands come and go. */
+@media (max-width: 720px) {
+  .chattools-bg { flex-shrink: 0; width: 30px; padding: 0; justify-content: center; margin-left: auto; }
+  .chattools-bg-label { display: none; }
+}

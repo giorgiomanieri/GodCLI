@@ -60,13 +60,13 @@ func claudeEntry(line []byte) (e entry, ok bool) {
 // ── Plan limits ──────────────────────────────────────────────────────────────
 
 // The endpoint is shared with Claude Code's /usage screen and rate-limited after a few calls:
-// an answer is reused for a minute, a 429 backs off (Retry-After, else 5 minutes doubling up to an
-// hour) and a network error or a 5xx waits 30 seconds; meanwhile the last answer is shown.
+// an answer is reused for a minute, a 429 backs off (Retry-After, else 5 minutes doubling up to a
+// quarter of an hour) and a network error or a 5xx waits 30 seconds; meanwhile the last answer is shown.
 const (
 	limitsCacheFor = time.Minute
 	transientRetry = 30 * time.Second
 	backoffBase    = 5 * time.Minute
-	backoffCap     = time.Hour
+	backoffCap     = 15 * time.Minute
 	requestTimeout = 8 * time.Second
 )
 

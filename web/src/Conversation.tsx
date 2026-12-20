@@ -280,8 +280,10 @@ export function Conversation(props: {
           <Show when={c.activity().state === 'working'}>
             <div class="chat-working" role="status">
               <span class="spinner" aria-hidden="true" />
-              {t('chat.working', { agent: providerLabel[props.session.provider] })}
-              {c.activity().tool ? ' · ' + c.activity().tool : '…'}
+              <span class="chat-working-text">
+                {t('chat.working', { agent: providerLabel[props.session.provider] })}
+                {c.activity().tool ? ' · ' + c.activity().tool : '…'}
+              </span>
               <Show when={canBg()}>
                 <BackgroundButton onSend={toBackground} />
               </Show>

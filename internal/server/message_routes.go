@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -37,12 +38,17 @@ func registerMessages(mux *http.ServeMux, a *authRoutes, svc *chat.Service) {
 			Images    []string `json:"images"`
 			Model     string   `json:"model"`
 			Effort    string   `json:"effort"`
+			// Sent by the composer as for /chat/send: "Auto" effort, and two fields an edit of
+			// an existing session does not use, accepted so the body is not refused.
+			EffortAuto bool            `json:"effortAuto"`
+			HandoffID  string          `json:"handoffId"`
+			CodeMode   json.RawMessage `json:"codeMode"`
 		}
 		if !readJSON(w, r, &body, 2<<20) {
 			return
 		}
 		id, term, err := svc.Edit(r.Context(), chat.EditRequest{Provider: body.Provider, SessionID: body.SessionID, Cwd: body.Cwd,
-			Anchor: body.AnchorID, Text: body.Text, Images: body.Images, Model: body.Model, Effort: body.Effort})
+			Anchor: body.AnchorID, Text: body.Text, Images: body.Images, Model: body.Model, Effort: body.Effort, EffortAuto: body.EffortAuto})
 		if err != nil {
 			writeError(w, messageErrorStatus(err), err.Error())
 			return

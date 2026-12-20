@@ -194,6 +194,7 @@ export function BackgroundButton(props: { onSend: () => Promise<void> }) {
       classList={{ asked: asked() }}
       disabled={asked()}
       title={t('chattools.bg.action') + ' (Alt+B)'}
+      aria-label={t('chattools.bg.action')}
       onClick={async () => {
         setAsked(true);
         // Past this the command did not move, and it can be asked again.
@@ -202,7 +203,7 @@ export function BackgroundButton(props: { onSend: () => Promise<void> }) {
       }}
     >
       <Icon name="download" size={14} />
-      {asked() ? t('chattools.bg.requested') : t('chattools.bg.action')}
+      <span class="chattools-bg-label">{asked() ? t('chattools.bg.requested') : t('chattools.bg.action')}</span>
     </button>
   );
 }
