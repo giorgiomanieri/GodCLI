@@ -52,6 +52,18 @@ var Tools = []Tool{
 		}, "provider", "message"),
 	},
 	{
+		Name: "local_agent",
+		Description: "Hands a self-contained task to an agent running on an open-weight model on this computer (Strata's agent on the local Strata server: no cloud, no plan limits) and returns its final answer. " +
+			"Use it for bulk work that does not need the strongest model: searching and reading code, summarising files or logs, listing, simple or repetitive edits. " +
+			"It knows nothing of this conversation, so the task must stand alone and say what to return. It is slower than you; it can take minutes. " +
+			"By default it only reads; set write to let it change files inside the folder.",
+		InputSchema: obj(map[string]any{
+			"task":    str("The task, complete in itself, with what the answer must contain."),
+			"project": str("The folder it works in: a project path from list_projects. Left out, the folder this session runs in."),
+			"write":   boolean("Let it create and change files inside the folder. Default false: read only."),
+		}, "task"),
+	},
+	{
 		Name: "create_nested_session",
 		Description: "Creates an autonomous GodCLI session nested under this one and starts it on message. It is a full, independent session the user can open and write to: " +
 			"NOT a subagent, and its result does not come back here. Use it when the user asks for a nested or separate session. " +

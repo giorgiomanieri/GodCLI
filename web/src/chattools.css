@@ -36,3 +36,16 @@
   .chattools-bg { flex-shrink: 0; width: 30px; padding: 0; justify-content: center; margin-left: auto; }
   .chattools-bg-label { display: none; }
 }
+
+/* Local agent rows (MCP tool local_agent) and the Strata server panel. */
+.la-row .agent-badge { margin: 0; }
+.la-body { display: grid; gap: var(--s1, 4px); }
+.la-label { font-size: var(--fs-xs); color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }
+.la-text { margin: 0 0 var(--s2, 8px); white-space: pre-wrap; }
+.sv-panel { display: grid; gap: var(--s2, 8px); margin: var(--s2, 8px) 0; padding: var(--s3, 12px); border: 1px solid var(--border); border-radius: var(--r); }
+.sv-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2, 8px); }
+.sv-state { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--text-2); }
+.sv-state .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
+.sv-row { display: flex; align-items: center; gap: var(--s2, 8px); flex-wrap: wrap; }
+.sv-row .field { min-width: 12rem; }
+.sv-row select { width: 100%; }

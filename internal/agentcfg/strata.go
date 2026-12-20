@@ -129,3 +129,10 @@ func (s *Service) sessionLocal(ctx context.Context, id, model string) bool {
 	var one int
 	return s.DB.QueryRowContext(ctx, "SELECT 1 FROM agentcfg_local WHERE session_id = ?", id).Scan(&one) == nil
 }
+
+// StrataLocal is the running local Strata server as another client needs it: its root URL,
+// key (a placeholder when it has none), the model it serves and its context window.
+func StrataLocal(ctx context.Context) (url, key, model string, context int, err error) {
+	srv, err := strataFind(ctx)
+	return srv.url, srv.key, srv.model, srv.context, err
+}

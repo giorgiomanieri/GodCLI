@@ -6,12 +6,16 @@
   --cursor-soft: #e8eafc;
   --opencode: #8a5a00;
   --opencode-soft: #fbf0dc;
+  --strata: #0b7a63;
+  --strata-soft: #dcf5ee;
 }
 [data-scheme="dark"] {
   --cursor: #9aa6ff;
   --cursor-soft: #1d2142;
   --opencode: #f0c060;
   --opencode-soft: #33280f;
+  --strata: #5fd6b8;
+  --strata-soft: #0f2e27;
 }
 
 .badge.cursor { background: var(--cursor-soft); color: var(--cursor); }
@@ -24,6 +28,11 @@
 .start-card.opencode .start-icon { background: var(--opencode-soft); color: var(--opencode); }
 .dialog-icon.cursor { background: var(--cursor-soft); color: var(--cursor); }
 .dialog-icon.opencode { background: var(--opencode-soft); color: var(--opencode); }
+.badge.strata { background: var(--strata-soft); color: var(--strata); }
+.dot.strata { background: var(--strata); }
+.start-card.strata:hover { border-color: var(--strata); }
+.start-card.strata .start-icon { background: var(--strata-soft); color: var(--strata); }
+.dialog-icon.strata { background: var(--strata-soft); color: var(--strata); }
 
 /* A CLI that is not installed: the card leads to its official page. */
 .start-card.more-missing { border-style: dashed; box-shadow: none; }

@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/giorgiomanieri/godcli/internal/localagent"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -106,6 +107,7 @@ func (m *mcpRoutes) tools() map[string]mcpTool {
 		"list_sessions":         m.listSessions,
 		"open_session":          m.openSession,
 		"create_nested_session": m.createNested,
+		"local_agent":           m.localAgent,
 		"rename_project":        m.renameProject,
 		"archive_project":       m.archiveProject,
 		"archive_sessions":      m.archiveSessions,
@@ -609,4 +611,39 @@ func (m *mcpRoutes) archiveSessions(ctx context.Context, c mcpCaller, args json.
 		results = append(results, r)
 	}
 	return map[string]any{"results": results}, nil
+}
+
+// localAgent runs a task on Strata's agent with the local model (package localagent).
+func (m *mcpRoutes) localAgent(ctx context.Context, c mcpCaller, args json.RawMessage) (any, *mcpError) {
+	var a struct {
+		Task    string `json:"task"`
+		Project string `json:"project"`
+		Write   bool   `json:"write"`
+	}
+	if e := decodeArgs(args, &a); e != nil {
+		return nil, e
+	}
+	task := strings.TrimSpace(a.Task)
+	if task == "" || len(task) > 100_000 {
+		return nil, mcpErr(http.StatusBadRequest, "BAD_TASK", "the task must be 1 to 100,000 characters")
+	}
+	var folder string
+	var e *mcpError
+	if a.Project != "" {
+		if folder, e = m.projectFolder(ctx, a.Project); e != nil {
+			return nil, e
+		}
+	} else if c.known {
+		folder, _, _ = m.sessionInfo(ctx, c.provider, c.sessionID)
+	}
+	if folder == "" || !isDir(folder) {
+		return nil, mcpErr(http.StatusBadRequest, "NO_FOLDER", "give project: this session's folder is not known")
+	}
+	progress, done := localagent.Track(c.provider, c.sessionID, task, localagent.Model(ctx))
+	ans, err := localagent.Run(ctx, folder, task, a.Write, progress)
+	done(err)
+	if err != nil {
+		return nil, mcpErr(http.StatusServiceUnavailable, "LOCAL_AGENT", err.Error())
+	}
+	return map[string]any{"model": localagent.Model(ctx), "folder": folder, "answer": ans}, nil
 }

@@ -1,3 +1,4 @@
+import { canReveal, revealInExplorer } from '@/FileTree';
 import { createEffect, createMemo, createSignal, lazy, on, onCleanup, onMount, Show } from 'solid-js';
 
 import { hasSessions, loadSessions } from '@/catalog';
@@ -39,7 +40,24 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
   });
   const chatPaths = chatPathHandlers(
     () => session().cwd,
-    (p) => openInFiles(p.path, p.line, p.col, props.tabKey),
+    // On this computer a path opens in the system's file manager; from a phone, in the Files view.
+    (p) => {
+      if (!canReveal()) return openInFiles(p.path, p.line, p.col, props.tabKey);
+      const cwd = (session().cwd || '').replace(/[\\/]+$/, '');
+      // Absolute as written; else inside the project, then inside the user's folder.
+      const tries = /^([a-zA-Z]:[\\/]|[\\/]|~)/.test(p.path) ? [p.path] : [cwd && cwd + '/' + p.path, '~/' + p.path].filter(Boolean);
+      void (async () => {
+        for (const abs of tries) {
+          try {
+            await revealInExplorer(abs);
+            return;
+          } catch {
+            /* the next place */
+          }
+        }
+        openInFiles(p.path, p.line, p.col, props.tabKey);
+      })();
+    },
   );
 
   const c = useConversation(session, () => props.active, props.tabKey);

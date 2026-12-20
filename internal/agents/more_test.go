@@ -15,23 +15,30 @@ func TestParseOpenCodeModels(t *testing.T) {
 }
 
 func TestListHasEveryAgent(t *testing.T) {
+	// Strata is found under LOCALAPPDATA: point it at an empty folder.
+	t.Setenv("LOCALAPPDATA", t.TempDir())
+	t.Setenv("STRATA_HARNESS_DIR", "")
 	s := New()
 	s.lookPath = func(string) (string, error) { return "", errors.New("missing") }
 	s.client.Transport = failing{}
 	list := s.List(context.Background())
-	if len(list) != 4 {
+	if len(list) != 5 {
 		t.Fatalf("%d agents", len(list))
 	}
 	for _, a := range list {
 		if a.Installed || a.InstallURL == "" || a.UpdateAvailable {
 			t.Fatalf("%+v", a)
 		}
-		if (a.Provider == "cursor" || a.Provider == "opencode") != a.PerTurn {
+		if (a.Provider == "cursor" || a.Provider == "opencode" || a.Provider == "strata") != a.PerTurn {
 			t.Fatalf("perTurn %+v", a)
 		}
 	}
-	if list[2].Provider != "cursor" || list[2].DefaultModel != "auto" || len(list[3].Models) == 0 {
-		t.Fatalf("models %+v %+v", list[2], list[3])
+	by := map[string]Agent{}
+	for _, a := range list {
+		by[a.Provider] = a
+	}
+	if by["cursor"].DefaultModel != "auto" || len(by["opencode"].Models) == 0 || len(by["strata"].Models) == 0 {
+		t.Fatalf("models %+v", by)
 	}
 }
 

@@ -24,6 +24,9 @@ import (
 // CallTimeout bounds one tool call: open_session may wait for an agent to start.
 const CallTimeout = 60 * time.Second
 
+// LocalAgentTimeout bounds local_agent: a task on a local model can take many minutes.
+const LocalAgentTimeout = 31 * time.Minute
+
 // Protocol versions spoken, newest first.
 var protocolVersions = []string{"2025-06-18", "2025-03-26", "2024-11-05"}
 
@@ -104,7 +107,7 @@ func Main() {
 func (s *Server) Serve(ctx context.Context, in io.Reader, out io.Writer) error {
 	s.out = out
 	if s.Client == nil {
-		s.Client = &http.Client{Timeout: CallTimeout}
+		s.Client = &http.Client{} // each call has its own deadline (see call)
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -238,7 +241,11 @@ func (s *Server) call(ctx context.Context, tool string, args json.RawMessage) To
 	if err != nil {
 		return failed("invalid arguments")
 	}
-	ctx, cancel := context.WithTimeout(ctx, CallTimeout)
+	limit := CallTimeout
+	if tool == "local_agent" {
+		limit = LocalAgentTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.URL+"/api/hooks/mcp/"+tool, bytes.NewReader(body))
 	if err != nil {

@@ -11,6 +11,7 @@ import (
 	"github.com/giorgiomanieri/godcli/internal/cursor"
 	"github.com/giorgiomanieri/godcli/internal/mcpsessions"
 	"github.com/giorgiomanieri/godcli/internal/opencode"
+	"github.com/giorgiomanieri/godcli/internal/strata"
 )
 
 // registerMore registers the routes of the providers block (Cursor, OpenCode,
@@ -18,6 +19,7 @@ import (
 func registerMore(mux *http.ServeMux, a *authRoutes, d Deps) {
 	registerSessionsMCP(mux, a, d)
 	registerPlugins(mux, a, d)
+	registerStrata(mux, a)
 	if d.DataDir == "" || d.Chat == nil || d.Catalog == nil {
 		return
 	}
@@ -47,6 +49,7 @@ func startProviders(d Deps) {
 	oc := opencode.New(opencode.DefaultDBPath(home), d.DB, d.Catalog)
 	d.Chat.RegisterProvider(cursor.Name, cur)
 	d.Chat.RegisterProvider(opencode.Name, oc)
+	d.Chat.RegisterProvider(strata.Name, strata.New(d.Catalog))
 	if d.Ctx != nil {
 		go cur.Run(d.Ctx, 20*time.Second)
 		go oc.Run(d.Ctx, 20*time.Second)

@@ -159,7 +159,7 @@ func TestStdioServer(t *testing.T) {
 	}
 	c.send(`{"jsonrpc":"2.0","id":3,"method":"tools/list"}`)
 	res, _ = c.read()["result"].(map[string]any)
-	if list, _ := res["tools"].([]any); len(list) != len(Tools) || len(Tools) != 8 {
+	if list, _ := res["tools"].([]any); len(list) != len(Tools) || len(Tools) != 9 {
 		t.Fatalf("tools/list: %v", res)
 	}
 	c.send(`{"jsonrpc":"2.0","id":4,"method":"resources/list"}`)

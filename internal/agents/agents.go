@@ -5,6 +5,7 @@ package agents
 import (
 	"context"
 	"encoding/json"
+	"github.com/giorgiomanieri/godcli/internal/localagent"
 	"net/http"
 	"os"
 	"os/exec"
@@ -41,7 +42,7 @@ type Agent struct {
 }
 
 // Providers are the agents GodCLI knows, in the order the interface shows them.
-var Providers = []string{"claude", "codex", "cursor", "opencode"}
+var Providers = []string{"claude", "codex", "strata", "cursor", "opencode"}
 
 // binaries are the programs the agents are installed as.
 var binaries = map[string]string{"claude": "claude", "codex": "codex", "cursor": "cursor-agent", "opencode": "opencode"}
@@ -51,6 +52,7 @@ var installURLs = map[string]string{
 	"codex":    "https://developers.openai.com/codex/cli",
 	"cursor":   "https://cursor.com/cli",
 	"opencode": "https://opencode.ai/docs",
+	"strata":   "https://github.com/niko1221/strata/releases/latest",
 }
 
 var claudeEfforts = []string{"low", "medium", "high", "xhigh", "max"}
@@ -66,8 +68,6 @@ var claudeModels = []Model{
 	{ID: "claude-opus-5-5", Label: "Opus 5.5", Efforts: claudeEfforts},
 	{ID: "claude-sonnet-5-5", Label: "Sonnet 5.5", Efforts: claudeEfforts},
 	{ID: "claude-haiku-5-5", Label: "Haiku 5.5", Efforts: []string{}},
-	// A local model (Qwen, DeepSeek...) served by Strata: GodCLI asks the server which one.
-	{ID: "strata", Label: "Locale (Strata)", Efforts: []string{}},
 }
 
 // npm packages the CLIs are published as, for the latest version.
@@ -122,7 +122,7 @@ func (s *Service) List(ctx context.Context) []Agent {
 }
 
 func (s *Service) agent(ctx context.Context, provider string) Agent {
-	a := Agent{Provider: provider, InstallURL: installURLs[provider], PerTurn: provider == "cursor" || provider == "opencode"}
+	a := Agent{Provider: provider, InstallURL: installURLs[provider], PerTurn: provider == "cursor" || provider == "opencode" || provider == "strata"}
 	a.Version = s.installedVersion(ctx, provider)
 	a.Installed = a.Version != ""
 	if packages[provider] != "" {
@@ -139,6 +139,9 @@ func (s *Service) agent(ctx context.Context, provider string) Agent {
 		a.Models, a.DefaultModel = cursorModels, "auto"
 	case "opencode":
 		a.Models, a.DefaultModel = s.openCodeList(ctx, a.Installed)
+	case "strata":
+		// The model is the one the local Strata server has loaded (Settings, Agents, Strata).
+		a.Models = []Model{{ID: "", Label: "Modello locale", Efforts: []string{}}}
 	}
 	return a
 }
@@ -160,7 +163,9 @@ func (s *Service) installedVersion(ctx context.Context, provider string) string 
 		return c.value
 	}
 	v := ""
-	if path, err := s.lookPath(binaries[provider]); err == nil {
+	if provider == "strata" {
+		v = localagent.Version()
+	} else if path, err := s.lookPath(binaries[provider]); err == nil {
 		ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 		defer cancel()
 		cmd := exec.CommandContext(ctx, path, "--version")
