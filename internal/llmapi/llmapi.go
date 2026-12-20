@@ -4,6 +4,7 @@
 package llmapi
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -424,25 +425,159 @@ func toAPI(msgs []Message) []apiMessage {
 // Message is the agent loop's message type.
 type Message = ollama.Message
 
-// Next asks the model for its next message.
+// Next asks the model for its next message. The answer is streamed: a long reasoning keeps
+// the connection busy, where a silent request is cut by the server or a proxy. A dropped
+// connection before any text is retried.
 func (b *Backend) Next(ctx context.Context, msgs []Message, tools []map[string]any) (Message, error) {
-	body := map[string]any{"model": b.model, "messages": toAPI(msgs), "stream": false}
+	body := map[string]any{"model": b.model, "messages": toAPI(msgs), "stream": true}
 	if len(tools) > 0 {
 		body["tools"] = tools
 	}
-	var r struct {
-		Choices []struct {
-			Message      apiMessage `json:"message"`
-			FinishReason string     `json:"finish_reason"`
-		} `json:"choices"`
+	var lastErr error
+	for attempt := 0; attempt < 3; attempt++ {
+		if attempt > 0 {
+			select {
+			case <-ctx.Done():
+				return Message{}, ctx.Err()
+			case <-time.After(time.Duration(attempt) * 3 * time.Second):
+			}
+		}
+		m, retry, err := b.stream(ctx, body)
+		if err == nil {
+			return m, nil
+		}
+		lastErr = err
+		if !retry || ctx.Err() != nil {
+			break
+		}
 	}
-	if err := b.ep.do(ctx, http.MethodPost, "/chat/completions", body, &r); err != nil {
-		return Message{}, err
+	return Message{}, lastErr
+}
+
+type streamCall struct {
+	Index    int    `json:"index"`
+	ID       string `json:"id"`
+	Function struct {
+		Name      string `json:"name"`
+		Arguments string `json:"arguments"`
+	} `json:"function"`
+}
+
+// stream runs one request; retry says whether it failed on the network, with nothing received.
+func (b *Backend) stream(ctx context.Context, body map[string]any) (Message, bool, error) {
+	raw, _ := json.Marshal(body)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, b.ep.BaseURL+"/chat/completions", bytes.NewReader(raw))
+	if err != nil {
+		return Message{}, false, err
 	}
-	if len(r.Choices) == 0 {
-		return Message{}, fmt.Errorf("%s: the answer has no message", b.ep.Name)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "text/event-stream")
+	if k := b.ep.key(); k != "" {
+		req.Header.Set("Authorization", "Bearer "+k)
 	}
-	am := r.Choices[0].Message
+	res, err := streamClient.Do(req)
+	if err != nil {
+		return Message{}, true, fmt.Errorf("%s does not answer: %w", b.ep.Name, err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode >= 300 {
+		data, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+		retry := res.StatusCode == 429 || res.StatusCode >= 500
+		return Message{}, retry, apiError(b.ep.Name, res.StatusCode, data)
+	}
+	// A server that ignores stream answers with one JSON object.
+	if !strings.Contains(res.Header.Get("Content-Type"), "event-stream") {
+		data, _ := io.ReadAll(io.LimitReader(res.Body, 64<<20))
+		var r struct {
+			Choices []struct {
+				Message apiMessage `json:"message"`
+			} `json:"choices"`
+		}
+		if err := json.Unmarshal(data, &r); err != nil || len(r.Choices) == 0 {
+			return Message{}, false, fmt.Errorf("%s: unreadable answer", b.ep.Name)
+		}
+		return fromAPI(r.Choices[0].Message), false, nil
+	}
+	var content, reasoning strings.Builder
+	var calls []*streamCall
+	got := false
+	sc := bufio.NewScanner(res.Body)
+	sc.Buffer(make([]byte, 64<<10), 16<<20)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if !strings.HasPrefix(line, "data:") {
+			continue
+		}
+		data := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
+		if data == "[DONE]" {
+			break
+		}
+		var chunk struct {
+			Choices []struct {
+				Delta struct {
+					Content          string       `json:"content"`
+					ReasoningContent string       `json:"reasoning_content"`
+					Reasoning        string       `json:"reasoning"`
+					ToolCalls        []streamCall `json:"tool_calls"`
+				} `json:"delta"`
+			} `json:"choices"`
+			Error json.RawMessage `json:"error"`
+		}
+		if json.Unmarshal([]byte(data), &chunk) != nil {
+			continue
+		}
+		if len(chunk.Error) > 0 && string(chunk.Error) != "null" {
+			return Message{}, false, apiError(b.ep.Name, 200, []byte(`{"error":`+string(chunk.Error)+`}`))
+		}
+		for _, c := range chunk.Choices {
+			got = true
+			d := c.Delta
+			content.WriteString(d.Content)
+			reasoning.WriteString(d.ReasoningContent)
+			reasoning.WriteString(d.Reasoning)
+			for _, tc := range d.ToolCalls {
+				for len(calls) <= tc.Index {
+					calls = append(calls, &streamCall{})
+				}
+				cur := calls[tc.Index]
+				if tc.ID != "" {
+					cur.ID = tc.ID
+				}
+				cur.Function.Name += tc.Function.Name
+				cur.Function.Arguments += tc.Function.Arguments
+			}
+		}
+	}
+	if err := sc.Err(); err != nil {
+		return Message{}, !got, fmt.Errorf("%s: the answer broke off: %w", b.ep.Name, err)
+	}
+	if !got {
+		return Message{}, true, fmt.Errorf("%s: empty answer", b.ep.Name)
+	}
+	am := apiMessage{ReasoningContent: reasoning.String()}
+	text := content.String()
+	am.Content = &text
+	for _, c := range calls {
+		if c.Function.Name == "" {
+			continue
+		}
+		var ac apiCall
+		ac.ID, ac.Type, ac.Function.Name, ac.Function.Arguments = c.ID, "function", c.Function.Name, c.Function.Arguments
+		am.ToolCalls = append(am.ToolCalls, ac)
+	}
+	return fromAPI(am), false, nil
+}
+
+// streamClient has no overall timeout (a turn's context bounds it), only one for the headers.
+var streamClient = &http.Client{Transport: &http.Transport{
+	Proxy:                 http.ProxyFromEnvironment,
+	ResponseHeaderTimeout: 10 * time.Minute,
+	IdleConnTimeout:       30 * time.Second,
+	ForceAttemptHTTP2:     true,
+}}
+
+// fromAPI turns an API message into the loop's.
+func fromAPI(am apiMessage) Message {
 	m := Message{Role: "assistant", Thinking: am.ReasoningContent}
 	if m.Thinking == "" {
 		m.Thinking = am.Reasoning
@@ -460,5 +595,26 @@ func (b *Backend) Next(ctx context.Context, msgs []Message, tools []map[string]a
 		tc.Function.Arguments = json.RawMessage(args)
 		m.ToolCalls = append(m.ToolCalls, tc)
 	}
-	return m, nil
+	return m
+}
+
+// apiError reads an API error body.
+func apiError(name string, status int, raw []byte) error {
+	var r struct {
+		Error json.RawMessage `json:"error"`
+	}
+	msg := strings.TrimSpace(string(raw))
+	if json.Unmarshal(raw, &r) == nil && len(r.Error) > 0 {
+		var str string
+		var o struct{ Message string }
+		if json.Unmarshal(r.Error, &str) == nil {
+			msg = str
+		} else if json.Unmarshal(r.Error, &o) == nil && o.Message != "" {
+			msg = o.Message
+		}
+	}
+	if len(msg) > 600 {
+		msg = msg[:600] + "…"
+	}
+	return fmt.Errorf("%s: %s (HTTP %d)", name, msg, status)
 }

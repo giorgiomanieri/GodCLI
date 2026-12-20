@@ -11,7 +11,6 @@ import { openExternal } from '@/remote';
 import { PanelFrame, ProviderBadge } from '@/ui';
 
 const AgentConfig = lazy(() => import('@/AgentConfig').then((m) => ({ default: m.AgentConfig })));
-const StrataServerPanel = lazy(() => import('@/LocalAgentUI').then((m) => ({ default: m.StrataServerPanel })));
 const ApiPanel = lazy(() => import('@/LocalAgentUI').then((m) => ({ default: m.ApiPanel })));
 const OllamaPanel = lazy(() => import('@/LocalAgentUI').then((m) => ({ default: m.OllamaPanel })));
 const TerminalView = lazy(() => import('@/TerminalView').then((m) => ({ default: m.TerminalView })));
@@ -47,9 +46,6 @@ function AgentCard(props: { agent: AgentInfo; updating: boolean; onUpdate: () =>
         </Show>
       </header>
       {props.children}
-      <Show when={a().provider === 'strata' && a().installed}>
-        <StrataServerPanel />
-      </Show>
       <Show when={a().provider === 'ollama'}>
         <OllamaPanel />
       </Show>

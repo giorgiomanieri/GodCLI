@@ -18,7 +18,7 @@ import (
 )
 
 // Provider runs Ollama chat turns with GodCLI's agent loop and keeps their transcripts:
-// the chat messages as a mirror (like Strata's), the model's own history beside it.
+// the chat messages as a mirror, the model's own history beside it.
 type Provider struct {
 	cat *catalog.Catalog
 	mu  sync.Mutex
@@ -180,7 +180,7 @@ func (p *Provider) RunTurn(ctx context.Context, t chat.Turn, ev chat.TurnEvents)
 		msgs = append(msgs, m)
 	}
 	add(transcript.Message{Kind: transcript.KindText, Role: "user", Content: t.Text})
-	// The prompt is on disk before the session is announced (see Strata).
+	// The prompt is on disk before the session is announced: the chat loads it at once.
 	p.save(ctx, id, t.Cwd, model, msgs, nil)
 	if t.SessionID == "" {
 		ev.Started(id)

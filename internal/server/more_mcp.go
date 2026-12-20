@@ -618,7 +618,7 @@ func (m *mcpRoutes) archiveSessions(ctx context.Context, c mcpCaller, args json.
 	return map[string]any{"results": results}, nil
 }
 
-// localAgent runs a task on Strata's agent with the local model (package localagent).
+// localAgent runs a task with GodCLI's agent loop on an Ollama model or an API model.
 func (m *mcpRoutes) localAgent(ctx context.Context, c mcpCaller, args json.RawMessage) (any, *mcpError) {
 	var a struct {
 		Task    string   `json:"task"`
@@ -676,15 +676,13 @@ func (m *mcpRoutes) localAgent(ctx context.Context, c mcpCaller, args json.RawMe
 	}
 	engine := a.Engine
 	if engine == "" {
-		engine = "strata"
-		if localagent.Model(ctx) == "" && ollama.Exe() != "" {
-			engine = "ollama"
+		engine = "ollama"
+		if ollama.Exe() == "" && len(llmapi.Models()) > 0 {
+			engine = "api"
 		}
 	}
 	var model string
 	switch engine {
-	case "strata":
-		model = localagent.Model(ctx)
 	case "ollama":
 		if err := ollama.Start(ctx); err != nil {
 			return nil, mcpErr(http.StatusServiceUnavailable, "LOCAL_AGENT", err.Error())
@@ -705,7 +703,7 @@ func (m *mcpRoutes) localAgent(ctx context.Context, c mcpCaller, args json.RawMe
 			}
 		}
 	default:
-		return nil, mcpErr(http.StatusBadRequest, "BAD_ENGINE", "engine is strata, ollama or api")
+		return nil, mcpErr(http.StatusBadRequest, "BAD_ENGINE", "engine is ollama or api")
 	}
 	var backend ollama.Backend
 	if engine == "api" {
@@ -715,13 +713,7 @@ func (m *mcpRoutes) localAgent(ctx context.Context, c mcpCaller, args json.RawMe
 		}
 	}
 	progress, done := localagent.Track(c.provider, c.sessionID, task, model)
-	var ans string
-	var err error
-	if engine == "ollama" || engine == "api" {
-		ans, _, err = ollama.Run(ctx, ollama.Options{Dir: folder, Model: model, Backend: backend, Write: a.Write, Servers: servers, Task: task, Emit: progress})
-	} else {
-		ans, err = localagent.Run(ctx, folder, task, a.Write, servers, progress)
-	}
+	ans, _, err := ollama.Run(ctx, ollama.Options{Dir: folder, Model: model, Backend: backend, Write: a.Write, Servers: servers, Task: task, Emit: progress})
 	done(err)
 	if err != nil {
 		return nil, mcpErr(http.StatusServiceUnavailable, "LOCAL_AGENT", err.Error())

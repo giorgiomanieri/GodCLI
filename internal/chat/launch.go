@@ -33,9 +33,6 @@ type Launch struct {
 	SettingsEnv map[string]string
 	// CodexHome is where a new Codex session writes its rollout ("" = the default).
 	CodexHome string
-	// Local is true when the session runs on a local model: no --model goes to the CLI,
-	// the model comes from SettingsEnv.
-	Local bool
 	// Err stops the start, with what to tell the person.
 	Err error
 }

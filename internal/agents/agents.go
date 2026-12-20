@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/giorgiomanieri/godcli/internal/llmapi"
-	"github.com/giorgiomanieri/godcli/internal/localagent"
 	"github.com/giorgiomanieri/godcli/internal/ollama"
 	"net/http"
 	"os"
@@ -45,7 +44,7 @@ type Agent struct {
 }
 
 // Providers are the agents GodCLI knows, in the order the interface shows them.
-var Providers = []string{"claude", "codex", "strata", "ollama", "api", "cursor", "opencode"}
+var Providers = []string{"claude", "codex", "ollama", "api", "cursor", "opencode"}
 
 // binaries are the programs the agents are installed as.
 var binaries = map[string]string{"claude": "claude", "codex": "codex", "cursor": "cursor-agent", "opencode": "opencode"}
@@ -55,7 +54,6 @@ var installURLs = map[string]string{
 	"codex":    "https://developers.openai.com/codex/cli",
 	"cursor":   "https://cursor.com/cli",
 	"opencode": "https://opencode.ai/docs",
-	"strata":   "https://github.com/niko1221/strata/releases/latest",
 	"ollama":   "https://ollama.com/download",
 	"api":      "https://api-docs.deepseek.com",
 }
@@ -124,7 +122,7 @@ func (s *Service) List(ctx context.Context) []Agent {
 }
 
 func (s *Service) agent(ctx context.Context, provider string) Agent {
-	a := Agent{Provider: provider, InstallURL: installURLs[provider], PerTurn: provider == "cursor" || provider == "opencode" || provider == "strata" || provider == "ollama" || provider == "api"}
+	a := Agent{Provider: provider, InstallURL: installURLs[provider], PerTurn: provider == "cursor" || provider == "opencode" || provider == "ollama" || provider == "api"}
 	a.Version = s.installedVersion(ctx, provider)
 	a.Installed = a.Version != ""
 	if packages[provider] != "" {
@@ -151,8 +149,6 @@ func (s *Service) agent(ctx context.Context, provider string) Agent {
 			a.Models = []Model{}
 		}
 		a.DefaultModel, _ = llmapi.DefaultModel()
-	case "strata":
-		a.Models = strataModels()
 	}
 	return a
 }
@@ -175,23 +171,6 @@ func ollamaModels(ctx context.Context) ([]Model, string) {
 	}
 	def, _ := ollama.DefaultModel(ctx)
 	return out, def
-}
-
-// strataModels: the model the local server has loaded, then each configuration Strata saved
-// (picking one loads it before the turn).
-func strataModels() []Model {
-	models := []Model{{ID: "", Label: "Modello caricato", Efforts: []string{}}}
-	for _, p := range localagent.Profiles() {
-		label := p.Model
-		if label == "" {
-			label = p.ID
-		}
-		if p.Context > 0 {
-			label += fmt.Sprintf(" · %dK", p.Context/1024)
-		}
-		models = append(models, Model{ID: p.ID, Label: label, Efforts: []string{}})
-	}
-	return models
 }
 
 // ForgetVersion drops the cached version after an update.
@@ -217,8 +196,6 @@ func (s *Service) installedVersion(ctx context.Context, provider string) string 
 		}
 	} else if provider == "ollama" {
 		v = ollama.Version(ctx)
-	} else if provider == "strata" {
-		v = localagent.Version()
 	} else if path, err := s.lookPath(binaries[provider]); err == nil {
 		ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 		defer cancel()

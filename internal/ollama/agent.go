@@ -55,7 +55,7 @@ type Options struct {
 	// History are the earlier messages of the session (nil for a new one).
 	History []Message
 	Task    string
-	// Emit gets each step, as the Strata Harness writes them (thinking, tool_call, tool_result, text).
+	// Emit gets each step (thinking, tool_call, tool_result, text, final).
 	Emit func(localagent.Event)
 	// Backend is the model to ask; nil is Model on the local Ollama.
 	Backend Backend
@@ -397,6 +397,10 @@ func Run(ctx context.Context, o Options) (string, []Message, error) {
 		}
 		if len(lent) > 0 {
 			extra += " Hai anche gli strumenti dei server MCP " + strings.Join(lent, ", ") + " (mcp__<server>__<strumento>): per ciò che riguarda quei programmi usa quelli, non i tuoi strumenti per i file."
+		}
+		if o.Model != "" {
+			// Models trained on other models' answers often name the wrong one: say which runs.
+			extra += " Il modello che sta rispondendo è " + o.Model + ", eseguito tramite GodCLI: se ti chiedono chi sei, rispondi con questo nome."
 		}
 		msgs = append(msgs, Message{Role: "system", Content: fmt.Sprintf(systemPrompt, o.Dir, runtime.GOOS, extra)})
 	}

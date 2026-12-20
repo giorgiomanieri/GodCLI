@@ -37,7 +37,7 @@
   .chattools-bg-label { display: none; }
 }
 
-/* Local agent rows (MCP tool local_agent) and the Strata server panel. */
+/* Local agent rows (MCP tool local_agent) and the Ollama and API panels. */
 .la-row .agent-badge { margin: 0; }
 .la-body { display: grid; gap: var(--s1, 4px); }
 .la-label { font-size: var(--fs-xs); color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }
