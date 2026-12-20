@@ -14,15 +14,9 @@ type updateRoutes struct {
 }
 
 func (u *updateRoutes) register(mux *http.ServeMux) {
-	local := func(h http.HandlerFunc) http.Handler {
-		return u.auth.RequireUser(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if fromTunnel(r) {
-				w.WriteHeader(http.StatusNotFound)
-				return
-			}
-			h(w, r)
-		}))
-	}
+	// A phone may update too: only a release signed with GodCLI's key installs, and a
+	// version that does not come up is replaced by the previous one (update.Watch).
+	local := func(h http.HandlerFunc) http.Handler { return u.auth.RequireUser(h) }
 	mux.Handle("GET /api/update", local(func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, u.svc.Status()) }))
 	mux.Handle("POST /api/update/check", local(func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, u.svc.Check(r.Context())) }))
 	mux.Handle("POST /api/update/restart", local(func(w http.ResponseWriter, r *http.Request) {

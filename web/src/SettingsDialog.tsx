@@ -35,6 +35,7 @@ import {
   type UiFont,
 } from '@/settings';
 import { Modal } from '@/ui';
+import { restartForUpdate } from '@/UpdateNotice';
 
 const REPO_URL = 'https://github.com/giorgiomanieri/GodCLI';
 const LICENSE_URL = REPO_URL + '/blob/main/LICENSE';
@@ -465,7 +466,7 @@ function AboutPane() {
   const restart = async () => {
     setRestarting(true);
     try {
-      await api('/update/restart', { method: 'POST' });
+      await restartForUpdate();
     } catch {
       setRestarting(false);
     }

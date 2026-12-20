@@ -40,6 +40,16 @@ import (
 	"github.com/giorgiomanieri/godcli/web"
 )
 
+// afterRun is what is left to do once run has let go of everything: watching
+// that the new version started by an update comes up.
+var afterRun func()
+
+// justUpdated is true when an update (or going back from one) started this process. The
+// variable that says so is not passed on to the CLIs and terminals GodCLI starts.
+var justUpdated = os.Getenv("GODCLI_UPDATED") == "1"
+
+func init() { _ = os.Unsetenv("GODCLI_UPDATED") }
+
 // version is set by the release build (-ldflags "-X main.version=1.2.3");
 // "dev" builds do not update themselves.
 var version = "dev"
@@ -72,6 +82,9 @@ func main() {
 		err = uninstallCmd()
 	default:
 		err = run(*serverOnly, *hidden)
+		if afterRun != nil {
+			afterRun()
+		}
 	}
 	if err != nil {
 		slog.Error("godcli stopped", "error", err)
@@ -139,7 +152,7 @@ func run(serverOnly, hidden bool) error {
 	if window {
 		// One GodCLI at a time: a second start brings the first one to the front.
 		var wait time.Duration
-		if os.Getenv("GODCLI_UPDATED") == "1" {
+		if justUpdated {
 			wait = 20 * time.Second // the previous version is closing
 		}
 		first, release := claimInstance(cfg.DataDir, wait)
@@ -171,7 +184,7 @@ func run(serverOnly, hidden bool) error {
 	var relaunchMu sync.Mutex
 	relaunchExe := ""
 	updater := update.New(version, cfg.DataDir)
-	updater.Cleanup()
+	updater.Cleanup(justUpdated)
 	listener, err := listen(cfg.Addr)
 	if err != nil {
 		return err
@@ -279,6 +292,18 @@ func run(serverOnly, hidden bool) error {
 	go chatSvc.Run(ctx)
 	errs := make(chan error, 1)
 	go func() { errs <- srv.Serve(listener) }()
+	if justUpdated {
+		// Up after an update: the previous version, waiting to go back, can close.
+		go func() {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(3 * time.Second):
+			}
+			updater.MarkStarted()
+			updater.CleanupLater(ctx)
+		}()
+	}
 
 	var app *desktopApp
 	if window {
@@ -330,8 +355,16 @@ func run(serverOnly, hidden bool) error {
 		}
 	case restarting.Load():
 		// The new version starts once this one has let go of the port.
-		if rerr := updater.Restart(restartArgs(app)); rerr != nil {
+		args := restartArgs(app)
+		if cmd, rerr := updater.Restart(args); rerr != nil {
 			slog.Error("update failed", "error", rerr)
+		} else {
+			// This process waits, without port or window, until the new version is up; else it goes back.
+			afterRun = func() {
+				if werr := updater.Watch(cmd, 90*time.Second, args); werr != nil {
+					slog.Error("previous version not restored", "error", werr)
+				}
+			}
 		}
 	case updater.Status().State == "ready":
 		// Closed with an update waiting: the next start is the new version.
@@ -347,7 +380,7 @@ func run(serverOnly, hidden bool) error {
 func listen(addr string) (net.Listener, error) {
 	var err error
 	tries := 1
-	if os.Getenv("GODCLI_UPDATED") == "1" {
+	if justUpdated {
 		tries = 40
 	}
 	for range tries {

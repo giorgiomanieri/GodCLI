@@ -492,7 +492,7 @@ textarea.input { resize: vertical; line-height: 1.45; }
 
 /* Dock: banners, the pinned request and the composer */
 .dock { position: relative; flex: none; padding: var(--s2) 0 var(--s4); }
-.dock-column { display: grid; gap: var(--s2); }
+.dock-column { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
 .jump { position: absolute; top: -44px; left: 50%; transform: translateX(-50%); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-2); box-shadow: var(--shadow); animation: fade .15s ease-out; }
 .jump:hover { color: var(--text); background: var(--surface-2); }
 

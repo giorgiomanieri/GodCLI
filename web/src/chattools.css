@@ -24,8 +24,8 @@
 .chattools-bg.asked { color: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
 
 /* The background tasks still running, over the composer (opaque: a blur blanked the chat on some screens). */
-.chattools-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); padding: var(--s1) var(--s3); border: 1px solid var(--border); border-radius: var(--r); background: var(--surface-2); font-size: var(--fs-xs); color: var(--text-2); }
+.chattools-strip { min-width: 0; max-width: 100%; overflow: hidden; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); padding: var(--s1) var(--s3); border: 1px solid var(--border); border-radius: var(--r); background: var(--surface-2); font-size: var(--fs-xs); color: var(--text-2); }
 .chattools-strip-title { font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }
-.chattools-task { display: inline-flex; align-items: center; gap: var(--s1); min-width: 0; max-width: 100%; }
+.chattools-task { display: inline-flex; align-items: center; gap: var(--s1); min-width: 0; max-width: 100%; flex: 0 1 auto; }
 .chattools-task-kind { color: var(--text-3); }
-.chattools-task-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chattools-task-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
