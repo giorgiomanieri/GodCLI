@@ -14,15 +14,30 @@ type UpdateStatus = {
   enabled: boolean;
 };
 
-/** Only the window on this computer updates GodCLI; a phone never sees this. */
-const local = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
+/**
+ * Restarts GodCLI into the downloaded version, then waits for it to answer again (the phone's
+ * tunnel comes back with it) and reloads the page. Rejects when the restart was refused.
+ */
+export async function restartForUpdate(): Promise<void> {
+  const before = await api<UpdateStatus>('/update').catch(() => undefined);
+  await api('/update/restart', { method: 'POST' });
+  const until = Date.now() + 3 * 60_000;
+  await new Promise((r) => setTimeout(r, 4000));
+  while (Date.now() < until) {
+    const now = await api<UpdateStatus>('/update').catch(() => undefined);
+    // A new version, or the previous one back after a failed start: either way GodCLI is up.
+    if (now && (now.current !== before?.current || now.state !== 'ready')) break;
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+  location.reload();
+}
 
 /** A new version downloaded and verified: one click restarts GodCLI into it (closing it installs it too). */
 export function UpdateNotice() {
   const [status, setStatus] = createSignal<UpdateStatus>();
   const [restarting, setRestarting] = createSignal(false);
   const load = () => {
-    if (local) void api<UpdateStatus>('/update').then(setStatus).catch(() => undefined);
+    void api<UpdateStatus>('/update').then(setStatus).catch(() => undefined);
   };
   onMount(() => {
     const first = setTimeout(load, 20_000);
@@ -35,7 +50,7 @@ export function UpdateNotice() {
   const restart = async () => {
     setRestarting(true);
     try {
-      await api('/update/restart', { method: 'POST' });
+      await restartForUpdate();
     } catch {
       setRestarting(false);
     }

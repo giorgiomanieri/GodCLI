@@ -38,7 +38,18 @@ export const canBackground = (provider: Provider, running: boolean, state: strin
 export const sendToBackground = (provider: Provider, sessionId: string) =>
   api<{ ok: boolean }>('/chat/background', { method: 'POST', json: { provider, sessionId } });
 
-export type BackgroundTask = { id: string; kind: 'shell' | 'agent'; label: string };
+export type BackgroundTask = { id: string; kind: 'shell' | 'agent'; label: string; full: string };
+
+/** A command in a few words: the steps that only change folder go, the program keeps its name without the path. */
+export function shortCommand(cmd: string): string {
+  const steps = cmd.split(/\s*(?:&&|\|\||;|\n)\s*/).filter((x) => x.trim() && !/^\s*(cd|pushd|set|export)\s/.test(x));
+  const words = (steps[0] ?? cmd).trim().match(/"[^"]*"|'[^']*'|\S+/g) ?? [];
+  const [first, second] = words;
+  if (!first) return cmd.trim();
+  const prog = first.replace(/^["']|["']$/g, '').split(/[\\/]/).pop() || first;
+  const next = second && !/^-/.test(second) && !/[\\/"']/.test(second) ? ' ' + second : '';
+  return prog + next;
+}
 
 const launchedId = /(?:with ID|agentId|task[_ ]?id)\s*[:=]\s*([A-Za-z0-9_-]+)/i;
 
@@ -67,8 +78,10 @@ export function backgroundTasks(messages: Message[]): BackgroundTask[] {
     const id = launchedId.exec(result)?.[1];
     if (!id) continue;
     const agent = m.toolName === 'Agent' || m.toolName === 'Task';
-    const label = String(input.description ?? input.command ?? input.prompt ?? m.toolName).replace(/\s+/g, ' ').trim();
-    open.set(id, { id, kind: agent ? 'agent' : 'shell', label: label.length > 80 ? label.slice(0, 79) + '…' : label });
+    const full = String(input.command ?? input.prompt ?? input.description ?? m.toolName).replace(/\s+/g, ' ').trim();
+    const desc = typeof input.description === 'string' ? input.description.trim() : '';
+    const label = desc || (typeof input.command === 'string' ? shortCommand(input.command) : full);
+    open.set(id, { id, kind: agent ? 'agent' : 'shell', label: label.length > 48 ? label.slice(0, 47) + '…' : label, full });
   }
   return [...open.values()];
 }

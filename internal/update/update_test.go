@@ -8,8 +8,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestNewer(t *testing.T) {
@@ -78,8 +80,50 @@ func TestCheckRefusesOtherHostsAndInstalls(t *testing.T) {
 	if b, _ := os.ReadFile(s.exe + ".old"); string(b) != "old" {
 		t.Fatal("old not kept")
 	}
-	s.Cleanup()
+	s.Cleanup(false)
 	if _, err := os.Stat(s.exe + ".old"); err == nil {
 		t.Fatal("old not removed")
+	}
+}
+
+// A new version that closes without saying it is up is replaced by the previous one.
+func TestWatchGoesBack(t *testing.T) {
+	dir := t.TempDir()
+	s := New("1.0.0", dir)
+	s.exe = filepath.Join(dir, "godcli.exe")
+	os.WriteFile(s.exe, []byte("new"), 0o755)
+	os.WriteFile(s.exe+".old", []byte("old"), 0o755)
+	s.status.Latest = "1.1.0"
+	cmd := exec.Command("go", "version")
+	if err := cmd.Start(); err != nil {
+		t.Skip(err)
+	}
+	// The previous one cannot start here (its bytes are not a program): what counts is the swap.
+	_ = s.Watch(cmd, 5*time.Second, nil)
+	if b, _ := os.ReadFile(s.exe); string(b) != "old" {
+		t.Fatalf("not restored: %q", b)
+	}
+	if b, _ := os.ReadFile(s.failedFile()); string(b) != "1.1.0" {
+		t.Fatalf("failed version not kept: %q", b)
+	}
+}
+
+// A new version that says it is up stays.
+func TestWatchKeepsStarted(t *testing.T) {
+	dir := t.TempDir()
+	s := New("1.1.0", dir)
+	s.exe = filepath.Join(dir, "godcli.exe")
+	os.WriteFile(s.exe, []byte("new"), 0o755)
+	os.WriteFile(s.exe+".old", []byte("old"), 0o755)
+	s.MarkStarted()
+	cmd := exec.Command("go", "version")
+	if err := cmd.Start(); err != nil {
+		t.Skip(err)
+	}
+	if err := s.Watch(cmd, 5*time.Second, nil); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(s.exe); string(b) != "new" {
+		t.Fatal("went back although it started")
 	}
 }

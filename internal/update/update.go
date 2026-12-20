@@ -191,6 +191,10 @@ func (s *Service) check(ctx context.Context) error {
 		s.set(func(st *Status) { st.Latest = strings.TrimPrefix(r.Tag, "v") })
 		return nil
 	}
+	if failed, _ := os.ReadFile(s.failedFile()); strings.TrimSpace(string(failed)) == strings.TrimPrefix(r.Tag, "v") {
+		s.set(func(st *Status) { st.Latest = strings.TrimPrefix(r.Tag, "v") })
+		return fmt.Errorf("version %s did not start, so GodCLI went back to %s", strings.TrimPrefix(r.Tag, "v"), s.current)
+	}
 	notes := r.Body
 	if len(notes) > maxNotesSize {
 		notes = notes[:maxNotesSize] + "…"
@@ -325,24 +329,140 @@ func moveFile(from, to string) error {
 }
 
 // Restart installs the update and starts the new executable with args; the
-// caller then closes this process.
-func (s *Service) Restart(args []string) error {
+// caller then closes this process and hands the process to Watch.
+func (s *Service) Restart(args []string) (*exec.Cmd, error) {
 	installed, err := s.Install()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !installed {
-		return errors.New("no update ready")
+		return nil, errors.New("no update ready")
 	}
+	_ = os.Remove(s.startedFile())
 	cmd := exec.Command(s.exe, args...)
 	cmd.Env = append(os.Environ(), "GODCLI_UPDATED=1")
-	return cmd.Start()
+	if err := cmd.Start(); err != nil {
+		if rerr := s.Rollback(); rerr != nil {
+			slog.Error("previous version not restored", "error", rerr)
+		}
+		return nil, err
+	}
+	return cmd, nil
 }
 
-// Cleanup removes what the previous update left.
-func (s *Service) Cleanup() {
-	if s.exe != "" {
+// startedFile is written by a new version once it serves.
+func (s *Service) startedFile() string { return filepath.Join(s.dir, "started") }
+
+// failedFile names the version that did not start, so it is not offered again.
+func (s *Service) failedFile() string { return filepath.Join(s.dir, "failed") }
+
+// MarkStarted tells the previous version, waiting in Watch, that this one is up.
+func (s *Service) MarkStarted() {
+	_ = os.MkdirAll(s.dir, 0o700)
+	if err := os.WriteFile(s.startedFile(), []byte(s.current), 0o600); err != nil {
+		slog.Warn("update start not marked", "error", err)
+	}
+}
+
+// Watch waits for the version Restart started to call MarkStarted. When it
+// closes first or does not within limit, it is stopped, the previous
+// executable goes back in place and starts again with args.
+func (s *Service) Watch(cmd *exec.Cmd, limit time.Duration, args []string) error {
+	exited := make(chan struct{})
+	go func() { _ = cmd.Wait(); close(exited) }()
+	started := func() bool { _, err := os.Stat(s.startedFile()); return err == nil }
+	tick := time.NewTicker(250 * time.Millisecond)
+	defer tick.Stop()
+	deadline := time.NewTimer(limit)
+	defer deadline.Stop()
+wait:
+	for {
+		select {
+		case <-tick.C:
+			if started() {
+				return nil
+			}
+		case <-exited:
+			if started() {
+				return nil
+			}
+			break wait
+		case <-deadline.C:
+			if started() {
+				return nil
+			}
+			_ = cmd.Process.Kill()
+			<-exited
+			break wait
+		}
+	}
+	slog.Error("the new version did not start: going back", "version", s.Status().Latest)
+	_ = os.MkdirAll(s.dir, 0o700)
+	_ = os.WriteFile(s.failedFile(), []byte(s.Status().Latest), 0o600)
+	if err := s.Rollback(); err != nil {
+		return err
+	}
+	back := exec.Command(s.exe, args...)
+	back.Env = append(os.Environ(), "GODCLI_UPDATED=1")
+	return back.Start()
+}
+
+// Rollback puts the executable kept by Install (".old") back in place.
+func (s *Service) Rollback() error {
+	old := s.exe + ".old"
+	if _, err := os.Stat(old); err != nil {
+		return fmt.Errorf("no previous version to restore: %w", err)
+	}
+	bad := s.exe + ".failed"
+	_ = os.Remove(bad)
+	var err error
+	// The stopped process may hold its file for a moment.
+	for range 20 {
+		if err = os.Rename(s.exe, bad); err == nil || errors.Is(err, os.ErrNotExist) {
+			err = nil
+			break
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	if err != nil {
+		return fmt.Errorf("cannot move the new version aside: %w", err)
+	}
+	if err := os.Rename(old, s.exe); err != nil {
+		_ = os.Rename(bad, s.exe)
+		return err
+	}
+	_ = os.Remove(bad)
+	return nil
+}
+
+// Cleanup removes what the previous update left. Right after an update the
+// previous version may still be closing: the copy kept for going back is
+// removed only once this version is up (CleanupLater).
+func (s *Service) Cleanup(justUpdated bool) {
+	if s.exe == "" {
+		return
+	}
+	_ = os.Remove(s.exe + ".failed")
+	if !justUpdated {
 		_ = os.Remove(s.exe + ".old")
+	}
+}
+
+// CleanupLater removes the previous executable once its process has closed.
+func (s *Service) CleanupLater(ctx context.Context) {
+	if s.exe == "" {
+		return
+	}
+	old := s.exe + ".old"
+	for range 60 {
+		if err := os.Remove(old); err == nil || errors.Is(err, os.ErrNotExist) {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(2 * time.Second):
+		}
 	}
 }
 

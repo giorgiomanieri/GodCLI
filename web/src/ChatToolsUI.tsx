@@ -215,7 +215,7 @@ export function BackgroundStrip(props: { tasks: BackgroundTask[] }) {
         <span class="chattools-strip-title">{t('chattools.bg.strip')}</span>
         <For each={props.tasks}>
           {(task) => (
-            <span class="chattools-task" title={task.id}>
+            <span class="chattools-task" title={task.full}>
               <Icon name={task.kind === 'agent' ? 'bot' : 'terminal'} size={13} />
               <span class="chattools-task-kind">{task.kind === 'agent' ? t('chattools.bg.agent') : t('chattools.bg.shell')}</span>
               <span class="chattools-task-label">{task.label}</span>
