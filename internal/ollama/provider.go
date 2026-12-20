@@ -182,9 +182,8 @@ func (p *Provider) RunTurn(ctx context.Context, t chat.Turn, ev chat.TurnEvents)
 	add(transcript.Message{Kind: transcript.KindText, Role: "user", Content: t.Text})
 	// The prompt is on disk before the session is announced: the chat loads it at once.
 	p.save(ctx, id, t.Cwd, model, msgs, nil)
-	if t.SessionID == "" {
-		ev.Started(id)
-	}
+	// Also for a session that goes on: the send waits for this to return.
+	ev.Started(id)
 	ev.Activity("")
 	_, hist, err := Run(ctx, Options{Dir: t.Cwd, Model: model, Backend: backend, Write: true, History: history, Task: t.Text,
 		Emit: func(e localagent.Event) {
