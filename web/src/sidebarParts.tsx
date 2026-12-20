@@ -5,6 +5,7 @@ import { ago, errorText, folderName } from '@/format';
 import { fuzzy } from '@/fuzzy';
 import { t, type Key } from '@/i18n';
 import { Icon } from '@/icons';
+import type { MenuEntry } from '@/RowMenu';
 import { loadSessions, sessionsOf } from '@/catalog';
 import { archiveProject, archiveSessions, deleteSessions, showNotice, type BulkFailure } from '@/sessionActions';
 import {
@@ -256,53 +257,48 @@ function NestPickerDialog(props: { session: Session; candidates: Session[]; onCl
   );
 }
 
-// --- Selection bar and its actions ---
+// --- Actions on the selection ---
 
 const [confirmDelete, setConfirmDelete] = createSignal(false);
 
-export function SelectionBar() {
-  const count = () => selected().size + selectedProjects().size;
-  const list = () => [...selected().values()];
-  const projectList = () => [...selectedProjects().values()];
-  const [busy, setBusy] = createSignal(false);
-  const archive = async () => {
-    if (busy() || !count()) return;
-    setBusy(true);
-    const chosen = list();
-    const chosenProjects = projectList();
-    // A project is archived as its menu does it: out of the list, its files stay.
-    for (const pr of chosenProjects) await archiveProject(pr);
-    dropSelectedProjects(chosenProjects.map((pr) => pr.path));
-    const failures = chosen.length ? await archiveSessions(chosen) : [];
-    setBusy(false);
-    if (chosen.length) reportBulk(chosen, failures, 'sidebar.select.archived', 'sidebar.select.archiveFailed');
-    else {
-      clearSelection();
-      showNotice(t('sidebar.select.projectsArchived', { count: chosenProjects.length }));
-    }
-  };
+const [busy, setBusy] = createSignal(false);
+
+/** How many sessions and projects are chosen together. */
+export const selectionCount = () => selected().size + selectedProjects().size;
+
+async function archiveChosen() {
+  if (busy() || !selectionCount()) return;
+  setBusy(true);
+  const chosen = [...selected().values()];
+  const chosenProjects = [...selectedProjects().values()];
+  // A project is archived as its menu does it: out of the list, its files stay.
+  for (const pr of chosenProjects) await archiveProject(pr);
+  dropSelectedProjects(chosenProjects.map((pr) => pr.path));
+  const failures = chosen.length ? await archiveSessions(chosen) : [];
+  setBusy(false);
+  if (chosen.length) reportBulk(chosen, failures, 'sidebar.select.archived', 'sidebar.select.archiveFailed');
+  else {
+    clearSelection();
+    showNotice(t('sidebar.select.projectsArchived', { count: chosenProjects.length }));
+  }
+}
+
+/** The right-click menu of a row that is part of a selection: its commands act on everything chosen. */
+export function selectionEntries(): MenuEntry[] {
+  const count = selectionCount();
+  return [
+    { icon: 'trash', label: t('sidebar.select.archiveN', { count }), run: () => void archiveChosen() },
+    { icon: 'trash', label: t('sidebar.select.deleteConfirm', { count }), danger: true, run: () => setConfirmDelete(true) },
+    { icon: 'close', label: t('sidebar.select.clear'), separator: true, run: clearSelection },
+  ];
+}
+
+/** Where the confirmation of a bulk delete opens. */
+export function BulkDeleteHost() {
   return (
-    <div class="select-bar" role="toolbar" aria-label={t('sidebar.select.barAria')} title={t('sidebar.select.hint')}>
-      <span class="select-count" aria-live="polite">
-        {t('sidebar.select.count', { count: count() })}
-      </span>
-      <button type="button" class="icon-btn" onClick={clearSelection} aria-label={t('sidebar.select.cancel')} title={t('sidebar.select.cancel') + ' (Esc)'}>
-        <Icon name="close" size={16} />
-      </button>
-      <div class="select-actions">
-        <button type="button" class="btn sm" disabled={!count() || busy()} onClick={() => void archive()}>
-          <Icon name="trash" size={14} />
-          {t('sidebar.select.archive')}
-        </button>
-        <button type="button" class="btn sm danger" disabled={!count() || busy()} onClick={() => setConfirmDelete(true)}>
-          <Icon name="trash" size={14} />
-          {t('sidebar.select.delete')}
-        </button>
-      </div>
-      <Show when={confirmDelete()}>
-        <BulkDeleteDialog sessions={list()} projects={projectList()} onClose={() => setConfirmDelete(false)} />
-      </Show>
-    </div>
+    <Show when={confirmDelete()}>
+      <BulkDeleteDialog sessions={[...selected().values()]} projects={[...selectedProjects().values()]} onClose={() => setConfirmDelete(false)} />
+    </Show>
   );
 }
 

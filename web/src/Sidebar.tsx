@@ -72,7 +72,9 @@ import {
   registerRow,
   ResizeHandle,
   rowSession,
-  SelectionBar,
+  BulkDeleteHost,
+  selectionCount,
+  selectionEntries,
   setDragging,
   StarButton,
   StatusDot,
@@ -107,7 +109,9 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
     return !!cur && cur.id === s().id && cur.provider === s().provider;
   };
   const claude = () => s().provider === 'claude';
-  const entries = (): MenuEntry[] => [
+  // A row among several chosen: its menu acts on the whole selection.
+  const entries = (): MenuEntry[] => (isSelected(s()) && selectionCount() > 1 ? selectionEntries() : rowEntries());
+  const rowEntries = (): MenuEntry[] => [
     { icon: 'chat', label: t('sidebar.session.open'), run: () => selectSession(s()) },
     { icon: 'edit', label: t('sessions.rename'), run: () => setRenaming(true) },
     { icon: 'star', label: s().pinned ? t('sidebar.fav.remove') : t('sidebar.fav.add'), run: () => void pinSession(s(), !s().pinned) },
@@ -219,9 +223,12 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
               e.preventDefault();
               setRenaming(true);
             }}
-            title={s().title}
+            title={`${s().title} · ${providerLabel[s().provider]}`}
           >
-            <ProviderDot provider={s().provider} />
+            {/* One dot per row: the session's state (the agent is in the tooltip). */}
+            <span class="dot-slot">
+              <StatusDot status={sessionStatus(s())} />
+            </span>
             <span class="ts-title">{name()}</span>
             <Show when={s().cwd !== props.project}>
               <WorktreeBadge cwd={s().cwd} />
@@ -231,7 +238,6 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
                 {props.row.children}
               </span>
             </Show>
-            <StatusDot status={sessionStatus(s())} />
             <span class="ts-ago">{ago(s().lastActivity)}</span>
           </button>
           <StarButton on={!!s().pinned} name={name()} class="sess-fav" onToggle={() => void pinSession(s(), !s().pinned)} />
@@ -307,7 +313,8 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
     const s = session();
     return s && !s.id && folders().includes(s.cwd) ? s : undefined;
   };
-  const entries = (): MenuEntry[] => [
+  const entries = (): MenuEntry[] => (isProjectSelected(props.project) && selectionCount() > 1 ? selectionEntries() : projectEntries());
+  const projectEntries = (): MenuEntry[] => [
     { icon: 'plus', label: t('sidebar.project.newSession'), run: () => setChoosing(true) },
     { icon: 'star', label: props.project.pinned ? t('sidebar.fav.remove') : t('sidebar.fav.add'), run: () => void pinProject(props.project, !props.project.pinned) },
     { icon: 'checkSquare', label: t('sidebar.project.selectThis'), run: () => (startSelecting(), !isProjectSelected(props.project) && toggleProjectSelected(props.project)) },
@@ -633,9 +640,7 @@ export function Sidebar() {
           </For>
         </div>
       </div>
-      <Show when={selecting()}>
-        <SelectionBar />
-      </Show>
+      <BulkDeleteHost />
       <nav class="tree" classList={{ selecting: selectMode() }} aria-label={t('sidebar.treeAria')}>
         <div class="tree-label tree-label-row" ref={sortMenu.pop.root}>
           <span>{t('common.projects')}</span>
