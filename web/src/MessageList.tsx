@@ -16,6 +16,7 @@ import type { Message } from '@/types';
 import { SpeakButton } from '@/ComposerExtras';
 import { isTodoTool, isWorkflowTool } from '@/chatView';
 import { AgentBadge } from '@/AgentBadge';
+import { isLocalAgentTool, LocalAgentRow } from '@/LocalAgentUI';
 import { ChatViewLazyRow } from '@/ChatViewRow';
 import { ChatViewCitations, ChatViewTodoBody, ChatViewWorkflow, todoSummary } from '@/ChatViewTools';
 
@@ -62,6 +63,7 @@ function WorkRow(props: { message: Message; ctx: ListContext; open: Toggle }) {
   const threadKey = () => 'sa:' + m().id;
   const result = () => m().toolResult;
   return (
+    <Show when={!isLocalAgentTool(m())} fallback={<LocalAgentRow message={m()} sessionId={props.ctx.sessionId} open={props.open.isOpen(key())} onToggle={() => props.open.toggle(key())} />}>
     <Show when={!isWorkflowTool(m())} fallback={<ChatViewWorkflow message={m()} open={props.open.isOpen(key())} onToggle={() => props.open.toggle(key())} />}>
     <div class="work-row" classList={{ error: hasError(m()) }}>
       <button type="button" class="work-line" aria-expanded={props.open.isOpen(key())} onClick={() => props.open.toggle(key())}>
@@ -125,6 +127,7 @@ function WorkRow(props: { message: Message; ctx: ListContext; open: Toggle }) {
         </div>
       </Show>
     </div>
+    </Show>
     </Show>
   );
 }
@@ -211,7 +214,7 @@ function MessageView(props: { message: Message; ctx: ListContext }) {
       </Match>
       <Match when={m().kind === 'text'}>
         <div class="msg-block assistant with-agent" {...press}>
-          <AgentBadge provider={m().provider} />
+          <AgentBadge provider={m().provider} model={m().model} />
           <MessageMarkdown class={'msg assistant markdown' + (m().isError ? ' error' : '')} text={m().content ?? ''} cwd={props.ctx.cwd} />
           <ChatViewCitations message={m()} />
           <MessageImages images={m().images} />

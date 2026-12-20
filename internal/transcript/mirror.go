@@ -16,13 +16,17 @@ const (
 	ProviderCursor Provider = "cursor"
 	// ProviderOpenCode is OpenCode (~/.local/share/opencode/opencode.db).
 	ProviderOpenCode Provider = "opencode"
+	// ProviderStrata is Strata's agent (DeepSeek Harness); GodCLI writes its mirror from the run events.
+	ProviderStrata Provider = "strata"
 )
 
 // mirrorType is the "type" of a mirror's first line.
 const mirrorType = "godcli_mirror"
 
 // IsMirrored reports whether a provider's transcripts are GodCLI mirrors.
-func IsMirrored(p Provider) bool { return p == ProviderCursor || p == ProviderOpenCode }
+func IsMirrored(p Provider) bool {
+	return p == ProviderCursor || p == ProviderOpenCode || p == ProviderStrata
+}
 
 // MirrorHeader is the first line of a mirror: what the session is.
 type MirrorHeader struct {

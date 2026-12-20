@@ -93,6 +93,12 @@ func (s *Service) Reveal(path string) error {
 	if !s.available {
 		return ErrUnavailable
 	}
+	// ~ is the user's folder: chat paths often start there.
+	if path == "~" || strings.HasPrefix(path, "~/") || strings.HasPrefix(path, `~\`) {
+		if home, err := os.UserHomeDir(); err == nil {
+			path = filepath.Join(home, path[1:])
+		}
+	}
 	if path == "" || !filepath.IsAbs(path) || strings.ContainsAny(path, "\"\x00\r\n") {
 		return ErrBadPath
 	}
