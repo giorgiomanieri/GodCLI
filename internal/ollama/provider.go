@@ -22,16 +22,37 @@ import (
 type Provider struct {
 	cat *catalog.Catalog
 	mu  sync.Mutex
+	cfg Engine
 }
 
-// New returns the provider.
-func New(cat *catalog.Catalog) *Provider { return &Provider{cat: cat} }
+// Engine is where a provider's models run.
+type Engine struct {
+	// Name is the chat provider ("ollama", "api"), Transcript its transcript format.
+	Name       string
+	Transcript transcript.Provider
+	// Label titles a session whose prompt is empty.
+	Label string
+	// Prepare readies the engine before a turn (nil: nothing to do).
+	Prepare func(ctx context.Context) error
+	// DefaultModel is the model of a session that picked none.
+	DefaultModel func(ctx context.Context) (string, error)
+	// Backend returns the model to ask (nil: model on the local Ollama).
+	Backend func(model string) (Backend, error)
+}
+
+// New returns the Ollama provider.
+func New(cat *catalog.Catalog) *Provider {
+	return NewEngine(cat, Engine{Name: Name, Transcript: transcript.ProviderOllama, Label: "Ollama", Prepare: Start, DefaultModel: DefaultModel})
+}
+
+// NewEngine returns a provider that runs GodCLI's agent loop on the models of e.
+func NewEngine(cat *catalog.Catalog, e Engine) *Provider { return &Provider{cat: cat, cfg: e} }
 
 // MaxTurn bounds one turn.
 var MaxTurn = 4 * time.Hour
 
 func (p *Provider) base(id string) string {
-	m := p.cat.MirrorPath(Name, id)
+	m := p.cat.MirrorPath(p.cfg.Name, id)
 	if m == "" {
 		return ""
 	}
@@ -68,7 +89,7 @@ func writeLines[T any](path string, items []T) {
 func (p *Provider) save(ctx context.Context, id, cwd, model string, msgs []transcript.Message, history []Message) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	base, target := p.base(id), p.cat.MirrorPath(Name, id)
+	base, target := p.base(id), p.cat.MirrorPath(p.cfg.Name, id)
 	if base == "" || len(msgs) == 0 {
 		return
 	}
@@ -76,7 +97,7 @@ func (p *Provider) save(ctx context.Context, id, cwd, model string, msgs []trans
 	if history != nil {
 		writeLines(base+".history", history)
 	}
-	title := "Ollama"
+	title := p.cfg.Label
 	for _, m := range msgs {
 		if m.Kind == transcript.KindText && m.Role == "user" {
 			title = strings.TrimSpace(m.Content)
@@ -86,7 +107,7 @@ func (p *Provider) save(ctx context.Context, id, cwd, model string, msgs []trans
 	if r := []rune(title); len(r) > 80 {
 		title = string(r[:80]) + "…"
 	}
-	h := transcript.MirrorHeader{Provider: transcript.ProviderOllama, SessionID: id, Cwd: cwd, Title: title, Model: model,
+	h := transcript.MirrorHeader{Provider: p.cfg.Transcript, SessionID: id, Cwd: cwd, Title: title, Model: model,
 		FirstTimestamp: msgs[0].Timestamp, LastTimestamp: msgs[len(msgs)-1].Timestamp}
 	if wrote, err := transcript.WriteMirror(target, h, msgs); err == nil && wrote {
 		_ = p.cat.IndexFile(ctx, target)
@@ -115,8 +136,10 @@ func DefaultModel(ctx context.Context) (string, error) {
 func (p *Provider) RunTurn(ctx context.Context, t chat.Turn, ev chat.TurnEvents) error {
 	ctx, cancel := context.WithTimeout(ctx, MaxTurn)
 	defer cancel()
-	if err := Start(ctx); err != nil {
-		return err
+	if p.cfg.Prepare != nil {
+		if err := p.cfg.Prepare(ctx); err != nil {
+			return err
+		}
 	}
 	id := t.SessionID
 	var msgs []transcript.Message
@@ -126,7 +149,7 @@ func (p *Provider) RunTurn(ctx context.Context, t chat.Turn, ev chat.TurnEvents)
 		msgs = readLines(base+".msgs", func(m transcript.Message) bool { return m.ID != "" })
 		history = readLines(base+".history", func(m Message) bool { return m.Role != "" })
 	} else {
-		id = "ollama-" + transcript.NewUUID()
+		id = p.cfg.Name + "-" + transcript.NewUUID()
 	}
 	model := t.Model
 	if model == "" {
@@ -137,7 +160,14 @@ func (p *Provider) RunTurn(ctx context.Context, t chat.Turn, ev chat.TurnEvents)
 	}
 	if model == "" {
 		var err error
-		if model, err = DefaultModel(ctx); err != nil {
+		if model, err = p.cfg.DefaultModel(ctx); err != nil {
+			return err
+		}
+	}
+	var backend Backend
+	if p.cfg.Backend != nil {
+		var err error
+		if backend, err = p.cfg.Backend(model); err != nil {
 			return err
 		}
 	}
@@ -146,7 +176,7 @@ func (p *Provider) RunTurn(ctx context.Context, t chat.Turn, ev chat.TurnEvents)
 		seq++
 		m.ID = id + ":" + strconv.Itoa(seq)
 		m.Timestamp = time.Now().UTC().Format(time.RFC3339Nano)
-		m.SessionID, m.Provider = id, transcript.ProviderOllama
+		m.SessionID, m.Provider = id, p.cfg.Transcript
 		msgs = append(msgs, m)
 	}
 	add(transcript.Message{Kind: transcript.KindText, Role: "user", Content: t.Text})
@@ -156,7 +186,7 @@ func (p *Provider) RunTurn(ctx context.Context, t chat.Turn, ev chat.TurnEvents)
 		ev.Started(id)
 	}
 	ev.Activity("")
-	_, hist, err := Run(ctx, Options{Dir: t.Cwd, Model: model, Write: true, History: history, Task: t.Text,
+	_, hist, err := Run(ctx, Options{Dir: t.Cwd, Model: model, Backend: backend, Write: true, History: history, Task: t.Text,
 		Emit: func(e localagent.Event) {
 			switch e.Type {
 			case "thinking":

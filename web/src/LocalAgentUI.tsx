@@ -324,3 +324,122 @@ export function OllamaPanel() {
     </section>
   );
 }
+
+type ApiEndpoint = { id: string; name: string; baseUrl: string; hasKey: boolean; keyEnv?: string; models: string[] };
+type ApiState = { endpoints: ApiEndpoint[]; presets: { id: string; name: string; baseUrl: string }[] };
+
+/** One saved API: address, key (written, never shown), the models it offers. */
+function ApiEndpointForm(props: { ep: ApiEndpoint; onState: (s: ApiState) => void }) {
+  const [base, setBase] = createSignal(props.ep.baseUrl);
+  const [key, setKey] = createSignal('');
+  const [models, setModels] = createSignal(props.ep.models.join('\n'));
+  const [busy, setBusy] = createSignal(false);
+  const [err, setErr] = createSignal('');
+  const run = async (f: () => Promise<ApiState>) => {
+    setErr('');
+    setBusy(true);
+    try {
+      const s = await f();
+      props.onState(s);
+      const ep = s.endpoints.find((e) => e.id === props.ep.id);
+      if (ep) setModels(ep.models.join('\n'));
+      setKey('');
+      void loadAgents(true);
+    } catch (e) {
+      setErr(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const path = '/llmapi/endpoints/' + encodeURIComponent(props.ep.id);
+  const saveIt = () =>
+    run(() =>
+      api<ApiState>(path, {
+        method: 'PUT',
+        json: { baseUrl: base(), key: key() ? key() : undefined, models: models().split(/[\n,]/) },
+      }),
+    );
+  return (
+    <div class="api-ep">
+      <div class="sv-row">
+        <strong class="grow">{props.ep.name}</strong>
+        <span class="muted">{props.ep.hasKey ? t('api.hasKey') : props.ep.keyEnv ? props.ep.keyEnv : t('api.noKey')}</span>
+        <button type="button" class="btn sm ghost" aria-label={t('api.remove', { name: props.ep.name })} title={t('api.remove', { name: props.ep.name })}
+          disabled={busy()} onClick={() => void run(() => api<ApiState>(path, { method: 'DELETE' }))}>
+          <Icon name="trash" size={14} />
+        </button>
+      </div>
+      <label class="field">
+        <span class="field-hint">{t('api.url')}</span>
+        <input class="input mono" value={base()} onInput={(e) => setBase(e.currentTarget.value)} />
+      </label>
+      <label class="field">
+        <span class="field-hint">{t('api.key')}</span>
+        <input class="input mono" type="password" autocomplete="off" value={key()} placeholder={props.ep.hasKey ? '••••••••' : 'sk-…'} onInput={(e) => setKey(e.currentTarget.value)} />
+      </label>
+      <label class="field">
+        <span class="field-hint">{t('api.models')}</span>
+        <textarea class="input mono" rows={3} value={models()} onInput={(e) => setModels(e.currentTarget.value)} />
+      </label>
+      <div class="sv-row">
+        <button type="button" class="btn primary sm" disabled={busy()} onClick={() => void saveIt()}>{t('api.save')}</button>
+        <button type="button" class="btn sm" disabled={busy()} onClick={() => void run(async () => { await saveIt(); return api<ApiState>(path + '/models', { method: 'POST' }); })}>
+          {t('api.fetch')}
+        </button>
+        <Show when={busy()}><span class="spinner" aria-hidden="true" /></Show>
+      </div>
+      <Show when={err()}>
+        <div class="banner error" role="alert">
+          <Icon name="alert" size={16} />
+          <span class="banner-text">{err()}</span>
+        </div>
+      </Show>
+    </div>
+  );
+}
+
+/** Settings, Agents, API: the OpenAI-compatible APIs (DeepSeek, OpenAI…) GodCLI's agent can run on. */
+export function ApiPanel() {
+  const [state, { mutate }] = createResource(() => api<ApiState>('/llmapi'));
+  const [preset, setPreset] = createSignal('deepseek');
+  const [err, setErr] = createSignal('');
+  const add = async () => {
+    setErr('');
+    const p = state()?.presets.find((x) => x.id === preset());
+    if (!p) return;
+    let id = p.id;
+    for (let n = 2; state()?.endpoints.some((e) => e.id === id); n++) id = p.id + '-' + n;
+    try {
+      mutate(await api<ApiState>('/llmapi/endpoints/' + id, { method: 'PUT', json: { name: p.name, baseUrl: p.baseUrl } }));
+    } catch (e) {
+      setErr(errorText(e));
+    }
+  };
+  return (
+    <section class="sv-panel">
+      <header class="sv-head">
+        <strong>{t('api.title')}</strong>
+      </header>
+      <p class="field-hint">{t('api.sub')}</p>
+      <For each={state()?.endpoints ?? []}>{(ep) => <ApiEndpointForm ep={ep} onState={mutate} />}</For>
+      <div class="sv-row">
+        <label class="field grow">
+          <span class="visually-hidden">{t('api.preset')}</span>
+          <select class="input" value={preset()} onChange={(e) => setPreset(e.currentTarget.value)}>
+            <For each={state()?.presets ?? []}>{(p) => <option value={p.id}>{p.name}</option>}</For>
+          </select>
+        </label>
+        <button type="button" class="btn sm" onClick={() => void add()}>
+          {t('api.add')}
+        </button>
+      </div>
+      <p class="field-hint">{t('api.keyHint')}</p>
+      <Show when={err()}>
+        <div class="banner error" role="alert">
+          <Icon name="alert" size={16} />
+          <span class="banner-text">{err()}</span>
+        </div>
+      </Show>
+    </section>
+  );
+}

@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/giorgiomanieri/godcli/internal/llmapi"
 	"github.com/giorgiomanieri/godcli/internal/localagent"
 	"github.com/giorgiomanieri/godcli/internal/ollama"
 	"net/http"
@@ -695,14 +696,29 @@ func (m *mcpRoutes) localAgent(ctx context.Context, c mcpCaller, args json.RawMe
 				return nil, mcpErr(http.StatusServiceUnavailable, "LOCAL_AGENT", err.Error())
 			}
 		}
+	case "api":
+		model = a.Model
+		if model == "" {
+			var err error
+			if model, err = llmapi.DefaultModel(); err != nil {
+				return nil, mcpErr(http.StatusServiceUnavailable, "LOCAL_AGENT", err.Error())
+			}
+		}
 	default:
-		return nil, mcpErr(http.StatusBadRequest, "BAD_ENGINE", "engine is strata or ollama")
+		return nil, mcpErr(http.StatusBadRequest, "BAD_ENGINE", "engine is strata, ollama or api")
+	}
+	var backend ollama.Backend
+	if engine == "api" {
+		var err error
+		if backend, err = llmapi.Resolve(model); err != nil {
+			return nil, mcpErr(http.StatusBadRequest, "LOCAL_AGENT", err.Error())
+		}
 	}
 	progress, done := localagent.Track(c.provider, c.sessionID, task, model)
 	var ans string
 	var err error
-	if engine == "ollama" {
-		ans, _, err = ollama.Run(ctx, ollama.Options{Dir: folder, Model: model, Write: a.Write, Servers: servers, Task: task, Emit: progress})
+	if engine == "ollama" || engine == "api" {
+		ans, _, err = ollama.Run(ctx, ollama.Options{Dir: folder, Model: model, Backend: backend, Write: a.Write, Servers: servers, Task: task, Emit: progress})
 	} else {
 		ans, err = localagent.Run(ctx, folder, task, a.Write, servers, progress)
 	}

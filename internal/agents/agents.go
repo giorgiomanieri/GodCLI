@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/giorgiomanieri/godcli/internal/llmapi"
 	"github.com/giorgiomanieri/godcli/internal/localagent"
 	"github.com/giorgiomanieri/godcli/internal/ollama"
 	"net/http"
@@ -44,7 +45,7 @@ type Agent struct {
 }
 
 // Providers are the agents GodCLI knows, in the order the interface shows them.
-var Providers = []string{"claude", "codex", "strata", "ollama", "cursor", "opencode"}
+var Providers = []string{"claude", "codex", "strata", "ollama", "api", "cursor", "opencode"}
 
 // binaries are the programs the agents are installed as.
 var binaries = map[string]string{"claude": "claude", "codex": "codex", "cursor": "cursor-agent", "opencode": "opencode"}
@@ -56,6 +57,7 @@ var installURLs = map[string]string{
 	"opencode": "https://opencode.ai/docs",
 	"strata":   "https://github.com/niko1221/strata/releases/latest",
 	"ollama":   "https://ollama.com/download",
+	"api":      "https://api-docs.deepseek.com",
 }
 
 var claudeEfforts = []string{"low", "medium", "high", "xhigh", "max"}
@@ -122,7 +124,7 @@ func (s *Service) List(ctx context.Context) []Agent {
 }
 
 func (s *Service) agent(ctx context.Context, provider string) Agent {
-	a := Agent{Provider: provider, InstallURL: installURLs[provider], PerTurn: provider == "cursor" || provider == "opencode" || provider == "strata" || provider == "ollama"}
+	a := Agent{Provider: provider, InstallURL: installURLs[provider], PerTurn: provider == "cursor" || provider == "opencode" || provider == "strata" || provider == "ollama" || provider == "api"}
 	a.Version = s.installedVersion(ctx, provider)
 	a.Installed = a.Version != ""
 	if packages[provider] != "" {
@@ -141,6 +143,14 @@ func (s *Service) agent(ctx context.Context, provider string) Agent {
 		a.Models, a.DefaultModel = s.openCodeList(ctx, a.Installed)
 	case "ollama":
 		a.Models, a.DefaultModel = ollamaModels(ctx)
+	case "api":
+		for _, m := range llmapi.Models() {
+			a.Models = append(a.Models, Model{ID: m.ID, Label: m.Label, Efforts: []string{}})
+		}
+		if a.Models == nil {
+			a.Models = []Model{}
+		}
+		a.DefaultModel, _ = llmapi.DefaultModel()
 	case "strata":
 		a.Models = strataModels()
 	}
@@ -201,7 +211,11 @@ func (s *Service) installedVersion(ctx context.Context, provider string) string 
 		return c.value
 	}
 	v := ""
-	if provider == "ollama" {
+	if provider == "api" {
+		if n := len(llmapi.Models()); n > 0 {
+			v = fmt.Sprintf("%d", n)
+		}
+	} else if provider == "ollama" {
 		v = ollama.Version(ctx)
 	} else if provider == "strata" {
 		v = localagent.Version()

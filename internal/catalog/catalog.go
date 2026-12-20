@@ -271,7 +271,7 @@ func walkRoots(roots Roots) []found {
 			}
 		}
 	}
-	for _, p := range []transcript.Provider{transcript.ProviderCursor, transcript.ProviderOpenCode, transcript.ProviderStrata, transcript.ProviderOllama} {
+	for _, p := range []transcript.Provider{transcript.ProviderCursor, transcript.ProviderOpenCode, transcript.ProviderStrata, transcript.ProviderOllama, transcript.ProviderAPI} {
 		if roots.Mirrors == "" {
 			break
 		}
