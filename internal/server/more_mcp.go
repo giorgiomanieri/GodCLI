@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/giorgiomanieri/godcli/internal/localagent"
+	"github.com/giorgiomanieri/godcli/internal/ollama"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -623,6 +624,8 @@ func (m *mcpRoutes) localAgent(ctx context.Context, c mcpCaller, args json.RawMe
 		Project string   `json:"project"`
 		Write   bool     `json:"write"`
 		Servers []string `json:"mcp_servers"`
+		Engine  string   `json:"engine"`
+		Model   string   `json:"model"`
 	}
 	if e := decodeArgs(args, &a); e != nil {
 		return nil, e
@@ -670,8 +673,39 @@ func (m *mcpRoutes) localAgent(ctx context.Context, c mcpCaller, args json.RawMe
 			return nil, mcpErr(http.StatusBadRequest, "BAD_SERVERS", "these MCP servers cannot be given: "+strings.Join(missing, ", "))
 		}
 	}
-	progress, done := localagent.Track(c.provider, c.sessionID, task, localagent.Model(ctx))
-	ans, err := localagent.Run(ctx, folder, task, a.Write, servers, progress)
+	engine := a.Engine
+	if engine == "" {
+		engine = "strata"
+		if localagent.Model(ctx) == "" && ollama.Exe() != "" {
+			engine = "ollama"
+		}
+	}
+	var model string
+	switch engine {
+	case "strata":
+		model = localagent.Model(ctx)
+	case "ollama":
+		if err := ollama.Start(ctx); err != nil {
+			return nil, mcpErr(http.StatusServiceUnavailable, "LOCAL_AGENT", err.Error())
+		}
+		model = a.Model
+		if model == "" {
+			var err error
+			if model, err = ollama.DefaultModel(ctx); err != nil {
+				return nil, mcpErr(http.StatusServiceUnavailable, "LOCAL_AGENT", err.Error())
+			}
+		}
+	default:
+		return nil, mcpErr(http.StatusBadRequest, "BAD_ENGINE", "engine is strata or ollama")
+	}
+	progress, done := localagent.Track(c.provider, c.sessionID, task, model)
+	var ans string
+	var err error
+	if engine == "ollama" {
+		ans, _, err = ollama.Run(ctx, ollama.Options{Dir: folder, Model: model, Write: a.Write, Servers: servers, Task: task, Emit: progress})
+	} else {
+		ans, err = localagent.Run(ctx, folder, task, a.Write, servers, progress)
+	}
 	done(err)
 	if err != nil {
 		return nil, mcpErr(http.StatusServiceUnavailable, "LOCAL_AGENT", err.Error())
@@ -680,5 +714,5 @@ func (m *mcpRoutes) localAgent(ctx context.Context, c mcpCaller, args json.RawMe
 	for _, s := range servers {
 		used = append(used, s.Name)
 	}
-	return map[string]any{"model": localagent.Model(ctx), "folder": folder, "mcpServers": used, "answer": ans}, nil
+	return map[string]any{"engine": engine, "model": model, "folder": folder, "mcpServers": used, "answer": ans}, nil
 }

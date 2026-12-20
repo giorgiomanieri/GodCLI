@@ -12,6 +12,7 @@ import { PanelFrame, ProviderBadge } from '@/ui';
 
 const AgentConfig = lazy(() => import('@/AgentConfig').then((m) => ({ default: m.AgentConfig })));
 const StrataServerPanel = lazy(() => import('@/LocalAgentUI').then((m) => ({ default: m.StrataServerPanel })));
+const OllamaPanel = lazy(() => import('@/LocalAgentUI').then((m) => ({ default: m.OllamaPanel })));
 const TerminalView = lazy(() => import('@/TerminalView').then((m) => ({ default: m.TerminalView })));
 
 /** GodCLI installs, updates and configures Claude Code and Codex; the other CLIs only get their official page. */
@@ -38,7 +39,7 @@ function AgentCard(props: { agent: AgentInfo; updating: boolean; onUpdate: () =>
         <Show when={a().updateAvailable}>
           <span class="chip">{t('agents.updateAvailable')}</span>
         </Show>
-        <Show when={managed(a().provider) || !a().installed}>
+        <Show when={managed(a().provider) || (!a().installed && a().provider !== 'ollama')}>
           <button type="button" class="btn sm" classList={{ primary: a().updateAvailable }} disabled={props.updating && managed(a().provider)} onClick={install}>
             <Icon name="download" size={14} /> {a().installed ? t('agents.update') : t('agents.install')}
           </button>
@@ -47,6 +48,9 @@ function AgentCard(props: { agent: AgentInfo; updating: boolean; onUpdate: () =>
       {props.children}
       <Show when={a().provider === 'strata' && a().installed}>
         <StrataServerPanel />
+      </Show>
+      <Show when={a().provider === 'ollama'}>
+        <OllamaPanel />
       </Show>
       <Show when={managed(a().provider)}>
         <AgentConfig agent={a()} />
