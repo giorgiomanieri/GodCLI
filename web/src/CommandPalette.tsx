@@ -25,6 +25,58 @@ export function CommandPalette(props: { mode: PaletteMode }) {
   let list!: HTMLUListElement;
 
   const [plugins, setPlugins] = createSignal<Plugin[]>([]);
+  /* ----- Browsing the folders of this computer, for a session in a folder no session used yet ----- */
+  type FolderList = { path: string; parent?: string; home: string; roots?: { name: string; path: string }[]; dirs: { name: string; path: string }[] };
+  const [home, setHome] = createSignal('');
+  const [listing, setListing] = createSignal<FolderList>();
+  const sep = () => (home().includes('\\') ? '\\' : '/');
+  const pathLike = (q: string) => /^[a-zA-Z]:[\\/]/.test(q) || q.startsWith('/') || q.startsWith('~');
+  const browsing = () => props.mode.mode === 'new' && pathLike(query().trim());
+  /** The typed path split into the folder to list and the start of a name in it. */
+  const typed = createMemo(() => {
+    let q = query().trim();
+    if (q.startsWith('~') && home()) q = home() + q.slice(1);
+    const cut = Math.max(q.lastIndexOf('/'), q.lastIndexOf('\\'));
+    return { dir: q.slice(0, cut + 1), rest: q.slice(cut + 1).toLowerCase() };
+  });
+  createEffect(
+    on(
+      () => (browsing() ? typed().dir : ''),
+      (dir) => {
+        if (!dir) return;
+        const want = dir;
+        api<FolderList>('/folders?path=' + encodeURIComponent(dir)).then(
+          (l) => typed().dir === want && setListing(l),
+          () => typed().dir === want && setListing(undefined),
+        );
+      },
+    ),
+  );
+  const openFolder = (path: string) => setQuery(path.endsWith(sep()) ? path : path + sep());
+  const startIn = (path: string) => {
+    void api('/projects', { method: 'POST', json: { path } })
+      .then(() => loadProjects())
+      .catch(() => undefined);
+    startNew(path, provider());
+  };
+  const folderItems = (): PaletteItem[] => {
+    const l = listing();
+    const section = t('palette.folders');
+    if (!l) return [];
+    const out: PaletteItem[] = [];
+    const rest = typed().rest;
+    if (!rest) out.push({ id: 'f:here', section, label: t('palette.startHere'), detail: l.path, icon: 'plus', run: () => startIn(l.path) });
+    if (l.parent && !rest) out.push({ id: 'f:up', section, label: t('palette.parent'), detail: l.parent, icon: 'folder', keepOpen: true, run: () => openFolder(l.parent ?? '') });
+    for (const d of l.dirs) {
+      if (rest && !d.name.toLowerCase().includes(rest)) continue;
+      out.push({ id: 'f:' + d.path, section, label: d.name, detail: d.path, icon: 'folder', keepOpen: true, run: () => openFolder(d.path) });
+    }
+    for (const r of l.roots ?? []) {
+      if (!rest) out.push({ id: 'r:' + r.path, section: t('palette.drives'), label: r.name, detail: r.path, icon: 'folder', keepOpen: true, run: () => openFolder(r.path) });
+    }
+    return out;
+  };
+
   onMount(() => {
     listPlugins().then(setPlugins, () => setPlugins([]));
     void loadMany(25);
@@ -84,58 +136,6 @@ export function CommandPalette(props: { mode: PaletteMode }) {
   const run = (item: PaletteItem) => {
     if (!item.keepOpen) closePalette();
     item.run();
-  };
-
-  /* ----- Browsing the folders of this computer, for a session in a folder no session used yet ----- */
-  type FolderList = { path: string; parent?: string; home: string; roots?: { name: string; path: string }[]; dirs: { name: string; path: string }[] };
-  const [home, setHome] = createSignal('');
-  const [listing, setListing] = createSignal<FolderList>();
-  const sep = () => (home().includes('\\') ? '\\' : '/');
-  const pathLike = (q: string) => /^[a-zA-Z]:[\\/]/.test(q) || q.startsWith('/') || q.startsWith('~');
-  const browsing = () => props.mode.mode === 'new' && pathLike(query().trim());
-  /** The typed path split into the folder to list and the start of a name in it. */
-  const typed = createMemo(() => {
-    let q = query().trim();
-    if (q.startsWith('~') && home()) q = home() + q.slice(1);
-    const cut = Math.max(q.lastIndexOf('/'), q.lastIndexOf('\\'));
-    return { dir: q.slice(0, cut + 1), rest: q.slice(cut + 1).toLowerCase() };
-  });
-  createEffect(
-    on(
-      () => (browsing() ? typed().dir : ''),
-      (dir) => {
-        if (!dir) return;
-        const want = dir;
-        api<FolderList>('/folders?path=' + encodeURIComponent(dir)).then(
-          (l) => typed().dir === want && setListing(l),
-          () => typed().dir === want && setListing(undefined),
-        );
-      },
-    ),
-  );
-  const openFolder = (path: string) => setQuery(path.endsWith(sep()) ? path : path + sep());
-  const startIn = (path: string) => {
-    void api('/projects', { method: 'POST', json: { path } })
-      .then(() => loadProjects())
-      .catch(() => undefined);
-    startNew(path, provider());
-  };
-  const folderItems = (): PaletteItem[] => {
-    const l = listing();
-    const section = t('palette.folders');
-    if (!l) return [];
-    const out: PaletteItem[] = [];
-    const rest = typed().rest;
-    if (!rest) out.push({ id: 'f:here', section, label: t('palette.startHere'), detail: l.path, icon: 'plus', run: () => startIn(l.path) });
-    if (l.parent && !rest) out.push({ id: 'f:up', section, label: t('palette.parent'), detail: l.parent, icon: 'folder', keepOpen: true, run: () => openFolder(l.parent ?? '') });
-    for (const d of l.dirs) {
-      if (rest && !d.name.toLowerCase().includes(rest)) continue;
-      out.push({ id: 'f:' + d.path, section, label: d.name, detail: d.path, icon: 'folder', keepOpen: true, run: () => openFolder(d.path) });
-    }
-    for (const r of l.roots ?? []) {
-      if (!rest) out.push({ id: 'r:' + r.path, section: t('palette.drives'), label: r.name, detail: r.path, icon: 'folder', keepOpen: true, run: () => openFolder(r.path) });
-    }
-    return out;
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
