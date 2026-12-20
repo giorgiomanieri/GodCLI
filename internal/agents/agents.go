@@ -47,7 +47,7 @@ var Providers = []string{"claude", "codex", "cursor", "opencode"}
 var binaries = map[string]string{"claude": "claude", "codex": "codex", "cursor": "cursor-agent", "opencode": "opencode"}
 
 var installURLs = map[string]string{
-	"claude":   "https://docs.anthropic.com/en/docs/claude-code/setup",
+	"claude":   "https://code.claude.com/docs/en/setup",
 	"codex":    "https://developers.openai.com/codex/cli",
 	"cursor":   "https://cursor.com/cli",
 	"opencode": "https://opencode.ai/docs",

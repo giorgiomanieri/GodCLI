@@ -34,7 +34,15 @@ export function isEditable(target: EventTarget | null): boolean {
   return target.isContentEditable || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
 }
 
-export const errorText = (e: unknown) => (e instanceof Error ? e.message : t('common.error'));
+/** What went wrong, for the person: the errors a computer without the agents gives are said in their language. */
+export function errorText(e: unknown): string {
+  if (!(e instanceof Error)) return t('common.error');
+  const m = e.message;
+  if (/installing it needs Node\.js/i.test(m)) return t('errors.needsNode');
+  if (/^claude(?: code)? is not installed/i.test(m)) return t('errors.claudeMissing');
+  if (/^codex is not installed/i.test(m)) return t('errors.codexMissing');
+  return m;
+}
 
 export const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 

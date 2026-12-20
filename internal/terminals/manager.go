@@ -335,11 +335,26 @@ func (m *Manager) installTool(name string) (string, []string, error) {
 	if err != nil {
 		return "", nil, fmt.Errorf("installing Git needs PowerShell")
 	}
-	if _, err := m.lookPath("winget"); err != nil {
-		return "", nil, fmt.Errorf("winget is not available: install Git for Windows from https://git-scm.com/download/win")
+	if _, err := m.lookPath("winget"); err == nil {
+		return ps, []string{"-NoLogo", "-NoProfile", "-Command", "winget install -e --id Git.Git --accept-source-agreements --accept-package-agreements"}, nil
 	}
-	return ps, []string{"-NoLogo", "-NoProfile", "-Command", "winget install -e --id Git.Git --accept-source-agreements --accept-package-agreements"}, nil
+	// No winget (some editions, Windows Sandbox): Git for Windows' own installer from its
+	// GitHub release, for this user only, so no administrator rights are asked.
+	return ps, []string{"-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", gitDirectScript}, nil
 }
+
+// gitDirectScript downloads the latest Git for Windows installer and runs it silently for this user.
+const gitDirectScript = `$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; ` +
+	`[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; ` +
+	`$arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { '64-bit' }; ` +
+	`$r = Invoke-RestMethod -UseBasicParsing https://api.github.com/repos/git-for-windows/git/releases/latest; ` +
+	`$a = $r.assets | Where-Object { $_.name -match ('^Git-[0-9.]+-' + $arch + '\.exe$') } | Select-Object -First 1; ` +
+	`if (-not $a) { throw 'Git installer not found: https://git-scm.com/download/win' }; ` +
+	`$f = Join-Path $env:TEMP $a.name; Write-Host ('Download ' + $a.name + ' ...'); ` +
+	`Invoke-WebRequest -UseBasicParsing $a.browser_download_url -OutFile $f; ` +
+	`Write-Host 'Install Git for Windows ...'; ` +
+	`Start-Process -Wait $f -ArgumentList '/VERYSILENT','/NORESTART','/SP-','/CURRENTUSER'; ` +
+	`Remove-Item $f -ErrorAction SilentlyContinue; Write-Host 'Git for Windows installed.'`
 
 func (m *Manager) powerShell() (string, error) {
 	if p, err := m.lookPath("powershell"); err == nil {
