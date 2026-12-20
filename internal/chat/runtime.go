@@ -47,6 +47,8 @@ type live struct {
 	restart bool
 	// permissionMode is the mode the CLI was started with ("" = its own settings).
 	permissionMode string
+	// effort is the Claude effort the session runs at, as started or last set with /effort.
+	effort string
 }
 
 // Service is the chat runtime.
@@ -185,9 +187,23 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 			}
 		}
 		if l != nil {
+			// An effort changed in the picker goes in first, as /effort.
+			sw := effortSwitch(provider, l, r.Effort)
 			if l.ready {
 				s.mu.Unlock()
+				if sw != "" {
+					s.switchEffort(l, sw)
+				}
 				return sessionID, l.terminalID, s.paste(l.terminalID, text)
+			}
+			if sw != "" {
+				l.queue = append(l.queue, sw)
+				if sw != "/effort max" {
+					path := claudeSettingsPath(l.accountDir)
+					if before, err := os.ReadFile(path); err == nil {
+						go keepEffortDefault(path, before, time.Minute)
+					}
+				}
 			}
 			l.queue = append(l.queue, text)
 			s.mu.Unlock()
@@ -231,7 +247,7 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 	k := key{provider, sessionID}
 	// Registered before the start: Claude's first hook can come before Start returns.
 	l := &live{terminalID: terminalID, queue: []string{text}, cwd: r.Cwd, started: time.Now(), codexHome: codexHome, accountDir: accountDir(launch.Env),
-		permissionMode: req.PermissionMode}
+		permissionMode: req.PermissionMode, effort: req.Effort}
 	s.mu.Lock()
 	s.running[k] = l
 	s.byTerminal[terminalID] = k

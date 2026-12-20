@@ -21,6 +21,10 @@ export function ModelPicker(props: {
   /** The conversation exists: another agent means a switch, else it just changes the new conversation's agent. */
   exists: boolean;
   onOtherAgent: (to: Provider, choice: ModelChoice) => void;
+  /** A running Claude session: its effort, which a pick changes from the next prompt on (/effort). */
+  runningEffort?: string;
+  runningModel?: string;
+  onRunningEffort?: (effort: string) => void;
 }) {
   const pop = usePopover();
   const other = () => otherProvider(props.provider);
@@ -37,6 +41,13 @@ export function ModelPicker(props: {
     props.onOtherAgent(to, choiceFor(to, m.id));
   };
   const current = () => agentFor(props.provider)?.models.find((m) => m.id === choice().model);
+  /** The efforts a running session can move to: its model's, else the chosen one's. */
+  const liveEfforts = () => {
+    if (!props.running || !props.onRunningEffort) return [];
+    const models = agentFor(props.provider)?.models ?? [];
+    const m = models.find((x) => x.id === props.runningModel) ?? current() ?? models.find((x) => x.efforts.length > 1);
+    return m && m.efforts.length > 1 ? m.efforts : [];
+  };
 
   return (
     <div class="picker" ref={pop.root}>
@@ -57,7 +68,21 @@ export function ModelPicker(props: {
         <div class="menu picker-menu" role="menu" aria-label={t('picker.menuAria')} onKeyDown={pop.onKeyDown}>
           <div class="menu-section">{providerLabel[props.provider]}</div>
           <Show when={props.running}>
-            <p class="menu-note">{t('picker.running')}</p>
+            <p class="menu-note">{liveEfforts().length ? t('picker.runningEffort') : t('picker.running')}</p>
+          </Show>
+          <Show when={liveEfforts().length}>
+            <div class="menu-efforts" role="group" aria-label={t('common.reasoning')}>
+              <span class="menu-hint">{t('common.reasoning')}</span>
+              <div class="seg small">
+                <For each={liveEfforts()}>
+                  {(e) => (
+                    <button type="button" data-item aria-pressed={props.runningEffort === e} onClick={() => props.onRunningEffort?.(e)}>
+                      {effortLabel(e)}
+                    </button>
+                  )}
+                </For>
+              </div>
+            </div>
           </Show>
           <Show when={agentFor(props.provider)} fallback={<AgentsState />}>
             {(agent) => (

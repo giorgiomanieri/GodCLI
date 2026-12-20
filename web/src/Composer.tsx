@@ -1,6 +1,6 @@
-import { createEffect, createSignal, on, onCleanup, onMount, Show } from 'solid-js';
+import { createEffect, createSignal, on, onCleanup, onMount, For, Show } from 'solid-js';
 
-import { modelChoice } from '@/agents';
+import { agentFor, effortLabel, modelChoice, setEffort } from '@/agents';
 import { AttachmentStrip } from '@/AttachmentStrip';
 import { quoteRequest } from '@/chatTools';
 import { QueueStrip, ScheduleButton, ScheduledStrip, VoiceButton } from '@/ComposerExtras';
@@ -17,7 +17,6 @@ import { composerApi, moveHistory, type ModeState, type PermissionMode } from '@
 import { BypassNotice, modeName, PermissionMenu, SuggestMenu } from '@/ComposerMenus';
 import { ModelPicker } from '@/ModelPicker';
 import { isPerTurn, providerLabel, type Asset, type ModelChoice, type Provider } from '@/types';
-import { Kbd } from '@/ui';
 
 const MAX_HEIGHT = 240;
 const DRAFT_SAVE_MS = 700;
@@ -55,6 +54,10 @@ export function Composer(props: {
   running: boolean;
   /** What the running CLI was started with. */
   fixedModel?: string;
+  /** A running Claude session's effort and model, and the way to change the effort for the next prompt. */
+  runningEffort?: string;
+  runningModel?: string;
+  onRunningEffort?: (effort: string) => void;
   /** "/clear" alone asks to clear the context instead of being sent. */
   canClear: boolean;
   onSend: (text: string, images: Asset[], choice: ModelChoice | undefined) => Promise<boolean>;
@@ -508,20 +511,21 @@ export function Composer(props: {
         </button>
         <VoiceButton onText={insertText} onError={setExtrasError} />
         <ScheduleButton canSchedule={!!session()} hasText={!!text().trim()} onSchedule={schedule} />
-        <ModelPicker provider={props.provider} running={props.running} fixed={props.fixedModel} exists={props.exists} onOtherAgent={props.onOtherAgent} />
+        <ModelPicker provider={props.provider} running={props.running} fixed={props.fixedModel} exists={props.exists} onOtherAgent={props.onOtherAgent} runningEffort={props.runningEffort} runningModel={props.runningModel} onRunningEffort={props.onRunningEffort} />
         <Show when={hasModes()}>
           <PermissionMenu provider={props.provider} state={mode()} exists={props.exists} onPick={(m) => void chooseMode(m)} />
         </Show>
         <Show when={props.provider === 'claude'}>
           <CodeModeSwitch sessionId={props.sessionId} compact />
         </Show>
-        <span class="composer-hint">
-          <Kbd keys="Enter" /> {t('composer.toSend')} · <Kbd keys="Shift+Enter" /> {t('composer.newline')}
-          <Show when={props.working}>
-            {' · '}
-            <Kbd keys="Esc" /> {t('composer.interrupts')}
-          </Show>
-        </span>
+        <EffortSelect
+          provider={props.provider}
+          running={props.running}
+          runningEffort={props.runningEffort}
+          runningModel={props.runningModel}
+          onRunningEffort={props.onRunningEffort}
+        />
+        <span class="composer-spacer" />
         <Show
           when={props.working}
           fallback={
@@ -546,5 +550,46 @@ export function Composer(props: {
         </Show>
       </div>
     </form>
+  );
+}
+
+/**
+ * The reasoning effort, beside the model: for a new CLI it is the chosen
+ * model's effort; in a running Claude session it changes from the next prompt
+ * on (the server types /effort). Hidden where there is nothing to choose.
+ */
+function EffortSelect(props: {
+  provider: Provider;
+  running: boolean;
+  runningEffort?: string;
+  runningModel?: string;
+  onRunningEffort?: (effort: string) => void;
+}) {
+  const live = () => props.running && !!props.onRunningEffort;
+  const model = () => {
+    const models = agentFor(props.provider)?.models ?? [];
+    const id = live() ? props.runningModel : modelChoice(props.provider).model;
+    return models.find((m) => m.id === id) ?? (live() ? models.find((m) => m.id === modelChoice(props.provider).model) : undefined);
+  };
+  const efforts = () => (props.running && !live() ? [] : (model()?.efforts ?? []));
+  const value = () => (live() ? (props.runningEffort ?? '') : modelChoice(props.provider).effort);
+  const pick = (e: string) => {
+    if (live()) props.onRunningEffort?.(e);
+    else setEffort(props.provider, modelChoice(props.provider).model, e);
+  };
+  return (
+    <Show when={efforts().length > 1}>
+      <label class="effort-select" title={t('composer.effortTitle')}>
+        <span class="visually-hidden">{t('common.reasoning')}</span>
+        <select class="input sm" value={value()} onChange={(e) => pick(e.currentTarget.value)}>
+          <Show when={!value()}>
+            <option value="" disabled>
+              {t('common.reasoning') + ': ' + t('common.default').toLowerCase()}
+            </option>
+          </Show>
+          <For each={efforts()}>{(e) => <option value={e}>{effortLabel(e)}</option>}</For>
+        </select>
+      </label>
+    </Show>
   );
 }

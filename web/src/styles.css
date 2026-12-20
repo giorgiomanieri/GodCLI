@@ -1010,3 +1010,8 @@ mark { padding: 0 1px; border-radius: 2px; background: color-mix(in srgb, var(--
   .fill-bar { width: 26px; }
   .ws-view-label { display: none; }
 }
+
+/* The effort select in the composer bar, where the key hints were; the spacer pushes the buttons right. */
+.composer-spacer { flex: 1 1 0; min-width: 0; }
+.effort-select { flex-shrink: 1; min-width: 0; }
+.effort-select select { height: 30px; max-width: 9rem; padding: 0 24px 0 8px; font-size: var(--fs-sm); color: var(--text-2); background-color: transparent; border-color: var(--border); text-overflow: ellipsis; }

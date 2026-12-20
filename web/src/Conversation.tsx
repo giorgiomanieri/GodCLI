@@ -129,7 +129,9 @@ export function Conversation(props: {
 
   const send = async (text: string, images: Asset[], choice: ModelChoice | undefined) => {
     const handoff = tab()?.handoff;
-    const ok = await c.send(text, images, { model: choice?.model, effort: choice?.effort, handoffId: handoff?.id });
+    // A running Claude session takes the effort last picked for it: the server types /effort when it changed.
+    const effort = choice?.effort ?? (running() && props.session.provider === 'claude' ? tab()?.launch?.effort : undefined);
+    const ok = await c.send(text, images, { model: choice?.model, effort, handoffId: handoff?.id });
     if (ok) updateTab(props.tabKey, { handoff: undefined, ...(choice ? { launch: choice } : {}) });
     return ok;
   };
@@ -386,6 +388,13 @@ export function Conversation(props: {
             exists={!!props.session.id}
             running={running()}
             fixedModel={fixedModel()}
+            runningEffort={props.session.provider === 'claude' ? tab()?.launch?.effort : undefined}
+            runningModel={tab()?.launch?.model || props.session.model || undefined}
+            onRunningEffort={
+              props.session.provider === 'claude'
+                ? (effort) => updateTab(props.tabKey, { launch: { model: tab()?.launch?.model || props.session.model || '', effort } })
+                : undefined
+            }
             canClear={canClear(props.tabKey)}
             onSend={send}
             onStop={() => void c.stop()}
