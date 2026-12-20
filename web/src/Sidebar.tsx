@@ -146,7 +146,7 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
     <li>
       <div
         class="sess-row"
-        classList={{ selected: isSelected(s()), nested: depth() > 0, fav: !!s().pinned, 'drop-over': over(), checking: selecting(), dragged: dragging() === key() }}
+        classList={{ waiting: sessionStatus(s()) === 'waiting', selected: isSelected(s()), nested: depth() > 0, fav: !!s().pinned, 'drop-over': over(), checking: selecting(), dragged: dragging() === key() }}
         style={{ '--depth': depth(), '--indent': depth() * NEST_STEP + 'px' }}
         data-sess-key={key()}
         ref={menu.pop.root}
