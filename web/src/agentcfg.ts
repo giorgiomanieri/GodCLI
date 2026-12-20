@@ -70,7 +70,7 @@ export type HookStatus = {
   programFound: boolean;
   events: { name: string; timeout: number; async: boolean }[];
 };
-export type CodeMode = { enabled: boolean; general: boolean; generalSet: boolean; session: boolean | null; sessionId?: string };
+export type CodeMode = { enabled: boolean; general: boolean; generalSet: boolean; session: boolean | null; sessionId?: string; needsGit?: boolean };
 
 const base = (p: Provider) => '/agents/' + p;
 const q = (params: Record<string, string | undefined>) => {
@@ -124,6 +124,7 @@ export const agentCfg = {
   hooks: () => api<HookStatus>(base('claude') + '/hooks'),
 
   codeMode: (sessionId?: string) => api<CodeMode>('/codemode' + q({ sessionId })),
+  installGit: () => api<{ terminalId: string }>('/codemode/git', { method: 'POST' }),
   setCodeMode: (enabled: boolean, sessionId?: string) =>
     api<{ codeMode: CodeMode; waiting: boolean }>('/codemode', { method: 'PUT', json: sessionId ? { enabled, sessionId } : { enabled } }),
 };

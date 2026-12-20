@@ -63,6 +63,9 @@ func (s *Service) Hooks() HookStatus {
 		if end := strings.Index(st.Command[1:], "\""); end >= 0 {
 			st.Program = st.Command[1 : end+1]
 		}
+	} else if prog, ok := strings.CutSuffix(st.Command, " hook"); ok {
+		// Unquoted (a path without spaces, the short form on Windows), which PowerShell runs too.
+		st.Program = prog
 	}
 	if st.Program != "" {
 		if info, err := os.Stat(st.Program); err == nil && info.Mode().IsRegular() {

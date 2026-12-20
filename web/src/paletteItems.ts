@@ -52,6 +52,7 @@ export function actionItems(): PaletteItem[] {
     items.push({ id: 'a:side', section: act, label: t('palette.sideQuestion'), detail: t('palette.sideQuestionDetail'), icon: 'chat', run: () => openDialog({ kind: 'sideQuestion', provider: s.provider, sessionId: sid }) });
   }
   if (s) items.push({ id: 'a:worktrees', section: act, label: t('wt.palette', { name: folderName(s.cwd) }), detail: t('wt.paletteDetail'), icon: 'branch', run: () => openWorktrees(s.cwd, folderName(s.cwd)) });
+  items.push({ id: 'a:cloud', section: act, label: t('cloud.palette'), detail: t('cloud.paletteDetail'), icon: 'globe', run: () => openDialog({ kind: 'cloud' }) });
   items.push({ id: 'a:queue', section: act, label: t('palette.workQueue'), detail: t('palette.workQueueDetail'), icon: 'list', run: () => openDialog({ kind: 'workQueue' }) });
   if (s?.id) {
     const live = liveSession(s);

@@ -18,6 +18,7 @@ export type DialogState =
   | { kind: 'image'; src: string; alt: string; list?: { src: string; alt: string }[]; index?: number }
   | { kind: 'sideQuestion'; provider: Provider; sessionId: string }
   | { kind: 'workQueue' }
+  | { kind: 'cloud' }
   | { kind: 'plugin'; name: string; title: string }
   | { kind: 'browser' }
   | { kind: 'taskmaster'; root: string };

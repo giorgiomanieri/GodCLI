@@ -19,6 +19,8 @@ type terminalRoutes struct {
 
 func (t *terminalRoutes) register(mux *http.ServeMux) {
 	mux.Handle("GET /api/terminals", t.auth.RequireUser(http.HandlerFunc(t.list)))
+	mux.Handle("POST /api/cloud/teleport", t.auth.RequireUser(http.HandlerFunc(t.teleport)))
+	mux.Handle("POST /api/cloud/send", t.auth.RequireUser(http.HandlerFunc(t.cloudSend)))
 	mux.Handle("POST /api/terminals", t.auth.RequireUser(http.HandlerFunc(t.start)))
 	mux.Handle("DELETE /api/terminals/{id}", t.auth.RequireUser(http.HandlerFunc(t.kill)))
 	mux.Handle("GET /api/terminals/{id}/ws", t.auth.RequireUser(http.HandlerFunc(t.attach)))

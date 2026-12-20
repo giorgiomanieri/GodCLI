@@ -9,6 +9,7 @@ import (
 	"os"
 	"runtime"
 	"os/exec"
+	"strings"
 	"sync"
 	"time"
 
@@ -49,6 +50,12 @@ type Request struct {
 	// the CLI's own settings): claude --permission-mode; Codex maps it to its
 	// sandbox and approval policy (see codexModeArgs).
 	PermissionMode string
+	// Install installs a tool instead of starting a program: "git" (Git for Windows, from winget).
+	Install string
+	// Teleport brings a Claude Code cloud session to this computer (claude --teleport):
+	// an id or a claude.ai/code link; TeleportPick lets the user choose it from the list.
+	Teleport     string
+	TeleportPick bool
 	// Update runs the CLI's own updater ("claude update", "codex update") instead of a
 	// session, or installs the CLI with npm when it is not there yet.
 	Update bool
@@ -211,6 +218,9 @@ func (m *Manager) commandFor(req Request) (string, []string, error) {
 	if !validMode(req.Kind, req.PermissionMode) {
 		return "", nil, fmt.Errorf("invalid permission mode")
 	}
+	if req.Install != "" {
+		return m.installTool(req.Install)
+	}
 	switch req.Kind {
 	case Claude:
 		path, err := m.lookPath("claude")
@@ -222,6 +232,15 @@ func (m *Manager) commandFor(req Request) (string, []string, error) {
 		}
 		if req.Update {
 			return path, []string{"update"}, nil
+		}
+		if req.TeleportPick {
+			return path, []string{"--teleport"}, nil
+		}
+		if req.Teleport != "" {
+			if !ValidCloudTarget(req.Teleport) {
+				return "", nil, fmt.Errorf("invalid cloud session")
+			}
+			return path, []string{"--teleport", req.Teleport}, nil
 		}
 		var args []string
 		switch {
@@ -307,6 +326,21 @@ func (m *Manager) claudeInstall() (string, []string, error) {
 	return sh, []string{"-c", "curl -fsSL https://claude.ai/install.sh | bash"}, nil
 }
 
+// installTool installs a tool the agents need, in the terminal the user watches.
+func (m *Manager) installTool(name string) (string, []string, error) {
+	if name != "git" || runtime.GOOS != "windows" {
+		return "", nil, fmt.Errorf("unknown tool %q", name)
+	}
+	ps, err := m.powerShell()
+	if err != nil {
+		return "", nil, fmt.Errorf("installing Git needs PowerShell")
+	}
+	if _, err := m.lookPath("winget"); err != nil {
+		return "", nil, fmt.Errorf("winget is not available: install Git for Windows from https://git-scm.com/download/win")
+	}
+	return ps, []string{"-NoLogo", "-NoProfile", "-Command", "winget install -e --id Git.Git --accept-source-agreements --accept-package-agreements"}, nil
+}
+
 func (m *Manager) powerShell() (string, error) {
 	if p, err := m.lookPath("powershell"); err == nil {
 		return p, nil
@@ -334,6 +368,28 @@ func (m *Manager) npmInstall(name, pkg string) (string, []string, error) {
 		}
 	}
 	return "", nil, fmt.Errorf("%s is not installed, and installing it needs Node.js (npm): https://nodejs.org", name)
+}
+
+// ValidCloudTarget accepts a cloud session id (letters, digits, _ and -) or a
+// https://claude.ai/code/... link.
+func ValidCloudTarget(s string) bool {
+	if len(s) == 0 || len(s) > 300 {
+		return false
+	}
+	if strings.HasPrefix(s, "https://claude.ai/code/") {
+		for _, r := range s {
+			if r <= ' ' || r == '"' || r == '\\' || r == '`' || r > '~' {
+				return false
+			}
+		}
+		return true
+	}
+	for _, r := range s {
+		if !(r == '-' || r == '_' || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z') {
+			return false
+		}
+	}
+	return true
 }
 
 // validOption accepts model and effort names: letters, digits and . _ - [ ] (as in "opus[1m]").

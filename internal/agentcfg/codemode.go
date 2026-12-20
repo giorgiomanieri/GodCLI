@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -26,6 +28,35 @@ type CodeMode struct {
 	// Session is the mode the session was first started in (null: not started yet).
 	Session   *bool  `json:"session"`
 	SessionID string `json:"sessionId,omitempty"`
+	// NeedsGit: on Windows Claude Code runs Code Mode only with Git for Windows (Bash).
+	NeedsGit bool `json:"needsGit,omitempty"`
+}
+
+// GitBashFound reports whether Claude Code finds Git for Windows' Bash; always true elsewhere.
+func GitBashFound() bool {
+	if runtime.GOOS != "windows" {
+		return true
+	}
+	var try []string
+	if p := os.Getenv("CLAUDE_CODE_GIT_BASH_PATH"); p != "" {
+		try = append(try, p)
+	}
+	if git, err := exec.LookPath("git"); err == nil {
+		// ...\Git\cmd\git.exe or ...\Git\bin\git.exe
+		root := filepath.Dir(filepath.Dir(git))
+		try = append(try, filepath.Join(root, "bin", "bash.exe"))
+	}
+	for _, env := range []string{"ProgramFiles", "ProgramW6432", "LOCALAPPDATA"} {
+		if base := os.Getenv(env); base != "" {
+			try = append(try, filepath.Join(base, "Git", "bin", "bash.exe"), filepath.Join(base, "Programs", "Git", "bin", "bash.exe"))
+		}
+	}
+	for _, p := range try {
+		if info, err := os.Stat(p); err == nil && !info.IsDir() {
+			return true
+		}
+	}
+	return false
 }
 
 // validSessionID accepts the ids Claude uses: letters, digits and dashes.
@@ -111,7 +142,7 @@ func (s *Service) CodeMode(ctx context.Context, sessionID string) (CodeMode, err
 		return CodeMode{}, errInvalid("invalid session id")
 	}
 	g, set := s.general(ctx)
-	cm := CodeMode{Enabled: g, General: g, GeneralSet: set, SessionID: sessionID}
+	cm := CodeMode{Enabled: g, General: g, GeneralSet: set, SessionID: sessionID, NeedsGit: !GitBashFound()}
 	if sessionID != "" {
 		if on, ok := s.storedCodeMode(ctx, sessionID); ok {
 			cm.Session, cm.Enabled = &on, on
