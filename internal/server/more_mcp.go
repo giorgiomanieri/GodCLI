@@ -17,6 +17,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/giorgiomanieri/godcli/internal/agentcfg"
 	"github.com/giorgiomanieri/godcli/internal/catalog"
 	"github.com/giorgiomanieri/godcli/internal/chat"
 	"github.com/giorgiomanieri/godcli/internal/hookcli"
@@ -50,6 +51,8 @@ type mcpRoutes struct {
 	chat sessionsChat
 	cat  *catalog.Catalog
 	db   *sql.DB
+	// acfg reads the agents' MCP servers that local_agent lends to the local model.
+	acfg *agentcfg.Service
 	// termDir is the folder a GodCLI terminal runs in ("" when unknown).
 	termDir func(terminalID string) string
 }
@@ -59,7 +62,7 @@ func registerSessionsMCP(mux *http.ServeMux, _ *authRoutes, d Deps) {
 	if d.Chat == nil || d.Catalog == nil || d.DB == nil {
 		return
 	}
-	m := &mcpRoutes{chat: d.Chat, cat: d.Catalog, db: d.DB, termDir: func(string) string { return "" }}
+	m := &mcpRoutes{chat: d.Chat, cat: d.Catalog, db: d.DB, acfg: agentcfg.New(d.DB, d.DataDir), termDir: func(string) string { return "" }}
 	if d.Terminals != nil {
 		m.termDir = func(id string) string {
 			t, err := d.Terminals.Get(id)
@@ -616,12 +619,16 @@ func (m *mcpRoutes) archiveSessions(ctx context.Context, c mcpCaller, args json.
 // localAgent runs a task on Strata's agent with the local model (package localagent).
 func (m *mcpRoutes) localAgent(ctx context.Context, c mcpCaller, args json.RawMessage) (any, *mcpError) {
 	var a struct {
-		Task    string `json:"task"`
-		Project string `json:"project"`
-		Write   bool   `json:"write"`
+		Task    string   `json:"task"`
+		Project string   `json:"project"`
+		Write   bool     `json:"write"`
+		Servers []string `json:"mcp_servers"`
 	}
 	if e := decodeArgs(args, &a); e != nil {
 		return nil, e
+	}
+	if len(a.Servers) > 10 {
+		return nil, mcpErr(http.StatusBadRequest, "BAD_SERVERS", "give at most 10 MCP servers")
 	}
 	task := strings.TrimSpace(a.Task)
 	if task == "" || len(task) > 100_000 {
@@ -639,11 +646,39 @@ func (m *mcpRoutes) localAgent(ctx context.Context, c mcpCaller, args json.RawMe
 	if folder == "" || !isDir(folder) {
 		return nil, mcpErr(http.StatusBadRequest, "NO_FOLDER", "give project: this session's folder is not known")
 	}
+	// The servers come from the calling agent's own configuration; godcli-sessions is not
+	// lent (the local agent could hand the task to itself through local_agent).
+	var servers []agentcfg.MCPLaunch
+	var missing []string
+	if len(a.Servers) > 0 {
+		var names []string
+		for _, n := range a.Servers {
+			if strings.EqualFold(strings.TrimSpace(n), "godcli-sessions") {
+				missing = append(missing, n+" (cannot be given)")
+				continue
+			}
+			names = append(names, n)
+		}
+		provider := c.provider
+		if provider != "codex" {
+			provider = "claude"
+		}
+		var miss []string
+		servers, miss = m.acfg.MCPServersFor(ctx, provider, folder, names)
+		missing = append(missing, miss...)
+		if len(missing) > 0 {
+			return nil, mcpErr(http.StatusBadRequest, "BAD_SERVERS", "these MCP servers cannot be given: "+strings.Join(missing, ", "))
+		}
+	}
 	progress, done := localagent.Track(c.provider, c.sessionID, task, localagent.Model(ctx))
-	ans, err := localagent.Run(ctx, folder, task, a.Write, progress)
+	ans, err := localagent.Run(ctx, folder, task, a.Write, servers, progress)
 	done(err)
 	if err != nil {
 		return nil, mcpErr(http.StatusServiceUnavailable, "LOCAL_AGENT", err.Error())
 	}
-	return map[string]any{"model": localagent.Model(ctx), "folder": folder, "answer": ans}, nil
+	used := make([]string, 0, len(servers))
+	for _, s := range servers {
+		used = append(used, s.Name)
+	}
+	return map[string]any{"model": localagent.Model(ctx), "folder": folder, "mcpServers": used, "answer": ans}, nil
 }
