@@ -25,7 +25,7 @@ func TestCodexModelsFromCache(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "config.toml"), []byte("model = \"gpt-x\"\n[profiles.a]\nmodel = \"other\"\n"), 0o600)
 	s := &Service{CodexHome: dir}
 	models, def := s.codexModels()
-	if def != "gpt-x" || len(models) != 2 || models[1].ID != "gpt-x" || len(models[1].Efforts) != 2 {
+	if def != "gpt-x" || len(models) != 1 || models[0].ID != "gpt-x" || len(models[0].Efforts) != 2 {
 		t.Fatalf("models %+v, default %q", models, def)
 	}
 }

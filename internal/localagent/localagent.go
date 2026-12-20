@@ -82,6 +82,36 @@ func patch(url, model string, window int) string {
 `, q(strings.TrimRight(url, "/")+"/v1"), q(model), q(model), window, max(4096, window/4), q(model))
 }
 
+// mcpPatch adds one dsh-mcp-client plugin per server; its tools reach the model as
+// mcp__<server>__<tool>. Values are written as JSON, which YAML reads as it is.
+func mcpPatch(servers []agentcfg.MCPLaunch) string {
+	if len(servers) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("- insert:\n")
+	for i, s := range servers {
+		cfg := map[string]any{"serverName": s.Name, "failOnStartupError": false}
+		if s.Transport == "http" {
+			cfg["transport"], cfg["url"] = "streamable-http", s.URL
+			if len(s.Headers) > 0 {
+				cfg["headers"] = s.Headers
+			}
+		} else {
+			cfg["transport"], cfg["command"] = "stdio", s.Command
+			if len(s.Args) > 0 {
+				cfg["args"] = s.Args
+			}
+			if len(s.Env) > 0 {
+				cfg["env"] = s.Env
+			}
+		}
+		js, _ := json.Marshal(cfg)
+		fmt.Fprintf(&b, "    - id: godcli-mcp-%d\n      name: '@deepseek-ai/dsh-mcp-client'\n      config: %s\n", i, js)
+	}
+	return b.String()
+}
+
 // Harness is a ready Harness launch: the program, its first arguments (the CLI and the
 // profile patch) and the environment. Close removes the patch file.
 type Harness struct {
@@ -101,7 +131,8 @@ func (h *Harness) Close() {
 
 // Prepare finds the Harness and the local server and writes the profile patch.
 // write lets the agent change files inside its folder; otherwise it only reads.
-func Prepare(ctx context.Context, write bool) (*Harness, error) {
+// servers are MCP servers the agent may use during this run (nil: none).
+func Prepare(ctx context.Context, write bool, servers []agentcfg.MCPLaunch) (*Harness, error) {
 	node, bin, err := harness()
 	if err != nil {
 		return nil, err
@@ -114,7 +145,7 @@ func Prepare(ctx context.Context, write bool) (*Harness, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := f.WriteString(patch(url, model, window)); err != nil {
+	if _, err := f.WriteString(patch(url, model, window) + mcpPatch(servers)); err != nil {
 		f.Close()
 		os.Remove(f.Name())
 		return nil, err
@@ -155,8 +186,8 @@ func Version() string {
 
 // Run answers task in dir and returns the final answer. progress, when not nil, gets each
 // run event the Harness writes (see Event).
-func Run(ctx context.Context, dir, task string, write bool, progress func(Event)) (string, error) {
-	h, err := Prepare(ctx, write)
+func Run(ctx context.Context, dir, task string, write bool, servers []agentcfg.MCPLaunch, progress func(Event)) (string, error) {
+	h, err := Prepare(ctx, write, servers)
 	if err != nil {
 		return "", err
 	}

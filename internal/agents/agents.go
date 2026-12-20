@@ -58,16 +58,13 @@ var installURLs = map[string]string{
 
 var claudeEfforts = []string{"low", "medium", "high", "xhigh", "max"}
 
-// claudeModels: the aliases Claude Code resolves to the newest model, then the pinned versions.
+// claudeModels: the versions only, so the picker always names the model it starts.
 var claudeModels = []Model{
-	{ID: "", Label: "Predefinito", Efforts: claudeEfforts},
-	{ID: "fable", Label: "Fable (ultimo)", Efforts: claudeEfforts},
-	{ID: "opus", Label: "Opus (ultimo)", Efforts: claudeEfforts},
-	{ID: "sonnet", Label: "Sonnet (ultimo)", Efforts: claudeEfforts},
-	{ID: "haiku", Label: "Haiku (ultimo)", Efforts: []string{}},
 	{ID: "claude-fable-5-2", Label: "Fable 5.2", Efforts: claudeEfforts},
 	{ID: "claude-opus-5-5", Label: "Opus 5.5", Efforts: claudeEfforts},
+	{ID: "claude-opus-5-5[1m]", Label: "Opus 5.5 · 1M", Efforts: claudeEfforts},
 	{ID: "claude-sonnet-5-5", Label: "Sonnet 5.5", Efforts: claudeEfforts},
+	{ID: "claude-sonnet-5-5[1m]", Label: "Sonnet 5.5 · 1M", Efforts: claudeEfforts},
 	{ID: "claude-haiku-5-5", Label: "Haiku 5.5", Efforts: []string{}},
 }
 
@@ -133,7 +130,7 @@ func (s *Service) agent(ctx context.Context, provider string) Agent {
 	a.UpdateAvailable = !a.PerTurn && a.Installed && a.Latest != "" && newer(a.Latest, a.Version)
 	switch provider {
 	case "claude":
-		a.Models = claudeModels
+		a.Models, a.DefaultModel = claudeModels, s.claudeDefault()
 	case "codex":
 		a.Models, a.DefaultModel = s.codexModels()
 	case "cursor":
@@ -231,7 +228,7 @@ func (s *Service) latestVersion(ctx context.Context, provider string) string {
 
 // codexModels reads the list Codex itself keeps, and the model set in config.toml.
 func (s *Service) codexModels() ([]Model, string) {
-	models := []Model{{ID: "", Label: "Predefinito", Efforts: []string{"low", "medium", "high", "xhigh"}, DefaultEffort: "medium"}}
+	var models []Model
 	data, err := os.ReadFile(filepath.Join(s.CodexHome, "models_cache.json"))
 	if err == nil && len(data) < 8<<20 {
 		var cache struct {
@@ -273,7 +270,61 @@ func (s *Service) codexModels() ([]Model, string) {
 			}
 		}
 	}
+	// No version listed (no cache yet): the configured model, or the one Codex starts with.
+	if len(models) == 0 {
+		id := def
+		if id == "" {
+			id = "gpt-5.5"
+		}
+		models = append(models, Model{ID: id, Label: id, Efforts: []string{"low", "medium", "high", "xhigh"}, DefaultEffort: "medium"})
+	}
+	if def == "" || !hasModel(models, def) {
+		def = models[0].ID
+	}
 	return models, def
+}
+
+func hasModel(ms []Model, id string) bool {
+	for _, m := range ms {
+		if m.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// claudeAliases are the names Claude Code's settings may use, as the versions listed.
+var claudeAliases = map[string]string{"fable": "claude-fable-5-2", "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5"}
+
+// claudeDefault is the model of ~/.claude/settings.json as a listed version ("opus[1m]" is
+// Opus 5.5 · 1M), else Opus 5.5.
+func (s *Service) claudeDefault() string {
+	def := "claude-opus-5-5"
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return def
+	}
+	raw, err := os.ReadFile(filepath.Join(home, ".claude", "settings.json"))
+	if err != nil {
+		return def
+	}
+	var st struct {
+		Model string `json:"model"`
+	}
+	if json.Unmarshal(raw, &st) != nil || st.Model == "" {
+		return def
+	}
+	name, oneM := strings.CutSuffix(strings.ToLower(strings.TrimSpace(st.Model)), "[1m]")
+	if v := claudeAliases[name]; v != "" {
+		name = v
+	}
+	if oneM {
+		name += "[1m]"
+	}
+	if hasModel(claudeModels, name) {
+		return name
+	}
+	return def
 }
 
 // newer reports whether version a is after b (both "x.y.z").

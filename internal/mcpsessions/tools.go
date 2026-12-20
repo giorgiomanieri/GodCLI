@@ -56,11 +56,14 @@ var Tools = []Tool{
 		Description: "Hands a self-contained task to an agent running on an open-weight model on this computer (Strata's agent on the local Strata server: no cloud, no plan limits) and returns its final answer. " +
 			"Use it for bulk work that does not need the strongest model: searching and reading code, summarising files or logs, listing, simple or repetitive edits. " +
 			"It knows nothing of this conversation, so the task must stand alone and say what to return. It is slower than you; it can take minutes. " +
-			"By default it only reads; set write to let it change files inside the folder.",
+			"By default it only reads; set write to let it change files inside the folder. " +
+			"It has file, search and shell tools of its own; give it in mcp_servers only the MCP servers the task needs (each one fills its small context).",
 		InputSchema: obj(map[string]any{
 			"task":    str("The task, complete in itself, with what the answer must contain."),
 			"project": str("The folder it works in: a project path from list_projects. Left out, the folder this session runs in."),
 			"write":   boolean("Let it create and change files inside the folder. Default false: read only."),
+			"mcp_servers": map[string]any{"type": "array", "items": map[string]any{"type": "string"},
+				"description": "MCP servers it may use for this task, by the names you have them (the <server> of your mcp__<server>__<tool> tools), for example [\"blender\"]. Only those the task needs; left out, none. godcli-sessions cannot be given."},
 		}, "task"),
 	},
 	{

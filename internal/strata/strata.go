@@ -110,7 +110,7 @@ func (p *Provider) RunTurn(ctx context.Context, t chat.Turn, ev chat.TurnEvents)
 		}
 		ev.Activity("")
 	}
-	h, err := localagent.Prepare(ctx, true)
+	h, err := localagent.Prepare(ctx, true, nil)
 	if err != nil {
 		return err
 	}
