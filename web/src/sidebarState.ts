@@ -230,6 +230,17 @@ export function toggleProjectSelected(p: Project) {
   setSelectedProjects(next);
 }
 
+/** A plain click on a project: it alone is chosen (sessions chosen before are let go). */
+export function selectOnlyProject(p: Project) {
+  setSelected(new Map());
+  setSelectedProjects(new Map([[p.path, p]]));
+  projectAnchor = p.path;
+}
+
+/** Checkboxes and the session toggles belong to selection mode, or to sessions already chosen;
+ *  projects chosen with a click (or Shift/Ctrl+click) only show as highlighted rows. */
+export const checking = () => selectMode() || selected().size > 0;
+
 /** Where the next Shift+click range starts: the last session or project clicked. */
 export function setAnchor(s: Session) {
   anchor = keyOf(s);
