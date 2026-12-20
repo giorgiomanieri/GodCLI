@@ -5,6 +5,7 @@ package agents
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"github.com/giorgiomanieri/godcli/internal/localagent"
 	"net/http"
 	"os"
@@ -140,10 +141,26 @@ func (s *Service) agent(ctx context.Context, provider string) Agent {
 	case "opencode":
 		a.Models, a.DefaultModel = s.openCodeList(ctx, a.Installed)
 	case "strata":
-		// The model is the one the local Strata server has loaded (Settings, Agents, Strata).
-		a.Models = []Model{{ID: "", Label: "Modello locale", Efforts: []string{}}}
+		a.Models = strataModels()
 	}
 	return a
+}
+
+// strataModels: the model the local server has loaded, then each configuration Strata saved
+// (picking one loads it before the turn).
+func strataModels() []Model {
+	models := []Model{{ID: "", Label: "Modello caricato", Efforts: []string{}}}
+	for _, p := range localagent.Profiles() {
+		label := p.Model
+		if label == "" {
+			label = p.ID
+		}
+		if p.Context > 0 {
+			label += fmt.Sprintf(" · %dK", p.Context/1024)
+		}
+		models = append(models, Model{ID: p.ID, Label: label, Efforts: []string{}})
+	}
+	return models
 }
 
 // ForgetVersion drops the cached version after an update.

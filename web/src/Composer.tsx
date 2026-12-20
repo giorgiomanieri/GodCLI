@@ -12,6 +12,7 @@ import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { continueList } from '@/listContinuation';
 import { CodeModeSwitch } from '@/CodeModeSwitch';
+import { hasSideQuestions, openSideQuestion } from '@/dialogs';
 import { useComposerAssist } from '@/composerAssist';
 import { composerApi, moveHistory, type ModeState, type PermissionMode } from '@/composerApi';
 import { BypassNotice, modeName, PermissionMenu, SuggestMenu } from '@/ComposerMenus';
@@ -294,8 +295,17 @@ export function Composer(props: {
     ),
   );
 
+  const sideOk = () => !!props.sessionId && hasSideQuestions(props.provider);
+
   const submit = async () => {
     const value = text().trim();
+    // "/btw [question]": a side question about the session, which does not enter it.
+    const btw = /^\/btw(?:\s+([\s\S]*))?$/i.exec(value);
+    if (btw && sideOk()) {
+      update('');
+      openSideQuestion(props.provider, props.sessionId!, btw[1]?.trim());
+      return;
+    }
     if (value === '/clear' && props.canClear && !files.items().length) {
       update('');
       props.onClear();
@@ -518,6 +528,11 @@ export function Composer(props: {
         </button>
         <VoiceButton onText={insertText} onError={setExtrasError} />
         <ScheduleButton canSchedule={!!session()} hasText={!!text().trim()} onSchedule={schedule} />
+        <Show when={sideOk()}>
+          <button type="button" class="icon-btn" onClick={() => openSideQuestion(props.provider, props.sessionId!)} aria-label={t('palette.sideQuestion')} title={t('palette.sideQuestionDetail') + ' (/btw)'}>
+            <ExtrasIcon name="ask" size={17} />
+          </button>
+        </Show>
         <ModelPicker provider={props.provider} running={props.running} fixed={props.fixedModel} exists={props.exists} onOtherAgent={props.onOtherAgent} runningEffort={props.runningEffort} runningModel={props.runningModel} onRunningEffort={props.onRunningEffort} />
         <EffortSelect
           provider={props.provider}

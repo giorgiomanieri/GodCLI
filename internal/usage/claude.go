@@ -79,6 +79,40 @@ type limitCache struct {
 	failure   *Limits // the last refresh's failure, nil when it succeeded
 	next      time.Time
 	fails429  int
+	calls     []callRecord // GodCLI's requests of the last hour
+}
+
+// callRecord is one request to the endpoint: when, and its HTTP status (0: no answer).
+type callRecord struct {
+	at     time.Time
+	status int
+}
+
+// record notes a request and forgets those older than an hour.
+func (c *limitCache) record(now time.Time, status int) {
+	keep := c.calls[:0]
+	for _, r := range c.calls {
+		if now.Sub(r.at) < time.Hour {
+			keep = append(keep, r)
+		}
+	}
+	c.calls = append(keep, callRecord{now, status})
+}
+
+// withCalls adds the count of the last hour's requests to l.
+func (c *limitCache) withCalls(l Limits, now time.Time) Limits {
+	n := 0
+	for _, r := range c.calls {
+		if now.Sub(r.at) < time.Hour {
+			n++
+		}
+	}
+	l.CallsLastHour = n
+	if len(c.calls) > 0 {
+		last := c.calls[len(c.calls)-1]
+		l.LastCallAt, l.LastCallStatus = last.at.UTC().Format(time.RFC3339), last.status
+	}
+	return l
 }
 
 // claudeCreds is what the credentials file says; the token stays inside this package.
@@ -164,13 +198,19 @@ func (s *Service) claudeLimits() Limits {
 	}
 	if hash != c.tokenHash {
 		// Another sign-in, or the CLI renewed the token: what was read may belong to another account.
-		c.tokenHash, c.last, c.failure, c.next, c.fails429 = hash, nil, nil, time.Time{}, 0
+		// A wait the endpoint asked for stays: the CLI renews its token every few hours, and asking
+		// again at once only earns another 429 and a longer wait.
+		c.tokenHash, c.last = hash, nil
+		if c.fails429 == 0 {
+			c.next, c.failure = time.Time{}, nil
+		}
 	}
 	if now.Before(c.next) {
-		return c.result(creds.plan)
+		return c.withCalls(c.result(creds.plan), now)
 	}
 	c.next = now.Add(limitsCacheFor)
 	res, err := s.fetchUsage(creds.token)
+	c.record(now, res.status)
 	switch {
 	case err != nil:
 		c.next = now.Add(transientRetry)
@@ -195,7 +235,7 @@ func (s *Service) claudeLimits() Limits {
 		l.ObservedAt = now.UTC().Format(time.RFC3339)
 		c.last, c.failure, c.fails429 = &l, nil, 0
 	}
-	return c.result(creds.plan)
+	return c.withCalls(c.result(creds.plan), now)
 }
 
 // result is the last good reading (marked stale when the last refresh failed), or the failure.

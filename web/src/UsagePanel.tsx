@@ -27,6 +27,9 @@ type Limits = {
   staleReason?: string;
   httpStatus?: number;
   retryAt?: string;
+  callsLastHour?: number;
+  lastCallAt?: string;
+  lastCallStatus?: number;
 };
 type History = { days: number; timeZone: string; daily: Day[]; models: ModelShare[]; totals: Tokens; messages: number; sessions: number };
 type Report = { provider: UsageProvider; signedIn: boolean; limits: Limits; history: History };
@@ -154,7 +157,14 @@ function LimitsNotice(props: { provider: UsageProvider; l: Limits }) {
     <Show when={text()}>
       <div class={'banner ' + (error() ? 'error' : 'attention')} role="status">
         <Icon name={error() ? 'alert' : 'info'} size={18} />
-        <span class="banner-text">{text()}</span>
+        <span class="banner-text">
+          {text()}
+          <Show when={(props.l.status === 'rateLimited' || props.l.staleReason === 'rateLimited') && props.l.callsLastHour}>
+            <small class="muted" style={{ display: 'block', 'margin-top': '4px' }}>
+              {t('usage.calls', { n: String(props.l.callsLastHour) })}
+            </small>
+          </Show>
+        </span>
       </div>
     </Show>
   );

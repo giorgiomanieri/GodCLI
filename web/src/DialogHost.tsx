@@ -137,7 +137,7 @@ export function DialogHost() {
       <Match when={(() => { const d = dialog(); return d?.kind === 'sideQuestion' ? d : undefined; })()} keyed>
         {(d) => (
           <Modal label={t('extras.side.title')} class="dialog side-question-dialog" onClose={closeDialog}>
-            <SideQuestionPanel provider={d.provider} sessionId={d.sessionId} onClose={closeDialog} />
+            <SideQuestionPanel provider={d.provider} sessionId={d.sessionId} initial={d.question} onClose={closeDialog} />
           </Modal>
         )}
       </Match>

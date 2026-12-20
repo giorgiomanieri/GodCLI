@@ -102,6 +102,14 @@ func (p *Provider) save(ctx context.Context, id, cwd, model string, msgs []trans
 
 // RunTurn sends t.Text to the session (a new one when t.SessionID is empty).
 func (p *Provider) RunTurn(ctx context.Context, t chat.Turn, ev chat.TurnEvents) error {
+	// A model picked in the composer is a saved configuration: the server loads it first.
+	if t.Model != "" {
+		ev.Activity("Caricamento del modello")
+		if err := EnsureProfile(ctx, t.Model, 15*time.Minute); err != nil {
+			return fmt.Errorf("Strata: %w", err)
+		}
+		ev.Activity("")
+	}
 	h, err := localagent.Prepare(ctx, true)
 	if err != nil {
 		return err
@@ -154,7 +162,11 @@ func (p *Provider) RunTurn(ctx context.Context, t chat.Turn, ev chat.TurnEvents)
 			if id == "" && e.SessionID != "" {
 				id = e.SessionID
 				add(user)
+				// The prompt is on disk before the session is announced: the chat
+				// loads it then, and later polls only send what came after it.
+				p.save(ctx, id, t.Cwd, h.Model, msgs)
 				ev.Started(id)
+				return
 			}
 		case "thinking":
 			add(transcript.Message{Kind: transcript.KindThinking, Content: e.Text})

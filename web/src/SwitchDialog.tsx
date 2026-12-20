@@ -109,7 +109,7 @@ export function SwitchDialog(props: { tabKey: string; to: Provider; choice: Mode
         when={waiting()}
         fallback={
           <div class="choices">
-            <button type="button" class="choice" onClick={() => void start('handoff')}>
+            <button type="button" class="choice" onClick={() => void start(props.codeMode ? 'haiku' : 'handoff')}>
               <Icon name="edit" size={18} />
               <span>
                 <strong>{props.codeMode ? t('switch.cmRestart') : t('switch.handoffTitle')}</strong>
@@ -135,7 +135,7 @@ export function SwitchDialog(props: { tabKey: string; to: Provider; choice: Mode
         <div class="progress" role="status" aria-live="polite">
           <span class="spinner" aria-hidden="true" />
           <span class="grow">
-            {waiting() === 'handoff' ? t('switch.writing', { agent: from ? providerLabel[from.provider] : t('switch.theAgent') }) : t('switch.preparing')}
+            {waiting() === 'haiku' ? t('switch.haikuWriting') : waiting() === 'handoff' ? t('switch.writing', { agent: from ? providerLabel[from.provider] : t('switch.theAgent') }) : t('switch.preparing')}
           </span>
           <span class="mono">{clock(seconds())}</span>
         </div>

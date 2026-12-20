@@ -1,4 +1,4 @@
-import { createSignal, For, onCleanup, Show } from 'solid-js';
+import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 
 import { SpeakButton } from '@/ComposerExtras';
 import { ExtrasIcon } from '@/ExtrasIcons';
@@ -48,7 +48,7 @@ async function ask(body: { provider: Provider; sessionId: string; question: stri
  * interrupting it or adding to it. The provider's CLI answers once, read-only,
  * in the session's folder, from a summary of its last messages.
  */
-export function SideQuestionPanel(props: { provider: Provider; sessionId?: string; onClose: () => void }) {
+export function SideQuestionPanel(props: { provider: Provider; sessionId?: string; initial?: string; onClose: () => void }) {
   const [list, setList] = createSignal<Exchange[]>([]);
   const [question, setQuestion] = createSignal('');
   let controller: AbortController | undefined;
@@ -79,6 +79,14 @@ export function SideQuestionPanel(props: { provider: Provider; sessionId?: strin
       patch(id, { running: false, error: controller?.signal.aborted ? '' : errorText(e) });
     }
   };
+
+  // "/btw question" in the composer: asked as soon as the panel opens.
+  onMount(() => {
+    if (props.initial?.trim()) {
+      setQuestion(props.initial);
+      void submit();
+    }
+  });
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return;

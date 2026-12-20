@@ -106,6 +106,12 @@ type Limits struct {
 	HTTPStatus  int    `json:"httpStatus,omitempty"`
 	// RetryAt is when the endpoint is asked again after a 429 (RFC 3339).
 	RetryAt string `json:"retryAt,omitempty"`
+	// CallsLastHour is how many times GodCLI asked the endpoint in the last hour; LastCallAt and
+	// LastCallStatus are its last request (0: a network error). Claude Code's own reads of the same
+	// endpoint, which share its rate limit, are not counted: GodCLI cannot see them.
+	CallsLastHour  int    `json:"callsLastHour,omitempty"`
+	LastCallAt     string `json:"lastCallAt,omitempty"`
+	LastCallStatus int    `json:"lastCallStatus,omitempty"`
 }
 
 // Report is everything the Utilizzo view shows for one agent.

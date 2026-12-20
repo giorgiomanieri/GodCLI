@@ -375,11 +375,20 @@ func TestClaudeLimitsCache(t *testing.T) {
 	if hits.Load() != 2 {
 		t.Fatalf("asked during the backoff")
 	}
-	// Another account signs in: its reading is not the old one's.
+	// A new token (renewed, or another account): the old reading goes, the wait asked for stays.
 	writeFile(t, filepath.Join(s.ClaudeDir, ".credentials.json"), `{"claudeAiOauth":{"accessToken":"other-FAKE","expiresAt":9999999999999}}`)
 	status.Store(200)
-	if l := s.claudeLimits(); l.Stale || hits.Load() != 3 {
-		t.Fatalf("new sign-in: hits %d %+v", hits.Load(), l)
+	if l := s.claudeLimits(); hits.Load() != 2 || l.Status != StatusRateLimited || len(l.Windows) != 0 || l.CallsLastHour != 2 || l.LastCallStatus != 429 {
+		t.Fatalf("new token during the backoff: hits %d %+v", hits.Load(), l)
+	}
+	now = now.Add(4 * time.Minute)
+	if l := s.claudeLimits(); l.Stale || l.Status != StatusOK || hits.Load() != 3 || l.CallsLastHour != 3 {
+		t.Fatalf("new token after the backoff: hits %d %+v", hits.Load(), l)
+	}
+	// Requests older than an hour are not counted.
+	now = now.Add(61 * time.Minute)
+	if l := s.claudeLimits(); l.CallsLastHour != 1 || l.LastCallStatus != 200 {
+		t.Fatalf("calls of the last hour: %+v", l)
 	}
 }
 
