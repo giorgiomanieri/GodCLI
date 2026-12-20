@@ -6,8 +6,6 @@
   --cursor-soft: #e8eafc;
   --opencode: #8a5a00;
   --opencode-soft: #fbf0dc;
-  --strata: #0b7a63;
-  --strata-soft: #dcf5ee;
   --ollama: #3d3d3d;
   --ollama-soft: #ececec;
   --api: #5b3cc4;
@@ -18,8 +16,6 @@
   --cursor-soft: #1d2142;
   --opencode: #f0c060;
   --opencode-soft: #33280f;
-  --strata: #5fd6b8;
-  --strata-soft: #0f2e27;
   --ollama: #e8e8e8;
   --ollama-soft: #2a2a2a;
   --api: #b8a6ff;
@@ -36,11 +32,6 @@
 .start-card.opencode .start-icon { background: var(--opencode-soft); color: var(--opencode); }
 .dialog-icon.cursor { background: var(--cursor-soft); color: var(--cursor); }
 .dialog-icon.opencode { background: var(--opencode-soft); color: var(--opencode); }
-.badge.strata { background: var(--strata-soft); color: var(--strata); }
-.dot.strata { background: var(--strata); }
-.start-card.strata:hover { border-color: var(--strata); }
-.start-card.strata .start-icon { background: var(--strata-soft); color: var(--strata); }
-.dialog-icon.strata { background: var(--strata-soft); color: var(--strata); }
 .badge.ollama { background: var(--ollama-soft); color: var(--ollama); }
 .dot.ollama { background: var(--ollama); }
 .start-card.ollama:hover { border-color: var(--ollama); }

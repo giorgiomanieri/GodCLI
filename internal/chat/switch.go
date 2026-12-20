@@ -28,7 +28,7 @@ type Link struct {
 // ErrBusy means the session is in the middle of a turn.
 var ErrBusy = errors.New("the session is working: wait for it to finish or stop it")
 
-var agentName = map[string]string{"claude": "Claude", "codex": "Codex", "cursor": "Cursor", "opencode": "OpenCode", "strata": "Strata", "ollama": "Ollama", "api": "API"}
+var agentName = map[string]string{"claude": "Claude", "codex": "Codex", "cursor": "Cursor", "opencode": "OpenCode", "ollama": "Ollama", "api": "API"}
 
 func (s *Service) setState(k key, state string) {
 	s.mu.Lock()

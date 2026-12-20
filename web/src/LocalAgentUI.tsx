@@ -71,7 +71,7 @@ export function LocalAgentRow(props: { message: Message; sessionId?: string; ope
     <div class="cv-wf la-row" classList={{ error: status() === 'failed' }}>
       <button type="button" class="work-line cv-wf-line" aria-expanded={props.open} onClick={() => props.onToggle()}>
         <Show when={model()} fallback={<Icon name="cpu" size={14} />}>
-          <AgentBadge provider="strata" model={model()} />
+          <AgentBadge provider={model()?.includes('/') ? 'api' : 'ollama'} model={model()} />
         </Show>
         <span class="work-name">{t('la.title')}</span>
         <span class="work-target">{detail() || task()}</span>
@@ -103,78 +103,6 @@ export function LocalAgentRow(props: { message: Message; sessionId?: string; ope
         </div>
       </Show>
     </div>
-  );
-}
-
-type ServerState = {
-  installed: boolean;
-  running: boolean;
-  model?: string;
-  profiles: { id: string; model: string; context?: number; active: boolean }[];
-  busy?: string;
-  error?: string;
-};
-
-/** Settings, Agents, Strata: the local server, on or off, and the model it loads. */
-export function StrataServerPanel() {
-  const [state, { refetch, mutate }] = createResource(() => api<ServerState>('/strata/server'));
-  const [pick, setPick] = createSignal('');
-  const [err, setErr] = createSignal('');
-  const timer = setInterval(() => {
-    if (state()?.busy) void refetch();
-  }, 3000);
-  onCleanup(() => clearInterval(timer));
-  const chosen = () => pick() || state()?.profiles.find((p) => p.active)?.id || state()?.profiles[0]?.id || '';
-  const act = async (action: 'start' | 'stop') => {
-    setErr('');
-    try {
-      mutate(await api<ServerState>('/strata/server', { method: 'POST', json: { action, profile: chosen() } }));
-      void loadAgents(true);
-    } catch (e) {
-      setErr(errorText(e));
-    }
-  };
-  return (
-    <section class="sv-panel">
-      <header class="sv-head">
-        <strong>{t('sv.title')}</strong>
-        <span class="sv-state" classList={{ on: !!state()?.running }}>
-          <span class="dot" classList={{ strata: !!state()?.running }} />
-          {state()?.busy === 'start' ? t('sv.starting') : state()?.busy === 'stop' ? t('sv.stopping') : state()?.running ? t('sv.running', { model: state()?.model ?? '' }) : t('sv.stopped')}
-        </span>
-      </header>
-      <p class="field-hint">{t('sv.sub')}</p>
-      <Show when={state()?.installed !== false} fallback={<p class="muted">{t('sv.notInstalled')}</p>}>
-        <div class="sv-row">
-          <label class="field grow">
-            <span class="visually-hidden">{t('sv.model')}</span>
-            <select class="input" value={chosen()} onChange={(e) => setPick(e.currentTarget.value)} disabled={!!state()?.busy}>
-              <For each={state()?.profiles ?? []}>
-                {(p) => (
-                  <option value={p.id}>
-                    {p.id}
-                    {p.context ? ' · ' + t('sv.context', { k: Math.round(p.context / 1024) }) : ''}
-                    {p.active ? ' · ' + t('sv.active') : ''}
-                  </option>
-                )}
-              </For>
-            </select>
-          </label>
-          <button type="button" class="btn primary sm" disabled={!!state()?.busy || !chosen()} onClick={() => void act('start')}>
-            <Icon name="send" size={14} /> {t('sv.start')}
-          </button>
-          <button type="button" class="btn sm" disabled={!!state()?.busy || !state()?.running} onClick={() => void act('stop')}>
-            <Icon name="stop" size={14} /> {t('sv.stop')}
-          </button>
-        </div>
-      </Show>
-      <Show when={err() || state()?.error}>
-        <div class="banner error" role="alert">
-          <Icon name="alert" size={16} />
-          <span class="banner-text">{err() || state()?.error}</span>
-        </div>
-      </Show>
-    </section>
   );
 }
 

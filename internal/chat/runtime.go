@@ -251,10 +251,6 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 	if launch.Err != nil {
 		return "", "", launch.Err
 	}
-	if launch.Local {
-		// The local model's id goes in the env (it may hold characters --model refuses).
-		req.Model, req.Effort = "", ""
-	}
 	req.Env = append(req.Env, launch.Env...)
 	req.PermissionMode = s.startMode(ctx, provider, sessionID, lr.Resume)
 	mcp := s.mcpLaunch()

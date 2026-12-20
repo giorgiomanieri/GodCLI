@@ -16,8 +16,6 @@ const (
 	ProviderCursor Provider = "cursor"
 	// ProviderOpenCode is OpenCode (~/.local/share/opencode/opencode.db).
 	ProviderOpenCode Provider = "opencode"
-	// ProviderStrata is Strata's agent (DeepSeek Harness); GodCLI writes its mirror from the run events.
-	ProviderStrata Provider = "strata"
 	// ProviderOllama is GodCLI's own agent loop on an Ollama model.
 	ProviderOllama Provider = "ollama"
 	// ProviderAPI is GodCLI's own agent loop on a model of an OpenAI-compatible API.
@@ -29,7 +27,7 @@ const mirrorType = "godcli_mirror"
 
 // IsMirrored reports whether a provider's transcripts are GodCLI mirrors.
 func IsMirrored(p Provider) bool {
-	return p == ProviderCursor || p == ProviderOpenCode || p == ProviderStrata || p == ProviderOllama || p == ProviderAPI
+	return p == ProviderCursor || p == ProviderOpenCode || p == ProviderOllama || p == ProviderAPI
 }
 
 // MirrorHeader is the first line of a mirror: what the session is.

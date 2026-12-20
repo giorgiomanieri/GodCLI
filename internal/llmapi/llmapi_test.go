@@ -91,3 +91,28 @@ func TestLoopOverAPI(t *testing.T) {
 		}
 	}
 }
+
+// TestStreamedToolCall: tool call arguments arrive in pieces over SSE.
+func TestStreamedToolCall(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		for _, c := range []string{
+			`{"choices":[{"delta":{"reasoning_content":"pen"}}]}`,
+			`{"choices":[{"delta":{"reasoning_content":"so"}}]}`,
+			`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"read_file","arguments":"{\"pa"}}]}}]}`,
+			`{"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"th\":\"a\"}"}}]}}]}`,
+		} {
+			w.Write([]byte("data: " + c + "\n\n"))
+		}
+		w.Write([]byte("data: [DONE]\n\n"))
+	}))
+	defer srv.Close()
+	Init(t.TempDir())
+	base, key := srv.URL, "k"
+	Save("s", Change{BaseURL: &base, Key: &key})
+	b, _ := Resolve("s/m")
+	m, err := b.Next(t.Context(), []Message{{Role: "user", Content: "x"}}, nil)
+	if err != nil || m.Thinking != "penso" || len(m.ToolCalls) != 1 || m.ToolCalls[0].ID != "c1" || string(m.ToolCalls[0].Function.Arguments) != `{"path":"a"}` {
+		t.Fatalf("%+v %v", m, err)
+	}
+}

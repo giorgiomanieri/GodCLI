@@ -13,7 +13,6 @@ import (
 	"github.com/giorgiomanieri/godcli/internal/mcpsessions"
 	"github.com/giorgiomanieri/godcli/internal/ollama"
 	"github.com/giorgiomanieri/godcli/internal/opencode"
-	"github.com/giorgiomanieri/godcli/internal/strata"
 )
 
 // registerMore registers the routes of the providers block (Cursor, OpenCode,
@@ -21,7 +20,7 @@ import (
 func registerMore(mux *http.ServeMux, a *authRoutes, d Deps) {
 	registerSessionsMCP(mux, a, d)
 	registerPlugins(mux, a, d)
-	registerStrata(mux, a)
+	registerLocalAgentRuns(mux, a)
 	registerOllama(mux, a)
 	registerLLMAPI(mux, a, d.DataDir)
 	if d.DataDir == "" || d.Chat == nil || d.Catalog == nil {
@@ -53,7 +52,6 @@ func startProviders(d Deps) {
 	oc := opencode.New(opencode.DefaultDBPath(home), d.DB, d.Catalog)
 	d.Chat.RegisterProvider(cursor.Name, cur)
 	d.Chat.RegisterProvider(opencode.Name, oc)
-	d.Chat.RegisterProvider(strata.Name, strata.New(d.Catalog))
 	d.Chat.RegisterProvider(ollama.Name, ollama.New(d.Catalog))
 	d.Chat.RegisterProvider(llmapi.Name, llmapi.NewProvider(d.Catalog))
 	if d.Ctx != nil {

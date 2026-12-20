@@ -6,12 +6,11 @@ import { providerLabel, type Provider } from '@/types';
 const LETTER: Record<string, { letter: string; bg: string; fg: string }> = {
   cursor: { letter: 'C', bg: '#1f1f1f', fg: '#f5f5f5' },
   opencode: { letter: 'O', bg: '#3b3f4a', fg: '#f5f5f5' },
-  strata: { letter: 'S', bg: '#0f5c4d', fg: '#e6fff8' },
   ollama: { letter: 'O', bg: '#f4f4f4', fg: '#111111' },
   api: { letter: 'A', bg: '#5b3cc4', fg: '#ffffff' },
 };
 
-/** Open-weight model families, by their id: a local agent (Strata) shows the model that answered, not itself. */
+/** Open-weight model families, by their id: a local or API agent shows the model that answered, not itself. */
 const FAMILIES: { re: RegExp; letter: string; bg: string; fg: string; name: string }[] = [
   { re: /qwen|qwq/i, letter: 'Q', bg: '#615ced', fg: '#ffffff', name: 'Qwen' },
   { re: /deepseek/i, letter: 'D', bg: '#4d6bfe', fg: '#ffffff', name: 'DeepSeek' },
@@ -30,10 +29,10 @@ const FAMILIES: { re: RegExp; letter: string; bg: string; fg: string; name: stri
 /** The family of a model id, when it is one of FAMILIES. */
 export const modelFamily = (model?: string) => (model ? FAMILIES.find((f) => f.re.test(model)) : undefined);
 
-/** The mark of the agent that wrote a reply, beside each of its answers; for Strata, the mark of its model. */
+/** The mark of the agent that wrote a reply, beside each of its answers; for a local or API agent, the mark of its model. */
 export function AgentBadge(props: { provider: string; model?: string }) {
   const known = () => props.provider as Provider;
-  const fam = () => (props.provider === 'strata' || props.provider === 'ollama' || props.provider === 'api' ? modelFamily(props.model) : undefined);
+  const fam = () => (props.provider === 'ollama' || props.provider === 'api' ? modelFamily(props.model) : undefined);
   return (
     <Show
       when={fam()}

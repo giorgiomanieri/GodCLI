@@ -53,7 +53,7 @@ var Tools = []Tool{
 	},
 	{
 		Name: "local_agent",
-		Description: "Hands a self-contained task to an agent running on an open-weight model on this computer (Strata's agent on the local Strata server: no cloud, no plan limits) and returns its final answer. " +
+		Description: "Hands a self-contained task to GodCLI's own agent running on another model (an open-weight model on this computer through Ollama, or a model of an OpenAI-compatible API such as DeepSeek: no plan limits of yours) and returns its final answer. " +
 			"Use it for bulk work that does not need the strongest model: searching and reading code, summarising files or logs, listing, simple or repetitive edits. " +
 			"It knows nothing of this conversation, so the task must stand alone and say what to return. It is slower than you; it can take minutes. " +
 			"By default it only reads; set write to let it change files inside the folder. " +
@@ -62,8 +62,8 @@ var Tools = []Tool{
 			"task":    str("The task, complete in itself, with what the answer must contain."),
 			"project": str("The folder it works in: a project path from list_projects. Left out, the folder this session runs in."),
 			"write":   boolean("Let it create and change files inside the folder. Default false: read only."),
-			"engine": map[string]any{"type": "string", "enum": []string{"strata", "ollama", "api"},
-				"description": "Where the model runs: strata (the Strata server), ollama, or api (an OpenAI-compatible API saved in GodCLI, such as DeepSeek). Left out: Strata when its server runs, else Ollama."},
+			"engine": map[string]any{"type": "string", "enum": []string{"ollama", "api"},
+				"description": "Where the model runs: ollama (on this computer) or api (an OpenAI-compatible API saved in GodCLI, such as DeepSeek). Left out: Ollama when it is installed, else the API."},
 			"model": str("With engine ollama, the Ollama model (for example qwen3:8b; left out, the first downloaded model that takes tools). With engine api, endpoint/model (for example deepseek/deepseek-chat; left out, the first saved one)."),
 			"mcp_servers": map[string]any{"type": "array", "items": map[string]any{"type": "string"},
 				"description": "MCP servers it may use for this task, by the names you have them (the <server> of your mcp__<server>__<tool> tools), for example [\"blender\"]. Only those the task needs; left out, none. godcli-sessions cannot be given."},
