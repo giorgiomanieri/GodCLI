@@ -23,6 +23,9 @@ type TurnProvider interface {
 type Turn struct {
 	// SessionID is the CLI's own id; empty for a new session.
 	SessionID, Cwd, Text, Model, Effort string
+	// System gives what GodCLI adds to the agent's instructions for a session id (the
+	// work-queue rules); nil or "" for none.
+	System func(sessionID string) string
 }
 
 // TurnEvents is how a TurnProvider tells the chat what happens during a turn.
@@ -157,7 +160,9 @@ func (s *Service) runTurns(p TurnProvider, r SendRequest, started chan<- string,
 		},
 	}
 	for {
-		err := p.RunTurn(ctx, Turn{SessionID: publicID(current().session), Cwd: r.Cwd, Text: r.Text, Model: r.Model, Effort: r.Effort}, events)
+		cwd := r.Cwd
+		err := p.RunTurn(ctx, Turn{SessionID: publicID(current().session), Cwd: r.Cwd, Text: r.Text, Model: r.Model, Effort: r.Effort,
+			System: func(id string) string { return s.turnSystem(cwd, id) }}, events)
 		kk := current()
 		if publicID(kk.session) == "" {
 			// It ended before telling its id: the send gets the error.

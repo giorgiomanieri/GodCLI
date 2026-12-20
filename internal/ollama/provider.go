@@ -185,7 +185,11 @@ func (p *Provider) RunTurn(ctx context.Context, t chat.Turn, ev chat.TurnEvents)
 	// Also for a session that goes on: the send waits for this to return.
 	ev.Started(id)
 	ev.Activity("")
-	_, hist, err := Run(ctx, Options{Dir: t.Cwd, Model: model, Backend: backend, Write: true, History: history, Task: t.Text,
+	system := ""
+	if t.System != nil {
+		system = t.System(id)
+	}
+	_, hist, err := Run(ctx, Options{Dir: t.Cwd, Model: model, Backend: backend, Write: true, History: history, Task: t.Text, System: system,
 		Emit: func(e localagent.Event) {
 			switch e.Type {
 			case "thinking":

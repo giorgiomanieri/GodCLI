@@ -3,6 +3,7 @@ package ollama
 import (
 	"context"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/giorgiomanieri/godcli/internal/catalog"
@@ -11,9 +12,10 @@ import (
 	"github.com/giorgiomanieri/godcli/internal/transcript"
 )
 
-type echoBackend struct{}
+type echoBackend struct{ system *string }
 
-func (echoBackend) Next(context.Context, []Message, []map[string]any) (Message, error) {
+func (b echoBackend) Next(_ context.Context, msgs []Message, _ []map[string]any) (Message, error) {
+	*b.system = msgs[0].Content
 	return Message{Role: "assistant", Content: "ok"}, nil
 }
 
@@ -28,16 +30,24 @@ func TestGoingOnTellsTheStart(t *testing.T) {
 	t.Cleanup(func() { db.Close() })
 	cat := catalog.New(db, catalog.Roots{})
 	cat.SetMirrors(filepath.Join(dir, "mirrors"))
+	var system string
 	p := NewEngine(cat, Engine{Name: "api", Transcript: transcript.ProviderAPI, Label: "API",
 		DefaultModel: func(context.Context) (string, error) { return "fake/m", nil },
-		Backend:      func(string) (Backend, error) { return echoBackend{}, nil }})
+		Backend:      func(string) (Backend, error) { return echoBackend{&system}, nil }})
 	var started []string
 	ev := chat.TurnEvents{Started: func(id string) { started = append(started, id) }, Activity: func(string) {}, Text: func(string) {}}
-	if err := p.RunTurn(t.Context(), chat.Turn{Cwd: dir, Text: "uno"}, ev); err != nil || len(started) != 1 {
+	rules := func(id string) string { return "# Work queue " + id }
+	if err := p.RunTurn(t.Context(), chat.Turn{Cwd: dir, Text: "uno", System: rules}, ev); err != nil || len(started) != 1 {
 		t.Fatalf("first turn: %v %v", err, started)
 	}
-	if err := p.RunTurn(t.Context(), chat.Turn{SessionID: started[0], Cwd: dir, Text: "due"}, ev); err != nil {
+	if !strings.HasSuffix(system, "# Work queue "+started[0]) {
+		t.Fatalf("a new session does not get the rules with its id: %q", system)
+	}
+	if err := p.RunTurn(t.Context(), chat.Turn{SessionID: started[0], Cwd: dir, Text: "due", System: func(string) string { return "nuove regole" }}, ev); err != nil {
 		t.Fatal(err)
+	}
+	if !strings.HasSuffix(system, "nuove regole") || strings.Contains(system, "# Work queue") {
+		t.Fatalf("a session that goes on does not get the current rules: %q", system)
 	}
 	if len(started) != 2 || started[1] != started[0] {
 		t.Fatalf("the second turn did not say it started: %v", started)

@@ -59,6 +59,8 @@ type Options struct {
 	Emit func(localagent.Event)
 	// Backend is the model to ask; nil is Model on the local Ollama.
 	Backend Backend
+	// System is added to the instructions (the work-queue rules); "" for none.
+	System string
 }
 
 // Backend gives the model's next message for a conversation and the tools it may call.
@@ -390,7 +392,7 @@ func Run(ctx context.Context, o Options) (string, []Message, error) {
 	}
 
 	msgs := append([]Message(nil), o.History...)
-	if len(msgs) == 0 {
+	{
 		extra := ""
 		if !o.Write {
 			extra = " Sei in sola lettura: non puoi modificare file né eseguire comandi."
@@ -402,7 +404,16 @@ func Run(ctx context.Context, o Options) (string, []Message, error) {
 			// Models trained on other models' answers often name the wrong one: say which runs.
 			extra += " Il modello che sta rispondendo è " + o.Model + ", eseguito tramite GodCLI: se ti chiedono chi sei, rispondi con questo nome."
 		}
-		msgs = append(msgs, Message{Role: "system", Content: fmt.Sprintf(systemPrompt, o.Dir, runtime.GOOS, extra)})
+		sys := fmt.Sprintf(systemPrompt, o.Dir, runtime.GOOS, extra)
+		if o.System != "" {
+			sys += "\n\n" + o.System
+		}
+		// Rebuilt each turn, so a session that goes on gets the current rules too.
+		if len(msgs) > 0 && msgs[0].Role == "system" {
+			msgs[0] = Message{Role: "system", Content: sys}
+		} else {
+			msgs = append([]Message{{Role: "system", Content: sys}}, msgs...)
+		}
 	}
 	msgs = append(msgs, Message{Role: "user", Content: o.Task})
 	backend := o.Backend
