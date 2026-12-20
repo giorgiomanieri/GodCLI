@@ -20,6 +20,8 @@ export type PaletteItem = {
   icon: IconName;
   provider?: Provider;
   shortcut?: string;
+  /** The palette stays open (a folder opened while browsing). */
+  keepOpen?: boolean;
   run: () => void;
 };
 

@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, For, on, onMount, Show } from 'solid-js';
 
-import { allSessions, loadMany, loadSessions, projects, recentSessions, sessionsOf } from '@/catalog';
+import { allSessions, loadMany, loadProjects, loadSessions, projects, recentSessions, sessionsOf } from '@/catalog';
+import { api } from '@/api';
 import { ago, folderName } from '@/format';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
@@ -28,12 +29,16 @@ export function CommandPalette(props: { mode: PaletteMode }) {
     listPlugins().then(setPlugins, () => setPlugins([]));
     void loadMany(25);
     if (props.mode.mode === 'project') void loadSessions(props.mode.path);
+    if (props.mode.mode === 'new') void api<FolderList>('/folders').then((l) => setHome(l.home), () => undefined);
   });
 
   const items = createMemo((): PaletteItem[] => {
     const m = props.mode;
     if (m.mode === 'new') {
-      return (projects() ?? []).map((p) => ({ id: 'n:' + p.path, section: t('palette.recentFolders'), label: p.name, detail: p.path, icon: 'folder', run: () => startNew(p.path, provider()) }));
+      if (browsing()) return folderItems();
+      const recent: PaletteItem[] = (projects() ?? []).map((p) => ({ id: 'n:' + p.path, section: t('palette.recentFolders'), label: p.name, detail: p.path, icon: 'folder', run: () => startNew(p.path, provider()) }));
+      const browse: PaletteItem = { id: 'n:browse', section: t('palette.computer'), label: t('palette.browse'), detail: t('palette.browseDetail'), icon: 'search', keepOpen: true, run: () => home() && openFolder(home()) };
+      return [...recent, browse];
     }
     if (m.mode === 'project') {
       const actions: PaletteItem[] = PROVIDERS.map((p) => ({ id: 'pn:' + p, section: t('palette.actions'), label: t('common.newAgent', { agent: providerLabel[p] }), icon: 'plus', provider: p, run: () => startNew(m.path, p) }));
@@ -52,7 +57,7 @@ export function CommandPalette(props: { mode: PaletteMode }) {
       ...projectItems(projects() ?? []),
     ];
   });
-  const ranking = createMemo(() => rank(items(), query()));
+  const ranking = createMemo(() => (browsing() ? items() : rank(items(), query())));
   const search = useSearch(() => (props.mode.mode === 'all' ? query() : ''));
   /** Matches in the text of the conversations, after the ones by name (a session already listed is not repeated). */
   const hitItems = createMemo((): PaletteItem[] => {
@@ -77,8 +82,60 @@ export function CommandPalette(props: { mode: PaletteMode }) {
   createEffect(() => list.querySelector<HTMLElement>('[data-index="' + active() + '"]')?.scrollIntoView({ block: 'nearest' }));
 
   const run = (item: PaletteItem) => {
-    closePalette();
+    if (!item.keepOpen) closePalette();
     item.run();
+  };
+
+  /* ----- Browsing the folders of this computer, for a session in a folder no session used yet ----- */
+  type FolderList = { path: string; parent?: string; home: string; roots?: { name: string; path: string }[]; dirs: { name: string; path: string }[] };
+  const [home, setHome] = createSignal('');
+  const [listing, setListing] = createSignal<FolderList>();
+  const sep = () => (home().includes('\\') ? '\\' : '/');
+  const pathLike = (q: string) => /^[a-zA-Z]:[\\/]/.test(q) || q.startsWith('/') || q.startsWith('~');
+  const browsing = () => props.mode.mode === 'new' && pathLike(query().trim());
+  /** The typed path split into the folder to list and the start of a name in it. */
+  const typed = createMemo(() => {
+    let q = query().trim();
+    if (q.startsWith('~') && home()) q = home() + q.slice(1);
+    const cut = Math.max(q.lastIndexOf('/'), q.lastIndexOf('\\'));
+    return { dir: q.slice(0, cut + 1), rest: q.slice(cut + 1).toLowerCase() };
+  });
+  createEffect(
+    on(
+      () => (browsing() ? typed().dir : ''),
+      (dir) => {
+        if (!dir) return;
+        const want = dir;
+        api<FolderList>('/folders?path=' + encodeURIComponent(dir)).then(
+          (l) => typed().dir === want && setListing(l),
+          () => typed().dir === want && setListing(undefined),
+        );
+      },
+    ),
+  );
+  const openFolder = (path: string) => setQuery(path.endsWith(sep()) ? path : path + sep());
+  const startIn = (path: string) => {
+    void api('/projects', { method: 'POST', json: { path } })
+      .then(() => loadProjects())
+      .catch(() => undefined);
+    startNew(path, provider());
+  };
+  const folderItems = (): PaletteItem[] => {
+    const l = listing();
+    const section = t('palette.folders');
+    if (!l) return [];
+    const out: PaletteItem[] = [];
+    const rest = typed().rest;
+    if (!rest) out.push({ id: 'f:here', section, label: t('palette.startHere'), detail: l.path, icon: 'plus', run: () => startIn(l.path) });
+    if (l.parent && !rest) out.push({ id: 'f:up', section, label: t('palette.parent'), detail: l.parent, icon: 'folder', keepOpen: true, run: () => openFolder(l.parent ?? '') });
+    for (const d of l.dirs) {
+      if (rest && !d.name.toLowerCase().includes(rest)) continue;
+      out.push({ id: 'f:' + d.path, section, label: d.name, detail: d.path, icon: 'folder', keepOpen: true, run: () => openFolder(d.path) });
+    }
+    for (const r of l.roots ?? []) {
+      if (!rest) out.push({ id: 'r:' + r.path, section: t('palette.drives'), label: r.name, detail: r.path, icon: 'folder', keepOpen: true, run: () => openFolder(r.path) });
+    }
+    return out;
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
