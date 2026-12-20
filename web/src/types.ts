@@ -11,9 +11,9 @@ export type Project = {
   trashedAt?: number;
 };
 
-export type Provider = 'claude' | 'codex' | 'cursor' | 'opencode' | 'strata';
+export type Provider = 'claude' | 'codex' | 'cursor' | 'opencode' | 'strata' | 'ollama';
 
-export const PROVIDERS: Provider[] = ['claude', 'codex', 'strata', 'cursor', 'opencode'];
+export const PROVIDERS: Provider[] = ['claude', 'codex', 'strata', 'ollama', 'cursor', 'opencode'];
 
 export type Session = {
   provider: Provider;
@@ -118,7 +118,7 @@ export type SendResult = { provider: Provider; sessionId: string; terminalId: st
 /** One terminal of the server, as GET and POST /api/terminals give it. */
 export type TerminalInfo = { id: string; kind: string; dir: string; exited: boolean };
 
-export const providerLabel: Record<Provider, string> = { claude: 'Claude', codex: 'Codex', cursor: 'Cursor', opencode: 'OpenCode', strata: 'Strata' };
+export const providerLabel: Record<Provider, string> = { claude: 'Claude', codex: 'Codex', cursor: 'Cursor', opencode: 'OpenCode', strata: 'Strata', ollama: 'Ollama' };
 
 export const otherProvider = (p: Provider): Provider => (p === 'claude' ? 'codex' : 'claude');
 
@@ -126,7 +126,7 @@ export const otherProvider = (p: Provider): Provider => (p === 'claude' ? 'codex
 export const switchTargets = (p: Provider): Provider[] => [otherProvider(p), ...PROVIDERS.filter((x) => x !== p && x !== otherProvider(p))];
 
 /** Agents run one process per message (Cursor, OpenCode): no terminal, no /clear. */
-export const isPerTurn = (p: Provider): boolean => p === 'cursor' || p === 'opencode' || p === 'strata';
+export const isPerTurn = (p: Provider): boolean => p === 'cursor' || p === 'opencode' || p === 'strata' || p === 'ollama';
 
 /** A model an agent offers, as GET /api/agents gives it. */
 export type ModelInfo = { id: string; label: string; efforts: string[]; defaultEffort: string };

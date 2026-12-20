@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/http"
 	"testing"
+
+	"github.com/giorgiomanieri/godcli/internal/ollama"
 )
 
 func TestParseOpenCodeModels(t *testing.T) {
@@ -18,18 +20,21 @@ func TestListHasEveryAgent(t *testing.T) {
 	// Strata is found under LOCALAPPDATA: point it at an empty folder.
 	t.Setenv("LOCALAPPDATA", t.TempDir())
 	t.Setenv("STRATA_HARNESS_DIR", "")
+	// Ollama: no program on the PATH, no server at its address.
+	t.Setenv("OLLAMA_HOST", "127.0.0.1:9")
+	t.Cleanup(ollama.SetExeForTest(""))
 	s := New()
 	s.lookPath = func(string) (string, error) { return "", errors.New("missing") }
 	s.client.Transport = failing{}
 	list := s.List(context.Background())
-	if len(list) != 5 {
+	if len(list) != 6 {
 		t.Fatalf("%d agents", len(list))
 	}
 	for _, a := range list {
 		if a.Installed || a.InstallURL == "" || a.UpdateAvailable {
 			t.Fatalf("%+v", a)
 		}
-		if (a.Provider == "cursor" || a.Provider == "opencode" || a.Provider == "strata") != a.PerTurn {
+		if (a.Provider == "cursor" || a.Provider == "opencode" || a.Provider == "strata" || a.Provider == "ollama") != a.PerTurn {
 			t.Fatalf("perTurn %+v", a)
 		}
 	}

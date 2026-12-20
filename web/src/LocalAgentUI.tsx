@@ -7,6 +7,7 @@ import { errorText } from '@/format';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { MessageMarkdown } from '@/MessageMarkdown';
+import { openExternal } from '@/remote';
 import { parseInput } from '@/tools';
 import type { Message } from '@/types';
 
@@ -171,6 +172,153 @@ export function StrataServerPanel() {
         <div class="banner error" role="alert">
           <Icon name="alert" size={16} />
           <span class="banner-text">{err() || state()?.error}</span>
+        </div>
+      </Show>
+    </section>
+  );
+}
+
+type OllamaOp = { busy: boolean; step?: string; completed?: number; total?: number; error?: string };
+type OllamaState = {
+  installed: boolean;
+  running: boolean;
+  version?: string;
+  models: { name: string; size: number; parameters?: string; quantization?: string }[];
+  modelsDir: string;
+  install: OllamaOp;
+  pulls: Record<string, OllamaOp>;
+  canInstall: boolean;
+};
+
+const gb = (n?: number) => (n ? (n / 1e9).toFixed(n > 1e10 ? 0 : 1) + ' GB' : '');
+const pct = (o: OllamaOp) => (o.total ? Math.floor(((o.completed ?? 0) * 100) / o.total) + '%' : '');
+
+/** Settings, Agents, Ollama: install it, start it, download and delete models, and where they are kept. */
+export function OllamaPanel() {
+  const [state, { refetch, mutate }] = createResource(() => api<OllamaState>('/ollama'));
+  const [model, setModel] = createSignal('');
+  const [dir, setDir] = createSignal<string>();
+  const [err, setErr] = createSignal('');
+  const busy = () => !!state()?.install.busy || Object.values(state()?.pulls ?? {}).some((p) => p.busy);
+  let wasBusy = false;
+  const timer = setInterval(() => {
+    if (busy()) {
+      wasBusy = true;
+      void refetch();
+    } else if (wasBusy) {
+      wasBusy = false;
+      void loadAgents(true);
+    }
+  }, 1500);
+  onCleanup(() => clearInterval(timer));
+  const call = async (path: string, init: Parameters<typeof api>[1]) => {
+    setErr('');
+    try {
+      mutate(await api<OllamaState>(path, init));
+      void loadAgents(true);
+      return true;
+    } catch (e) {
+      setErr(errorText(e));
+      return false;
+    }
+  };
+  const pull = async () => {
+    const m = model().trim();
+    if (m && (await call('/ollama/pull', { method: 'POST', json: { model: m } }))) setModel('');
+  };
+  const installText = (o: OllamaOp) =>
+    o.step === 'download' ? t('ol.downloading', { pct: pct(o), size: gb(o.total) }) : o.step === 'verify' ? t('ol.verifying') : o.step === 'start' ? t('ol.starting') : t('ol.installing');
+  return (
+    <section class="sv-panel">
+      <header class="sv-head">
+        <strong>{t('ol.title')}</strong>
+        <span class="sv-state" classList={{ on: !!state()?.running }}>
+          <span class="dot" classList={{ ollama: !!state()?.running }} />
+          {state()?.running ? t('ol.running', { version: state()?.version ?? '' }) : state()?.installed ? t('ol.stopped') : t('ol.notInstalled')}
+        </span>
+      </header>
+      <p class="field-hint">{t('ol.sub')}</p>
+      <Show when={state()}>
+        {(s) => (
+          <>
+            <Show when={!s().installed}>
+              <div class="sv-row">
+                <Show when={s().install.busy} fallback={
+                  <Show when={s().canInstall} fallback={<button type="button" class="btn sm" onClick={() => openExternal('https://ollama.com/download')}>{t('ol.download')}</button>}>
+                    <button type="button" class="btn primary sm" onClick={() => void call('/ollama/install', { method: 'POST' })}>
+                      <Icon name="download" size={14} /> {t('ol.install')}
+                    </button>
+                    <span class="field-hint grow">{t('ol.installHint')}</span>
+                  </Show>
+                }>
+                  <span class="spinner" aria-hidden="true" />
+                  <span class="grow">{installText(s().install)}</span>
+                </Show>
+              </div>
+            </Show>
+            <Show when={s().installed && !s().running && !s().install.busy}>
+              <div class="sv-row">
+                <button type="button" class="btn primary sm" onClick={() => void call('/ollama/start', { method: 'POST' })}>
+                  <Icon name="send" size={14} /> {t('ol.start')}
+                </button>
+              </div>
+            </Show>
+            <Show when={s().running}>
+              <div class="ol-models">
+                <For each={s().models} fallback={<p class="muted">{t('ol.noModels')}</p>}>
+                  {(m) => (
+                    <div class="sv-row">
+                      <span class="mono grow">{m.name}</span>
+                      <span class="muted">{[m.parameters, m.quantization, gb(m.size)].filter(Boolean).join(' · ')}</span>
+                      <button type="button" class="btn sm ghost" aria-label={t('ol.delete', { model: m.name })} title={t('ol.delete', { model: m.name })}
+                        onClick={() => void call('/ollama/delete', { method: 'POST', json: { model: m.name } })}>
+                        <Icon name="trash" size={14} />
+                      </button>
+                    </div>
+                  )}
+                </For>
+                <For each={Object.entries(s().pulls)}>
+                  {([name, p]) => (
+                    <div class="sv-row">
+                      <Show when={p.busy} fallback={<Icon name="alert" size={14} />}>
+                        <span class="spinner" aria-hidden="true" />
+                      </Show>
+                      <span class="mono">{name}</span>
+                      <span class="grow muted">{p.error ? p.error : [p.step, pct(p), gb(p.total)].filter(Boolean).join(' · ')}</span>
+                    </div>
+                  )}
+                </For>
+              </div>
+              <form class="sv-row" onSubmit={(e) => (e.preventDefault(), void pull())}>
+                <label class="field grow">
+                  <span class="visually-hidden">{t('ol.pullLabel')}</span>
+                  <input class="input mono" value={model()} onInput={(e) => setModel(e.currentTarget.value)} placeholder="qwen3:8b" />
+                </label>
+                <button type="submit" class="btn sm" disabled={!model().trim()}>
+                  <Icon name="download" size={14} /> {t('ol.pull')}
+                </button>
+              </form>
+              <p class="field-hint">{t('ol.pullHint')}</p>
+            </Show>
+            <Show when={s().installed}>
+              <form class="sv-row" onSubmit={(e) => (e.preventDefault(), void call('/ollama/models-dir', { method: 'PUT', json: { dir: dir() ?? s().modelsDir } }))}>
+                <label class="field grow">
+                  <span class="field-hint">{t('ol.dir')}</span>
+                  <input class="input mono" value={dir() ?? s().modelsDir} onInput={(e) => setDir(e.currentTarget.value)} />
+                </label>
+                <button type="submit" class="btn sm" disabled={dir() === undefined || dir() === s().modelsDir}>
+                  {t('ol.saveDir')}
+                </button>
+              </form>
+              <p class="field-hint">{t('ol.dirHint')}</p>
+            </Show>
+          </>
+        )}
+      </Show>
+      <Show when={err() || state()?.install.error}>
+        <div class="banner error" role="alert">
+          <Icon name="alert" size={16} />
+          <span class="banner-text">{err() || state()?.install.error}</span>
         </div>
       </Show>
     </section>
