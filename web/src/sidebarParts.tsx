@@ -62,6 +62,31 @@ export function orderedOnScreen(): Session[] {
   return out;
 }
 
+const projectsOnScreen = new Map<string, Project>();
+
+/** A project row tells the sidebar which project it shows (until it goes away). */
+export function registerProjectRow(p: () => Project) {
+  let k = '';
+  const set = () => {
+    if (k) projectsOnScreen.delete(k);
+    k = p().path;
+    projectsOnScreen.set(k, p());
+  };
+  set();
+  onCleanup(() => k && projectsOnScreen.delete(k));
+  return set;
+}
+
+/** The projects the sidebar shows, top to bottom. */
+export function projectsInOrder(): Project[] {
+  const out: Project[] = [];
+  document.querySelectorAll<HTMLElement>('.sidebar [data-proj-path]').forEach((el) => {
+    const p = projectsOnScreen.get(el.dataset.projPath ?? '');
+    if (p) out.push(p);
+  });
+  return out;
+}
+
 // --- Drag and drop: a row onto another row nests it there ---
 
 export const DRAG_TYPE = 'application/x-godcli-session';
@@ -266,7 +291,7 @@ export function SelectionBar() {
       </button>
       <div class="select-actions">
         <button type="button" class="btn sm" disabled={!count() || busy()} onClick={() => void archive()}>
-          <Icon name="archive" size={14} />
+          <Icon name="trash" size={14} />
           {t('sidebar.select.archive')}
         </button>
         <button type="button" class="btn sm danger" disabled={!count() || busy()} onClick={() => setConfirmDelete(true)}>

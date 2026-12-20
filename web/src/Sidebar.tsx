@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 
 import { byPinnedRecent, hasSessions, loadMany, loadSessions, projects, projectsError, sessionsOf } from '@/catalog';
 import { ago } from '@/format';
@@ -36,8 +36,11 @@ import {
   selectAll,
   selecting,
   selectMode,
+  selectProjectRange,
   selectRange,
   sessionStatus,
+  setAnchor,
+  setProjectAnchor,
   setProjectSort,
   setSidebarFilter,
   sidebarFilter,
@@ -64,6 +67,8 @@ import {
   openNestPicker,
   orderedOnScreen,
   ProjectStatusDot,
+  projectsInOrder,
+  registerProjectRow,
   registerRow,
   ResizeHandle,
   rowSession,
@@ -123,7 +128,7 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
     { icon: 'nest', label: t('sidebar.nest.under'), separator: true, run: () => openNestPicker(s(), props.candidates()) },
     ...(nested() ? [{ icon: 'nest', label: t('sidebar.nest.remove'), run: () => void unnestSession(s()).catch((e) => showNotice(t('sessions.failed', { message: errorText(e) }), 'error')) } as MenuEntry] : []),
     { icon: 'checkSquare', label: t('sidebar.select.start'), run: () => startSelecting(s()) },
-    { icon: 'archive', label: t('sessions.archive'), run: () => void archiveSession(s(), true) },
+    { icon: 'trash', label: t('sessions.archive'), run: () => void archiveSession(s(), true) },
     { icon: 'copy', label: t('sessions.copyId'), run: () => void copySessionId(s()) },
     { icon: 'trash', label: t('sessions.delete'), danger: true, separator: true, run: () => requestDelete(s()) },
   ];
@@ -139,7 +144,11 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
       e.preventDefault();
       selectRange(s(), orderedOnScreen());
     } else if (selecting()) toggleSelected(s());
-    else selectSession(s());
+    else {
+      // The session opened is where a later Shift+click range starts.
+      setAnchor(s());
+      selectSession(s());
+    }
   };
   const depth = () => props.row.depth;
   return (
@@ -260,6 +269,8 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
   const [closedHere, setClosedHere] = createSignal(false);
   const menu = createRowMenu();
   const path = () => props.project.path;
+  const updateOnScreen = registerProjectRow(() => props.project);
+  createEffect(on(() => props.project, updateOnScreen, { defer: true }));
   const folders = () => [path(), ...props.worktrees];
   const open = () => props.matches !== undefined || (props.filtered ? !closedHere() : isExpanded(path()));
   const toggle = () => (props.filtered ? setClosedHere(!closedHere()) : expandProject(path(), !isExpanded(path())));
@@ -307,7 +318,7 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
     { icon: 'palette', label: t('sidebar.color.menu'), run: () => setColoring(true) },
     { icon: 'edit', label: t('sessions.rename'), separator: true, run: () => setRenaming(true) },
     // CodeCLI's "Remove from list" hides the project (its files stay): GodCLI's archive, which the Archive dialog undoes.
-    { icon: 'archive', label: t('sidebar.project.remove'), danger: true, run: () => void archiveProject(props.project) },
+    { icon: 'trash', label: t('sidebar.project.remove'), danger: true, run: () => void archiveProject(props.project) },
   ];
   const commit = (value: string) => {
     setRenaming(false);
@@ -356,14 +367,23 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
           </Show>
           <button
             class="tree-head"
+            data-proj-path={path()}
             aria-expanded={open()}
+            onMouseDown={(e) => e.shiftKey && e.preventDefault()}
             onClick={(e) => {
-              // Ctrl/Cmd+click chooses the project instead of opening it.
+              // Ctrl/Cmd+click chooses the project instead of opening it; Shift+click chooses every
+              // project from the last one clicked to this one.
               if (e.ctrlKey || e.metaKey) {
                 e.preventDefault();
                 toggleProjectSelected(props.project);
                 return;
               }
+              if (e.shiftKey) {
+                e.preventDefault();
+                selectProjectRange(props.project, projectsInOrder());
+                return;
+              }
+              setProjectAnchor(props.project);
               toggle();
             }}
             title={path()}
@@ -633,7 +653,7 @@ export function Sidebar() {
           </Show>
           <Show when={!query().trim() && sidebarFilter() === 'all'}>
             <button type="button" class="tree-archived" onClick={openArchived}>
-              <Icon name="archive" size={15} />
+              <Icon name="trash" size={15} />
               <span>{t('archive.title')}</span>
             </button>
           </Show>
