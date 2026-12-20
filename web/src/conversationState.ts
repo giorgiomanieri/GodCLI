@@ -36,6 +36,22 @@ export function mergeMessages(current: Message[], incoming: Message[], where: 'a
   return where === 'append' ? [...next, ...fresh] : [...fresh, ...next];
 }
 
+/** Merges the newest page: a message the live updates missed goes before the one it precedes in the page. */
+export function mergeInPlace(current: Message[], page: Message[]): Message[] {
+  const known = new Set(current.map((m) => m.id));
+  if (page.every((m) => known.has(m.id))) return mergeMessages(current, page, 'append');
+  let next = mergeMessages(current, page.filter((m) => known.has(m.id)), 'append');
+  for (let i = page.length - 1; i >= 0; i--) {
+    const m = page[i];
+    if (known.has(m.id)) continue;
+    const after = page.slice(i + 1).find((x) => known.has(x.id));
+    const at = after ? next.findIndex((x) => x.id === after.id) : -1;
+    next = at < 0 ? [...next, m] : [...next.slice(0, at), m, ...next.slice(at)];
+    known.add(m.id);
+  }
+  return next;
+}
+
 /**
  * A session's conversation, older pages on request, kept live through
  * /api/events. A session with an empty id is a new one for session.cwd: its
@@ -155,6 +171,25 @@ export function useConversation(session: () => Session, active: () => boolean, t
   useEvent('permission_resolved', (e) => setPermissions((list) => list.filter((p) => p.id !== e.id)));
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(idleTimer));
+  // While the agent works, the newest page every few seconds: a live update that did not
+  // arrive (seen with Claude's progress lines) shows up without reloading the page.
+  let workTimer: ReturnType<typeof setInterval> | undefined;
+  const stopWorkTimer = () => {
+    clearInterval(workTimer);
+    workTimer = undefined;
+  };
+  onCleanup(stopWorkTimer);
+  createEffect(() => {
+    const sid = id();
+    if (!sid || !active() || activity().state === 'idle') return stopWorkTimer();
+    if (workTimer) return;
+    workTimer = setInterval(() => {
+      if (id() !== sid || !active()) return stopWorkTimer();
+      loadPage(sid, 0)
+        .then((page) => id() === sid && setMessages((current) => mergeInPlace(current, page.messages)))
+        .catch(() => undefined);
+    }, 5000);
+  });
   useEvent('activity', (e) => {
     if (!isMine(e.provider, e.sessionId)) return;
     setActivity({ state: e.state, tool: e.tool });

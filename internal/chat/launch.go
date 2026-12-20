@@ -50,6 +50,21 @@ func (s *Service) SetSystemPrompt(f func(cwd, sessionID string) string) {
 	s.mu.Unlock()
 }
 
+// turnSystem is the text a per-turn agent's instructions get ("" when none).
+func (s *Service) turnSystem(cwd, sessionID string) string {
+	s.mu.Lock()
+	f := s.systemPrompt
+	s.mu.Unlock()
+	if f == nil {
+		return ""
+	}
+	text := f(cwd, sessionID)
+	if strings.Contains(text, "# Work queue") {
+		text += " The other sessions' queues are the other .json files in the same folder: read them when the person asks about the project's queue."
+	}
+	return text
+}
+
 // systemPromptFile writes the text to add for this start and returns its path ("" when none).
 func (s *Service) systemPromptFile(cwd, sessionID string) string {
 	s.mu.Lock()
