@@ -27,14 +27,14 @@ func TestListHasEveryAgent(t *testing.T) {
 	s.lookPath = func(string) (string, error) { return "", errors.New("missing") }
 	s.client.Transport = failing{}
 	list := s.List(context.Background())
-	if len(list) != 6 {
+	if len(list) != 7 {
 		t.Fatalf("%d agents", len(list))
 	}
 	for _, a := range list {
 		if a.Installed || a.InstallURL == "" || a.UpdateAvailable {
 			t.Fatalf("%+v", a)
 		}
-		if (a.Provider == "cursor" || a.Provider == "opencode" || a.Provider == "strata" || a.Provider == "ollama") != a.PerTurn {
+		if (a.Provider == "cursor" || a.Provider == "opencode" || a.Provider == "strata" || a.Provider == "ollama" || a.Provider == "api") != a.PerTurn {
 			t.Fatalf("perTurn %+v", a)
 		}
 	}

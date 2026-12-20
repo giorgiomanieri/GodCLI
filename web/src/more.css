@@ -10,6 +10,8 @@
   --strata-soft: #dcf5ee;
   --ollama: #3d3d3d;
   --ollama-soft: #ececec;
+  --api: #5b3cc4;
+  --api-soft: #ece7fb;
 }
 [data-scheme="dark"] {
   --cursor: #9aa6ff;
@@ -20,6 +22,8 @@
   --strata-soft: #0f2e27;
   --ollama: #e8e8e8;
   --ollama-soft: #2a2a2a;
+  --api: #b8a6ff;
+  --api-soft: #241c40;
 }
 
 .badge.cursor { background: var(--cursor-soft); color: var(--cursor); }
@@ -42,6 +46,12 @@
 .start-card.ollama:hover { border-color: var(--ollama); }
 .start-card.ollama .start-icon { background: var(--ollama-soft); color: var(--ollama); }
 .dialog-icon.ollama { background: var(--ollama-soft); color: var(--ollama); }
+.badge.api { background: var(--api-soft); color: var(--api); }
+.dot.api { background: var(--api); }
+.start-card.api:hover { border-color: var(--api); }
+.start-card.api .start-icon { background: var(--api-soft); color: var(--api); }
+.dialog-icon.api { background: var(--api-soft); color: var(--api); }
+.api-ep { border-top: 1px solid var(--border, #8884); padding-top: 8px; margin-top: 8px; display: grid; gap: 6px; }
 
 /* A CLI that is not installed: the card leads to its official page. */
 .start-card.more-missing { border-style: dashed; box-shadow: none; }

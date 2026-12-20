@@ -33,10 +33,13 @@ type Message struct {
 	Thinking  string     `json:"thinking,omitempty"`
 	ToolCalls []ToolCall `json:"tool_calls,omitempty"`
 	ToolName  string     `json:"tool_name,omitempty"`
+	// ToolCallID ties a tool result to its call (OpenAI-compatible APIs).
+	ToolCallID string `json:"tool_call_id,omitempty"`
 }
 
 // ToolCall is a call the model asks for.
 type ToolCall struct {
+	ID       string `json:"id,omitempty"`
 	Function struct {
 		Name      string          `json:"name"`
 		Arguments json.RawMessage `json:"arguments"`
@@ -54,6 +57,26 @@ type Options struct {
 	Task    string
 	// Emit gets each step, as the Strata Harness writes them (thinking, tool_call, tool_result, text).
 	Emit func(localagent.Event)
+	// Backend is the model to ask; nil is Model on the local Ollama.
+	Backend Backend
+}
+
+// Backend gives the model's next message for a conversation and the tools it may call.
+type Backend interface {
+	Next(ctx context.Context, msgs []Message, tools []map[string]any) (Message, error)
+}
+
+// ollamaBackend is a model of the local Ollama, with the context window it is asked for.
+type ollamaBackend struct {
+	model  string
+	numCtx int
+}
+
+func (b *ollamaBackend) Next(ctx context.Context, msgs []Message, tools []map[string]any) (Message, error) {
+	if b.numCtx == 0 {
+		b.numCtx = contextFor(ctx, b.model)
+	}
+	return chatOnce(ctx, b.model, msgs, tools, b.numCtx)
 }
 
 const (
@@ -378,12 +401,20 @@ func Run(ctx context.Context, o Options) (string, []Message, error) {
 		msgs = append(msgs, Message{Role: "system", Content: fmt.Sprintf(systemPrompt, o.Dir, runtime.GOOS, extra)})
 	}
 	msgs = append(msgs, Message{Role: "user", Content: o.Task})
-	numCtx := contextFor(ctx, o.Model)
+	backend := o.Backend
+	if backend == nil {
+		backend = &ollamaBackend{model: o.Model}
+	}
 	callN := 0
 	for step := 0; step < maxSteps; step++ {
-		reply, err := chatOnce(ctx, o.Model, msgs, defs, numCtx)
+		reply, err := backend.Next(ctx, msgs, defs)
 		if err != nil {
 			return "", msgs, err
+		}
+		for i := range reply.ToolCalls {
+			if reply.ToolCalls[i].ID == "" {
+				reply.ToolCalls[i].ID = fmt.Sprintf("call_%d", callN+i+1)
+			}
 		}
 		msgs = append(msgs, reply)
 		if t := strings.TrimSpace(reply.Thinking); t != "" {
@@ -400,7 +431,10 @@ func Run(ctx context.Context, o Options) (string, []Message, error) {
 		}
 		for _, tc := range reply.ToolCalls {
 			callN++
-			id := fmt.Sprintf("call_%d", callN)
+			id := tc.ID
+			if id == "" {
+				id = fmt.Sprintf("call_%d", callN)
+			}
 			name := tc.Function.Name
 			args := tc.Function.Arguments
 			// Some models send the arguments as a JSON string.
@@ -421,7 +455,7 @@ func Run(ctx context.Context, o Options) (string, []Message, error) {
 			}
 			res, _ := json.Marshal(out)
 			emit(localagent.Event{Type: "tool_result", CallID: id, Tool: name, Status: status, Result: res})
-			msgs = append(msgs, Message{Role: "tool", ToolName: name, Content: out})
+			msgs = append(msgs, Message{Role: "tool", ToolName: name, ToolCallID: id, Content: out})
 			if ctx.Err() != nil {
 				return "", msgs, ctx.Err()
 			}

@@ -471,7 +471,7 @@ func (w *writer) changed(q string, args ...any) (int, error) {
 	return int(n), nil
 }
 
-var providers = []string{"claude", "codex", "cursor", "opencode", "strata", "ollama"}
+var providers = []string{"claude", "codex", "cursor", "opencode", "strata", "ollama", "api"}
 
 // key is the GodCLI session of a source session, "" when GodCLI has no such agent.
 func (s srcSession) ok() bool {

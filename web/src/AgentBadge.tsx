@@ -8,6 +8,7 @@ const LETTER: Record<string, { letter: string; bg: string; fg: string }> = {
   opencode: { letter: 'O', bg: '#3b3f4a', fg: '#f5f5f5' },
   strata: { letter: 'S', bg: '#0f5c4d', fg: '#e6fff8' },
   ollama: { letter: 'O', bg: '#f4f4f4', fg: '#111111' },
+  api: { letter: 'A', bg: '#5b3cc4', fg: '#ffffff' },
 };
 
 /** Open-weight model families, by their id: a local agent (Strata) shows the model that answered, not itself. */
@@ -32,7 +33,7 @@ export const modelFamily = (model?: string) => (model ? FAMILIES.find((f) => f.r
 /** The mark of the agent that wrote a reply, beside each of its answers; for Strata, the mark of its model. */
 export function AgentBadge(props: { provider: string; model?: string }) {
   const known = () => props.provider as Provider;
-  const fam = () => (props.provider === 'strata' || props.provider === 'ollama' ? modelFamily(props.model) : undefined);
+  const fam = () => (props.provider === 'strata' || props.provider === 'ollama' || props.provider === 'api' ? modelFamily(props.model) : undefined);
   return (
     <Show
       when={fam()}

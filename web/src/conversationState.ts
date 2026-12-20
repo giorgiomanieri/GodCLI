@@ -153,12 +153,19 @@ export function useConversation(session: () => Session, active: () => boolean, t
     setPermissions((list) => [...list.filter((p) => p.id !== e.request.id), e.request]);
   });
   useEvent('permission_resolved', (e) => setPermissions((list) => list.filter((p) => p.id !== e.id)));
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(idleTimer));
   useEvent('activity', (e) => {
     if (!isMine(e.provider, e.sessionId)) return;
     setActivity({ state: e.state, tool: e.tool });
-    // A turn ended with a sent message still unconfirmed (it reached the transcript before
-    // this view watched it): the newest page brings it, in its place.
-    if (e.state === 'idle' && pending().length) void refresh(e.sessionId);
+    // A turn ended: the newest page brings what the live updates may have missed (a sent message
+    // that reached the transcript before this view watched it, an answer written while the server
+    // restarted or the socket dropped), merged by id with what is shown.
+    if (e.state === 'idle') {
+      clearTimeout(idleTimer);
+      const sid = e.sessionId;
+      idleTimer = setTimeout(() => id() === sid && void refresh(sid), 600);
+    }
     if (e.error) setError(t('more.turnError', { agent: providerLabel[e.provider], error: e.error }));
   });
   useReconnect(() => id() && void refresh(id()));

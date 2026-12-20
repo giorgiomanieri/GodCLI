@@ -9,6 +9,7 @@ import (
 
 	"github.com/giorgiomanieri/godcli/internal/chat"
 	"github.com/giorgiomanieri/godcli/internal/cursor"
+	"github.com/giorgiomanieri/godcli/internal/llmapi"
 	"github.com/giorgiomanieri/godcli/internal/mcpsessions"
 	"github.com/giorgiomanieri/godcli/internal/ollama"
 	"github.com/giorgiomanieri/godcli/internal/opencode"
@@ -22,6 +23,7 @@ func registerMore(mux *http.ServeMux, a *authRoutes, d Deps) {
 	registerPlugins(mux, a, d)
 	registerStrata(mux, a)
 	registerOllama(mux, a)
+	registerLLMAPI(mux, a, d.DataDir)
 	if d.DataDir == "" || d.Chat == nil || d.Catalog == nil {
 		return
 	}
@@ -53,6 +55,7 @@ func startProviders(d Deps) {
 	d.Chat.RegisterProvider(opencode.Name, oc)
 	d.Chat.RegisterProvider(strata.Name, strata.New(d.Catalog))
 	d.Chat.RegisterProvider(ollama.Name, ollama.New(d.Catalog))
+	d.Chat.RegisterProvider(llmapi.Name, llmapi.NewProvider(d.Catalog))
 	if d.Ctx != nil {
 		go cur.Run(d.Ctx, 20*time.Second)
 		go oc.Run(d.Ctx, 20*time.Second)

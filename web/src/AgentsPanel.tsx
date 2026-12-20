@@ -12,6 +12,7 @@ import { PanelFrame, ProviderBadge } from '@/ui';
 
 const AgentConfig = lazy(() => import('@/AgentConfig').then((m) => ({ default: m.AgentConfig })));
 const StrataServerPanel = lazy(() => import('@/LocalAgentUI').then((m) => ({ default: m.StrataServerPanel })));
+const ApiPanel = lazy(() => import('@/LocalAgentUI').then((m) => ({ default: m.ApiPanel })));
 const OllamaPanel = lazy(() => import('@/LocalAgentUI').then((m) => ({ default: m.OllamaPanel })));
 const TerminalView = lazy(() => import('@/TerminalView').then((m) => ({ default: m.TerminalView })));
 
@@ -39,7 +40,7 @@ function AgentCard(props: { agent: AgentInfo; updating: boolean; onUpdate: () =>
         <Show when={a().updateAvailable}>
           <span class="chip">{t('agents.updateAvailable')}</span>
         </Show>
-        <Show when={managed(a().provider) || (!a().installed && a().provider !== 'ollama')}>
+        <Show when={managed(a().provider) || (!a().installed && a().provider !== 'ollama' && a().provider !== 'api')}>
           <button type="button" class="btn sm" classList={{ primary: a().updateAvailable }} disabled={props.updating && managed(a().provider)} onClick={install}>
             <Icon name="download" size={14} /> {a().installed ? t('agents.update') : t('agents.install')}
           </button>
@@ -51,6 +52,9 @@ function AgentCard(props: { agent: AgentInfo; updating: boolean; onUpdate: () =>
       </Show>
       <Show when={a().provider === 'ollama'}>
         <OllamaPanel />
+      </Show>
+      <Show when={a().provider === 'api'}>
+        <ApiPanel />
       </Show>
       <Show when={managed(a().provider)}>
         <AgentConfig agent={a()} />
