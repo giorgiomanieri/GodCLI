@@ -241,11 +241,18 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 		// Codex chooses its own id: the session is known by its terminal until its rollout appears.
 		sessionID = pendingPrefix + terminalID
 	}
-	lr := LaunchRequest{Provider: provider, SessionID: sessionID, Resume: req.Resume != "", CodeMode: r.CodeMode}
+	lr := LaunchRequest{Provider: provider, SessionID: sessionID, Resume: req.Resume != "", CodeMode: r.CodeMode, Model: r.Model}
 	if lr.Resume {
 		lr.Transcript = s.cat.Path(ctx, provider, sessionID)
 	}
 	launch := s.launchFor(ctx, lr)
+	if launch.Err != nil {
+		return "", "", launch.Err
+	}
+	if launch.Local {
+		// The local model's id goes in the env (it may hold characters --model refuses).
+		req.Model, req.Effort = "", ""
+	}
 	req.Env = append(req.Env, launch.Env...)
 	req.PermissionMode = s.startMode(ctx, provider, sessionID, lr.Resume)
 	mcp := s.mcpLaunch()

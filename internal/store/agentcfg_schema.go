@@ -13,4 +13,9 @@ CREATE TABLE agentcfg_codemode (
 	enabled INTEGER NOT NULL,
 	updated_at INTEGER NOT NULL
 );`)
+	// The Claude sessions that run on a local model served by Strata.
+	Register("agentcfg-002-local", `CREATE TABLE agentcfg_local (
+	session_id TEXT PRIMARY KEY,
+	created_at INTEGER NOT NULL
+);`)
 }

@@ -21,6 +21,8 @@ type LaunchRequest struct {
 	Transcript string
 	// CodeMode is the Code Mode chosen for a new Claude session (nil: the general choice).
 	CodeMode *bool
+	// Model is the model chosen in the interface ("" = the default).
+	Model string
 }
 
 // Launch is how a CLI starts: its account and its settings.
@@ -31,6 +33,11 @@ type Launch struct {
 	SettingsEnv map[string]string
 	// CodexHome is where a new Codex session writes its rollout ("" = the default).
 	CodexHome string
+	// Local is true when the session runs on a local model: no --model goes to the CLI,
+	// the model comes from SettingsEnv.
+	Local bool
+	// Err stops the start, with what to tell the person.
+	Err error
 }
 
 // Launcher decides the account and settings of each CLI start (the agents block).

@@ -66,6 +66,8 @@ var claudeModels = []Model{
 	{ID: "claude-opus-5-5", Label: "Opus 5.5", Efforts: claudeEfforts},
 	{ID: "claude-sonnet-5-5", Label: "Sonnet 5.5", Efforts: claudeEfforts},
 	{ID: "claude-haiku-5-5", Label: "Haiku 5.5", Efforts: []string{}},
+	// A local model (Qwen, DeepSeek...) served by Strata: GodCLI asks the server which one.
+	{ID: "strata", Label: "Locale (Strata)", Efforts: []string{}},
 }
 
 // npm packages the CLIs are published as, for the latest version.

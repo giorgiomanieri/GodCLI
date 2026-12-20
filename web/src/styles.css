@@ -451,7 +451,7 @@ textarea.input { resize: vertical; line-height: 1.45; }
 .new-hero h2 { margin: var(--s2) 0 0; font-size: var(--fs-lg); font-weight: 600; }
 .new-hero p { margin: 0; color: var(--text-2); max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
 .new-hero > * { max-width: 100%; }
-.working { display: flex; align-items: center; gap: var(--s2); color: var(--text-3); font-size: var(--fs-sm); }
+.chat-working { display: flex; align-items: center; gap: var(--s2); color: var(--text-3); font-size: var(--fs-sm); }
 
 .markdown > :first-child { margin-top: 0; }
 .markdown > :last-child { margin-bottom: 0; }
