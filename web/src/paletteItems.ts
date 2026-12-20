@@ -56,11 +56,11 @@ export function actionItems(): PaletteItem[] {
     items.push(
       { id: 'a:rename', section: act, label: t('palette.rename'), icon: 'edit', run: () => requestRename(key) },
       { id: 'a:pin', section: act, label: live.pinned ? t('sidebar.fav.paletteRemove') : t('sidebar.fav.paletteAdd'), icon: 'star', run: () => void pinSession(live, !live.pinned) },
-      { id: 'a:archive', section: act, label: t('palette.archive'), icon: 'archive', run: () => void archiveSession(live, true) },
+      { id: 'a:archive', section: act, label: t('palette.archive'), icon: 'trash', run: () => void archiveSession(live, true) },
     );
   }
   if (key && tabs().length) items.push({ id: 'a:close', section: act, label: t('palette.closeTab'), icon: 'close', shortcut: 'Ctrl+W', run: () => closeTab(key) });
-  items.push({ id: 'a:archived', section: act, label: t('archive.title'), detail: t('archive.hint'), icon: 'archive', run: openArchived });
+  items.push({ id: 'a:archived', section: act, label: t('archive.title'), detail: t('archive.hint', { days: 30 }), icon: 'trash', run: openArchived });
   items.push({ id: 'a:settings', section: act, label: t('settings.title'), detail: t('palette.settingsDetail'), icon: 'settings', shortcut: 'Ctrl+,', run: () => openSettings() });
   items.push({ id: 'a:appearance', section: act, label: t('settings.tab.appearance'), detail: t('palette.appearanceDetail'), icon: 'palette', run: () => openSettings('appearance') });
   items.push({ id: 'a:notifications', section: act, label: t('settings.tab.notifications'), detail: t('palette.notificationsDetail'), icon: 'bell', run: () => openSettings('notifications') });

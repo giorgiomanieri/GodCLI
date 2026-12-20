@@ -56,6 +56,8 @@ type Session struct {
 	CustomTitle string `json:"customTitle"`
 	Pinned      bool   `json:"pinned"`
 	Archived    bool   `json:"archived"`
+	// TrashedAt is when it went to the trash (Unix ms), 0 when it is not there.
+	TrashedAt int64 `json:"trashedAt,omitempty"`
 
 	pinnedAt int64
 }
@@ -70,6 +72,8 @@ type Project struct {
 	LastActivity string `json:"lastActivity"`
 	Pinned       bool   `json:"pinned"`
 	Archived     bool   `json:"archived"`
+	// TrashedAt is when it went to the trash (Unix ms), 0 when it is not there.
+	TrashedAt int64 `json:"trashedAt,omitempty"`
 
 	pinnedAt int64
 	// added: a folder added by hand (it is listed with no sessions too).
@@ -325,7 +329,7 @@ func (c *Catalog) projectRows(ctx context.Context, path string) ([]Project, erro
 	q := `SELECT t.cwd,
 		COUNT(DISTINCT CASE WHEN sp.archived_at IS NULL THEN t.provider || char(31) || t.session_id END),
 		COALESCE(MAX(CASE WHEN sp.archived_at IS NULL THEN t.last_ts END), MAX(t.last_ts)),
-		COALESCE(pp.name, ''), COALESCE(pp.pinned_at, 0), pp.archived_at IS NOT NULL
+		COALESCE(pp.name, ''), COALESCE(pp.pinned_at, 0), COALESCE(pp.archived_at, 0)
 		FROM transcripts t
 		LEFT JOIN session_prefs sp ON sp.provider = t.provider AND sp.session_id = t.session_id
 		LEFT JOIN project_prefs pp ON pp.path = t.cwd
@@ -343,10 +347,11 @@ func (c *Catalog) projectRows(ctx context.Context, path string) ([]Project, erro
 	var out []Project
 	for rows.Next() {
 		var p Project
-		if err := rows.Scan(&p.Path, &p.Sessions, &p.LastActivity, &p.CustomName, &p.pinnedAt, &p.Archived); err != nil {
+		if err := rows.Scan(&p.Path, &p.Sessions, &p.LastActivity, &p.CustomName, &p.pinnedAt, &p.TrashedAt); err != nil {
 			return nil, err
 		}
 		p.Pinned = p.pinnedAt != 0
+		p.Archived = p.TrashedAt != 0
 		p.Name = p.CustomName
 		if p.Name == "" {
 			p.Name = filepath.Base(p.Path)
@@ -370,7 +375,7 @@ func (c *Catalog) projectRows(ctx context.Context, path string) ([]Project, erro
 // sessionSelect reads sessions with what the user chose for them; the plain columns come from
 // the session's newest transcript.
 const sessionSelect = `SELECT t.provider, t.session_id, t.title, t.cwd, t.model, t.first_ts, MAX(t.last_ts),
-	COALESCE(sp.title, ''), COALESCE(sp.pinned_at, 0), sp.archived_at IS NOT NULL
+	COALESCE(sp.title, ''), COALESCE(sp.pinned_at, 0), COALESCE(sp.archived_at, 0)
 	FROM transcripts t LEFT JOIN session_prefs sp ON sp.provider = t.provider AND sp.session_id = t.session_id`
 
 func (c *Catalog) querySessions(ctx context.Context, rest string, args ...any) ([]Session, error) {
@@ -382,10 +387,11 @@ func (c *Catalog) querySessions(ctx context.Context, rest string, args ...any) (
 	out := []Session{}
 	for rows.Next() {
 		var s Session
-		if err := rows.Scan(&s.Provider, &s.ID, &s.Title, &s.Cwd, &s.Model, &s.FirstMessage, &s.LastActivity, &s.CustomTitle, &s.pinnedAt, &s.Archived); err != nil {
+		if err := rows.Scan(&s.Provider, &s.ID, &s.Title, &s.Cwd, &s.Model, &s.FirstMessage, &s.LastActivity, &s.CustomTitle, &s.pinnedAt, &s.TrashedAt); err != nil {
 			return nil, err
 		}
 		s.Pinned = s.pinnedAt != 0
+		s.Archived = s.TrashedAt != 0
 		out = append(out, s)
 	}
 	if err := rows.Err(); err != nil {

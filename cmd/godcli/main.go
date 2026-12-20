@@ -198,6 +198,27 @@ func run(serverOnly, hidden bool) error {
 		HookURL: "http://127.0.0.1:" + portOf(listener.Addr()), HookToken: hex.EncodeToString(hookToken),
 		ClaudeSettings: settingsPath,
 	})
+	// The trash: what stayed there catalog.TrashDays days goes for good, checked a minute after
+	// start and then every six hours. A session open in a terminal waits for the next round.
+	go func() {
+		running := func(provider, id string) bool { return chatSvc.TerminalOf(provider, id) != "" }
+		wait := time.Minute
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(wait):
+			}
+			wait = 6 * time.Hour
+			out, err := cat.PurgeTrash(ctx, time.Now().Add(-catalog.TrashKeep), running)
+			if err != nil {
+				slog.Warn("trash purge", "err", err)
+			}
+			if out.Sessions+out.Projects > 0 {
+				slog.Info("trash purged", "sessions", out.Sessions, "projects", out.Projects, "kept", out.Kept)
+			}
+		}
+	}()
 	// Remote access: the tunnel leads to a listener of its own, behind the gate.
 	tunnel := remote.NewTunnel(cfg.DataDir)
 	phoneSvc := phones.New(db, tunnel.Hostname)

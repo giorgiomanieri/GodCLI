@@ -20,7 +20,8 @@ Errors are `{"error": "...", "code": "..."}`.
   pinned first), then by last activity.
 - `PATCH /api/projects` body `{ "path": "...", "name"?: "...", "pinned"?: bool, "archived"?: bool }`
   → the updated `Project`. `name: ""` goes back to the folder name. 404 `PROJECT_NOT_FOUND`.
-  Archiving a project hides it and its sessions from the lists; the files stay.
+  Archiving a project puts it in the trash: it and its sessions leave the lists; after 30 days its
+  sessions are deleted for good (the project folder itself is never touched).
 
 ## Sessions
 
@@ -33,8 +34,13 @@ custom title when there is one):
 
 - `GET /api/projects/sessions?path=...` — sessions of the folder that are not archived;
   pinned first, then by last activity.
-- `GET /api/archived` → `{ "projects": Project[], "sessions": Session[] }`: archived projects,
-  and archived sessions of every project (most recent first, at most 500).
+- `GET /api/archived` → `{ "projects": Project[], "sessions": Session[], "keepDays": 30 }`: the
+  trash (archived projects, and archived sessions of every project, most recent first, at most
+  500); each item carries `trashedAt` (Unix ms). An item stays `keepDays` days, then a purge that
+  runs a minute after start and every six hours deletes it for good (a session open in a terminal
+  waits for the next round). Items archived before the trash existed count from the update.
+- `POST /api/trash/empty` → `{ "sessions": n, "projects": n, "kept": n }`: deletes everything in
+  the trash now, except sessions open in a terminal (`kept`).
 - `PATCH /api/sessions/{provider}/{id}` body `{ "title"?: "...", "pinned"?: bool, "archived"?: bool }`
   → the updated `Session`. `title: ""` goes back to the title from the transcript.
   Titles are trimmed and cut at 200 characters. 404 `SESSION_NOT_FOUND`.
