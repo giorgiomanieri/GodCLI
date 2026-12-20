@@ -144,16 +144,26 @@ func (s *Service) claudeLimits() Limits {
 	if status != StatusOK {
 		return Limits{Status: status, Windows: []Window{}}
 	}
-	if creds.expired {
-		return Limits{Status: StatusExpired, Plan: creds.plan, Windows: []Window{}}
-	}
 	c := &s.lim
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	now := s.Now()
 	hash := sha256.Sum256([]byte(creds.token))
+	if creds.expired {
+		// The token on disk lasts a few hours and the CLI renews it only when it runs: nothing is
+		// asked with it. The last reading of the same token is shown, marked stale. The cache is
+		// left as it is, so the renewed token (another hash) starts afresh.
+		if hash == c.tokenHash && c.last != nil {
+			l := *c.last
+			l.Windows = append([]Window(nil), c.last.Windows...)
+			l.Stale, l.StaleReason, l.HTTPStatus, l.RetryAt = true, StatusExpired, 0, ""
+			l.Plan = creds.plan
+			return l
+		}
+		return Limits{Status: StatusExpired, Plan: creds.plan, Windows: []Window{}}
+	}
 	if hash != c.tokenHash {
-		// Another sign-in: what was read belongs to the other account.
+		// Another sign-in, or the CLI renewed the token: what was read may belong to another account.
 		c.tokenHash, c.last, c.failure, c.next, c.fails429 = hash, nil, nil, time.Time{}, 0
 	}
 	if now.Before(c.next) {
@@ -174,7 +184,7 @@ func (s *Service) claudeLimits() Limits {
 		c.next = now.Add(wait)
 		c.failure = &Limits{Status: StatusRateLimited, HTTPStatus: res.status, RetryAt: c.next.UTC().Format(time.RFC3339)}
 	case res.status == http.StatusUnauthorized || res.status == http.StatusForbidden:
-		c.failure = &Limits{Status: StatusExpired, HTTPStatus: res.status}
+		c.failure = &Limits{Status: StatusRefused, HTTPStatus: res.status}
 	case res.status < 200 || res.status >= 300:
 		if res.status >= 500 {
 			c.next = now.Add(transientRetry)

@@ -27,7 +27,8 @@ const (
 const (
 	StatusOK          = "ok"          // windows are filled
 	StatusSignedOut   = "signedOut"   // the CLI is not signed in
-	StatusExpired     = "expired"     // the access token expired or was refused: run the CLI to refresh it
+	StatusExpired     = "expired"     // the saved access token expired (the CLI renews it only when it runs)
+	StatusRefused     = "refused"     // the endpoint refused the token (401/403): run the CLI to renew it
 	StatusSetupToken  = "setupToken"  // Claude Code signed in with CLAUDE_CODE_OAUTH_TOKEN: no live limits for it
 	StatusNoData      = "noData"      // signed in, but nothing says the limits yet (no Codex session with them)
 	StatusRateLimited = "rateLimited" // the endpoint said 429 and nothing was read before
@@ -182,6 +183,12 @@ func DefaultDirs() (claudeDir, codexDir string) {
 
 // MaxDays bounds the history asked for.
 const MaxDays = 90
+
+// ClaudeLimits reads only Claude's plan limits (cheap: the history is not scanned), for a page
+// that waits for the CLI to renew its token.
+func (s *Service) ClaudeLimits() Limits {
+	return s.claudeLimits()
+}
 
 // Report reads one agent's limits and its history of the last days, with the days in loc.
 func (s *Service) Report(provider string, days int, loc *time.Location) Report {
