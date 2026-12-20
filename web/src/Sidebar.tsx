@@ -36,7 +36,6 @@ import {
   selectAll,
   selecting,
   selectMode,
-  checking,
   selectOnlyProject,
   selectProjectRange,
   selectRange,
@@ -144,9 +143,9 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
     } else if (e.shiftKey) {
       e.preventDefault();
       selectRange(s(), orderedOnScreen(), session());
-    } else if (checking()) toggleSelected(s());
+    } else if (selectMode()) toggleSelected(s());
     else {
-      // A plain click opens the session and lets go of a project chosen with a plain click.
+      // A plain click opens the session and lets go of what was chosen.
       if (selecting()) clearSelection();
       // The session opened is where a later Shift+click range starts.
       setAnchor(s());
@@ -158,7 +157,7 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
     <li>
       <div
         class="sess-row"
-        classList={{ waiting: sessionStatus(s()) === 'waiting', selected: isSelected(s()), nested: depth() > 0, fav: !!s().pinned, 'drop-over': over(), checking: checking(), dragged: dragging() === key() }}
+        classList={{ waiting: sessionStatus(s()) === 'waiting', selected: isSelected(s()), nested: depth() > 0, fav: !!s().pinned, 'drop-over': over(), dragged: dragging() === key() }}
         style={{ '--depth': depth(), '--indent': depth() * NEST_STEP + 'px' }}
         data-sess-key={key()}
         ref={menu.pop.root}
@@ -207,19 +206,16 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
               <Icon name="chevron" size={12} />
             </button>
           </Show>
-          <Show when={checking()}>
-            <input type="checkbox" class="sess-check" checked={isSelected(s())} aria-label={t('sidebar.select.aria', { name: name() })} onChange={() => toggleSelected(s())} />
-          </Show>
           <button
             class="tree-session"
             classList={{ active: active() }}
             aria-current={active() ? 'page' : undefined}
-            aria-pressed={checking() ? isSelected(s()) : undefined}
+            aria-pressed={selecting() ? isSelected(s()) : undefined}
             onMouseDown={(e) => e.shiftKey && e.preventDefault()}
             onClick={onClick}
             onDblClick={(e) => {
               // A double click renames in place (the first click already opened the session).
-              if (checking() || e.ctrlKey || e.metaKey || e.shiftKey) return;
+              if (selectMode() || e.ctrlKey || e.metaKey || e.shiftKey) return;
               e.preventDefault();
               setRenaming(true);
             }}
@@ -330,7 +326,7 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
   /** A nested session dropped on the project's row goes back to the top level. */
   const canUnnest = () => !!dragging() && parentOf().has(dragging()) && all().some((s) => keyOf(s) === dragging());
   return (
-    <li class="tree-project" classList={{ colored: !!color(), 'proj-selected': isProjectSelected(props.project), checking: checking() }} style={{ '--proj-color': colorValue(color()) }}>
+    <li class="tree-project" classList={{ colored: !!color(), 'proj-selected': isProjectSelected(props.project) }} style={{ '--proj-color': colorValue(color()) }}>
       <div
         class="tree-row"
         classList={{ 'drop-over': dropTop() }}
@@ -359,15 +355,6 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
             </div>
           }
         >
-          <Show when={checking()}>
-            <input
-              type="checkbox"
-              class="proj-check"
-              checked={isProjectSelected(props.project)}
-              aria-label={t('sidebar.select.aria', { name: props.project.name })}
-              onChange={() => toggleProjectSelected(props.project)}
-            />
-          </Show>
           <button
             class="tree-head"
             data-proj-path={path()}

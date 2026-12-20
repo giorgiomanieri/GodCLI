@@ -42,7 +42,6 @@ body.side-resizing iframe, body.side-resizing .xterm { pointer-events: none; }
 
 /* Nested sessions: indented under their parent, with a chevron to fold them. */
 .sess-row .tree-session { padding-left: calc(30px + var(--indent, 0px)); }
-.sess-row.checking .tree-session { padding-left: calc(52px + var(--indent, 0px)); }
 .nest-toggle { position: absolute; left: calc(10px + var(--indent, 0px)); top: 50%; z-index: 1; display: grid; place-items: center; width: 18px; height: 18px; margin-top: -9px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-3); }
 .nest-toggle:hover { background: var(--surface-2); color: var(--text); }
 .nest-toggle .icon { transition: transform .15s; }
@@ -70,9 +69,6 @@ body.side-resizing iframe, body.side-resizing .xterm { pointer-events: none; }
 .swatch:hover { transform: scale(1.1); }
 
 /* Multiple selection: checkboxes, the chosen rows, and the bar of actions. */
-.sess-check { position: absolute; left: calc(30px + var(--indent, 0px)); top: 50%; z-index: 1; width: 15px; height: 15px; margin: -7.5px 0 0; accent-color: var(--accent); }
-.tree-project.checking > .tree-row { padding-left: 22px; position: relative; }
-.proj-check { position: absolute; left: 6px; top: 50%; z-index: 1; width: 15px; height: 15px; margin: -7.5px 0 0; accent-color: var(--accent); }
 .tree-project.proj-selected > .tree-row { background: color-mix(in srgb, var(--accent) 16%, transparent); border-radius: var(--r-sm, 6px); }
 .sess-row.selected .tree-session { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); }
 .sess-row.selected .tree-session.active { background: var(--accent-soft); }
