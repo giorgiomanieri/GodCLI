@@ -142,7 +142,7 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
       toggleSelected(s());
     } else if (e.shiftKey) {
       e.preventDefault();
-      selectRange(s(), orderedOnScreen());
+      selectRange(s(), orderedOnScreen(), session());
     } else if (selecting()) toggleSelected(s());
     else {
       // The session opened is where a later Shift+click range starts.
@@ -380,7 +380,7 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
               }
               if (e.shiftKey) {
                 e.preventDefault();
-                selectProjectRange(props.project, projectsInOrder());
+                selectProjectRange(props.project, projectsInOrder(), session()?.cwd);
                 return;
               }
               setProjectAnchor(props.project);
