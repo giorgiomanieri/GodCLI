@@ -36,11 +36,12 @@ import {
   selectAll,
   selecting,
   selectMode,
+  checking,
+  selectOnlyProject,
   selectProjectRange,
   selectRange,
   sessionStatus,
   setAnchor,
-  setProjectAnchor,
   setProjectSort,
   setSidebarFilter,
   sidebarFilter,
@@ -143,8 +144,10 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
     } else if (e.shiftKey) {
       e.preventDefault();
       selectRange(s(), orderedOnScreen(), session());
-    } else if (selecting()) toggleSelected(s());
+    } else if (checking()) toggleSelected(s());
     else {
+      // A plain click opens the session and lets go of a project chosen with a plain click.
+      if (selecting()) clearSelection();
       // The session opened is where a later Shift+click range starts.
       setAnchor(s());
       selectSession(s());
@@ -155,7 +158,7 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
     <li>
       <div
         class="sess-row"
-        classList={{ waiting: sessionStatus(s()) === 'waiting', selected: isSelected(s()), nested: depth() > 0, fav: !!s().pinned, 'drop-over': over(), checking: selecting(), dragged: dragging() === key() }}
+        classList={{ waiting: sessionStatus(s()) === 'waiting', selected: isSelected(s()), nested: depth() > 0, fav: !!s().pinned, 'drop-over': over(), checking: checking(), dragged: dragging() === key() }}
         style={{ '--depth': depth(), '--indent': depth() * NEST_STEP + 'px' }}
         data-sess-key={key()}
         ref={menu.pop.root}
@@ -204,19 +207,19 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
               <Icon name="chevron" size={12} />
             </button>
           </Show>
-          <Show when={selecting()}>
+          <Show when={checking()}>
             <input type="checkbox" class="sess-check" checked={isSelected(s())} aria-label={t('sidebar.select.aria', { name: name() })} onChange={() => toggleSelected(s())} />
           </Show>
           <button
             class="tree-session"
             classList={{ active: active() }}
             aria-current={active() ? 'page' : undefined}
-            aria-pressed={selecting() ? isSelected(s()) : undefined}
+            aria-pressed={checking() ? isSelected(s()) : undefined}
             onMouseDown={(e) => e.shiftKey && e.preventDefault()}
             onClick={onClick}
             onDblClick={(e) => {
               // A double click renames in place (the first click already opened the session).
-              if (selecting() || e.ctrlKey || e.metaKey || e.shiftKey) return;
+              if (checking() || e.ctrlKey || e.metaKey || e.shiftKey) return;
               e.preventDefault();
               setRenaming(true);
             }}
@@ -327,7 +330,7 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
   /** A nested session dropped on the project's row goes back to the top level. */
   const canUnnest = () => !!dragging() && parentOf().has(dragging()) && all().some((s) => keyOf(s) === dragging());
   return (
-    <li class="tree-project" classList={{ colored: !!color(), 'proj-selected': isProjectSelected(props.project), checking: selecting() }} style={{ '--proj-color': colorValue(color()) }}>
+    <li class="tree-project" classList={{ colored: !!color(), 'proj-selected': isProjectSelected(props.project), checking: checking() }} style={{ '--proj-color': colorValue(color()) }}>
       <div
         class="tree-row"
         classList={{ 'drop-over': dropTop() }}
@@ -356,7 +359,7 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
             </div>
           }
         >
-          <Show when={selecting()}>
+          <Show when={checking()}>
             <input
               type="checkbox"
               class="proj-check"
@@ -370,9 +373,20 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
             data-proj-path={path()}
             aria-expanded={open()}
             onMouseDown={(e) => e.shiftKey && e.preventDefault()}
+            onDblClick={(e) => {
+              // A double click opens or closes the project (the first click already chose it).
+              if (e.ctrlKey || e.metaKey || e.shiftKey || selectMode()) return;
+              e.preventDefault();
+              toggle();
+            }}
             onClick={(e) => {
-              // Ctrl/Cmd+click chooses the project instead of opening it; Shift+click chooses every
-              // project from the last one clicked to this one.
+              // Enter or Space on the row opens or closes it, as before.
+              if (e.detail === 0) {
+                toggle();
+                return;
+              }
+              // A click chooses the project; Ctrl/Cmd+click adds or takes it away; Shift+click
+              // chooses every project from the last one chosen to this one. The arrow opens it.
               if (e.ctrlKey || e.metaKey) {
                 e.preventDefault();
                 toggleProjectSelected(props.project);
@@ -383,12 +397,22 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
                 selectProjectRange(props.project, projectsInOrder(), session()?.cwd);
                 return;
               }
-              setProjectAnchor(props.project);
-              toggle();
+              if (selectMode()) toggleProjectSelected(props.project);
+              else selectOnlyProject(props.project);
             }}
             title={path()}
           >
-            <Icon name="chevron" size={14} class="chev" />
+            <span
+              class="chev-hit"
+              aria-hidden="true"
+              onClick={(e) => {
+                e.stopPropagation();
+                toggle();
+              }}
+              onDblClick={(e) => e.stopPropagation()}
+            >
+              <Icon name="chevron" size={14} class="chev" />
+            </span>
             <Icon name="folder" size={15} class="folder" />
             <span class="tree-name">{props.project.name}</span>
             <Show when={!open()}>
