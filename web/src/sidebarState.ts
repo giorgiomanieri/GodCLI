@@ -237,10 +237,6 @@ export function selectOnlyProject(p: Project) {
   projectAnchor = p.path;
 }
 
-/** Checkboxes and the session toggles belong to selection mode, or to sessions already chosen;
- *  projects chosen with a click (or Shift/Ctrl+click) only show as highlighted rows. */
-export const checking = () => selectMode() || selected().size > 0;
-
 /** Where the next Shift+click range starts: the last session or project clicked. */
 export function setAnchor(s: Session) {
   anchor = keyOf(s);
