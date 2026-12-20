@@ -68,6 +68,7 @@ func registerAgentConfigWith(mux *http.ServeMux, a *authRoutes, d Deps, svc *age
 	mux.Handle("GET /api/agents/{provider}/hooks", h(r.hooks))
 	mux.Handle("GET /api/codemode", h(r.codeMode))
 	mux.Handle("PUT /api/codemode", h(r.setCodeMode))
+	mux.Handle("POST /api/codemode/git", h(r.installGit))
 }
 
 type agentCfgRoutes struct {
@@ -520,6 +521,21 @@ func (r *agentCfgRoutes) codeMode(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, cm)
+}
+
+// installGit installs Git for Windows, which Code Mode needs there, in a terminal.
+func (r *agentCfgRoutes) installGit(w http.ResponseWriter, req *http.Request) {
+	if r.terms == nil {
+		writeError(w, http.StatusServiceUnavailable, "terminals are not available")
+		return
+	}
+	home, _ := os.UserHomeDir()
+	t, err := r.terms.Start(terminals.Request{Kind: terminals.Shell, Dir: home, Install: "git", Cols: 120, Rows: 30})
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"terminalId": t.ID})
 }
 
 func (r *agentCfgRoutes) setCodeMode(w http.ResponseWriter, req *http.Request) {

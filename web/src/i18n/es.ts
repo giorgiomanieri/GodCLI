@@ -10,6 +10,7 @@ import * as usage from './ext/usage';
 import * as worktrees from './ext/worktrees';
 import * as chatview from './ext/chatview';
 import * as chattools from './ext/chattools';
+import * as cloud from './ext/cloud';
 import * as coda from './ext/coda';
 import * as sidebar from './ext/sidebar';
 import * as workspace from './ext/workspace';
@@ -548,4 +549,4 @@ const base: BaseDict = {
   'about.license': 'Licencia AGPL-3.0',
 };
 
-export const es: Dict = { ...base, ...workspace.es, ...agentcfg.es, ...extras.es, ...more.es, ...browser.es, ...images.es, ...taskmaster.es, ...tailscale.es, ...importer.es, ...usage.es, ...coda.es, ...sidebar.es, ...worktrees.es, ...chatview.es, ...chattools.es };
+export const es: Dict = { ...base, ...workspace.es, ...agentcfg.es, ...extras.es, ...more.es, ...browser.es, ...images.es, ...taskmaster.es, ...tailscale.es, ...importer.es, ...usage.es, ...coda.es, ...sidebar.es, ...worktrees.es, ...chatview.es, ...chattools.es, ...cloud.es };

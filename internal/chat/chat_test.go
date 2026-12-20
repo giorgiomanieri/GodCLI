@@ -35,6 +35,10 @@ func TestHookSettingsRouteEveryEventToGodCLI(t *testing.T) {
 	if !s.Hooks["PreToolUse"][0].Hooks[0].Async {
 		t.Fatal("activity hooks must not hold the tool")
 	}
+	// Without spaces the path goes unquoted, which PowerShell runs as well as Bash.
+	if c := hookCommand(`C:\Users\celia\AppData\Local\Programs\GodCLI\godcli.exe`); c != "C:/Users/celia/AppData/Local/Programs/GodCLI/godcli.exe hook" {
+		t.Fatalf("command: %q", c)
+	}
 }
 
 func TestAlwaysAllowRules(t *testing.T) {

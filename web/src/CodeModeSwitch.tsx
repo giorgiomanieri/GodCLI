@@ -1,10 +1,16 @@
 import { createEffect, createSignal, on, Show, type JSX } from 'solid-js';
 
 import { agentCfg, codeModeForNewSession, setCodeModeForNewSession, type CodeMode } from '@/agentcfg';
-import { openCodeModeRestart } from '@/dialogs';
+import { openCodeModeRestart, openTerminalDialog } from '@/dialogs';
 import { errorText } from '@/format';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
+
+/** Installs Git for Windows (Code Mode needs it there) in a terminal window. */
+export async function installGitForCodeMode(): Promise<void> {
+  const r = await agentCfg.installGit();
+  openTerminalDialog(r.terminalId, t('agentcfg.cm.gitTitle'));
+}
 
 /**
  * Claude's Code Mode for one session (sessionId), or, without one, for the
@@ -59,6 +65,12 @@ export function CodeModeSwitch(props: { sessionId?: string; compact?: boolean })
         <span>{t('agentcfg.cm.label')}</span>
         <span class="acfg-cm-knob" aria-hidden="true" />
       </button>
+      <Show when={state()?.needsGit && checked()}>
+        <button type="button" class="btn sm ghost acfg-cm-git" title={t('agentcfg.cm.needsGit')} onClick={() => void installGitForCodeMode().catch((e) => setNote(errorText(e)))}>
+          <Icon name="alert" size={14} />
+          <span classList={{ 'visually-hidden': !!props.compact }}>{t('agentcfg.cm.needsGitShort')}</span>
+        </button>
+      </Show>
       <Show when={note()}>
         <span class={props.compact ? 'visually-hidden' : 'acfg-cm-note'} role="status">
           {note()}

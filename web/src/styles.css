@@ -1018,3 +1018,9 @@ mark { padding: 0 1px; border-radius: 2px; background: color-mix(in srgb, var(--
 .composer-spacer { flex: 1 1 0; min-width: 0; }
 .effort-select { flex-shrink: 1; min-width: 0; }
 .effort-select select { height: 30px; max-width: 9rem; padding: 0 24px 0 8px; font-size: var(--fs-sm); color: var(--text-2); background-color: transparent; border-color: var(--border); text-overflow: ellipsis; }
+
+/* Cloud sessions window */
+.cloud-section { display: grid; gap: var(--s2); padding-top: var(--s3); margin-top: var(--s3); border-top: 1px solid var(--border); }
+.cloud-section h3 { margin: 0; font-size: var(--fs-sm); }
+.cloud-section .field { display: grid; gap: var(--s1); }
+.cloud-section select, .cloud-section input, .cloud-section textarea { width: 100%; min-width: 0; }

@@ -1,6 +1,7 @@
 import { createSignal, lazy, Match, Show, Switch } from 'solid-js';
 
 import { api } from '@/api';
+import { CloudDialog } from '@/CloudDialog';
 import { closeDialog, dialog } from '@/dialogs';
 import { errorText } from '@/format';
 import { t } from '@/i18n';
@@ -126,6 +127,9 @@ export function DialogHost() {
       </Match>
       <Match when={(() => { const d = dialog(); return d?.kind === 'taskmaster' ? d : undefined; })()} keyed>
         {(d) => <TasksDialog root={d.root} onClose={closeDialog} />}
+      </Match>
+      <Match when={dialog()?.kind === 'cloud'}>
+        <CloudDialog />
       </Match>
       <Match when={dialog()?.kind === 'workQueue'}>
         <QueuePanel onClose={closeDialog} />

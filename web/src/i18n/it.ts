@@ -10,6 +10,7 @@ import * as usage from './ext/usage';
 import * as worktrees from './ext/worktrees';
 import * as chatview from './ext/chatview';
 import * as chattools from './ext/chattools';
+import * as cloud from './ext/cloud';
 import * as coda from './ext/coda';
 import * as sidebar from './ext/sidebar';
 import * as workspace from './ext/workspace';
@@ -548,7 +549,7 @@ const base = {
 } as const;
 
 /** The whole dictionary: the base strings plus those of each block. */
-export const it = { ...base, ...workspace.it, ...agentcfg.it, ...extras.it, ...more.it, ...browser.it, ...images.it, ...taskmaster.it, ...tailscale.it, ...importer.it, ...usage.it, ...coda.it, ...sidebar.it, ...worktrees.it, ...chatview.it, ...chattools.it } as const;
+export const it = { ...base, ...workspace.it, ...agentcfg.it, ...extras.it, ...more.it, ...browser.it, ...images.it, ...taskmaster.it, ...tailscale.it, ...importer.it, ...usage.it, ...coda.it, ...sidebar.it, ...worktrees.it, ...chatview.it, ...chattools.it, ...cloud.it } as const;
 
 export type BaseDict = Record<keyof typeof base, string>;
 export type Key = keyof typeof it;

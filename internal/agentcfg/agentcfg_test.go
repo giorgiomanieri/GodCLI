@@ -696,7 +696,9 @@ func TestHooksStatus(t *testing.T) {
 	}
 	writeFile(t, f.s.HookSettings, string(chat.HookSettings(exe)))
 	st := f.s.Hooks()
-	if !st.Present || !st.Valid || !st.ProgramFound || len(st.Events) < 5 || st.Program != filepath.ToSlash(exe) {
+	a, _ := os.Stat(st.Program)
+	b, _ := os.Stat(exe)
+	if !st.Present || !st.Valid || !st.ProgramFound || len(st.Events) < 5 || a == nil || !os.SameFile(a, b) {
 		t.Fatalf("hooks: %+v", st)
 	}
 }

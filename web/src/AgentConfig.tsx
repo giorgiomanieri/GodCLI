@@ -16,6 +16,7 @@ import {
   type Skill,
 } from '@/agentcfg';
 import { loadProjects, projects } from '@/catalog';
+import { installGitForCodeMode } from '@/CodeModeSwitch';
 import { errorText } from '@/format';
 import { t, type Key } from '@/i18n';
 import { Icon, type IconName } from '@/icons';
@@ -817,6 +818,15 @@ function CodeModeTab() {
       <Show when={l.data()}>
         {(cm) => (
           <>
+            <Show when={cm().needsGit}>
+              <div class="banner attention" role="alert">
+                <Icon name="alert" size={18} />
+                <span class="banner-text">{t('agentcfg.cm.needsGit')}</span>
+                <button type="button" class="btn primary" onClick={() => void installGitForCodeMode().catch((e) => l.setError(errorText(e)))}>
+                  {t('agentcfg.cm.installGit')}
+                </button>
+              </div>
+            </Show>
             <div class="set-row">
               <div class="grow">
                 <div class="set-label">{t('agentcfg.cm.general')}</div>

@@ -577,7 +577,7 @@ func (s *Service) pollTranscripts(ctx context.Context) {
 
 // HookSettings is the claude --settings file content that routes Claude's hooks to "godcli hook".
 func HookSettings(exe string) []byte {
-	command := `"` + strings.ReplaceAll(exe, "\\", "/") + `" hook`
+	command := hookCommand(exe)
 	entry := func(timeout int, async bool) []any {
 		h := map[string]any{"type": "command", "command": command, "timeout": timeout}
 		if async {
@@ -599,6 +599,18 @@ func HookSettings(exe string) []byte {
 	}
 	out, _ := json.MarshalIndent(map[string]any{"hooks": hooks}, "", "  ")
 	return out
+}
+
+// hookCommand runs "godcli hook" in the shell Claude Code uses for hooks: Git Bash, or
+// PowerShell on a Windows without Git. PowerShell refuses a quoted program followed by
+// arguments ("C:/x.exe" hook) and Bash refuses PowerShell's & "C:/x.exe", so the path is
+// written unquoted, through its short 8.3 form when it holds spaces.
+func hookCommand(exe string) string {
+	p := strings.ReplaceAll(shortPath(exe), "\\", "/")
+	if strings.ContainsAny(p, " \t\"'$&()|;<>`{}[]#!*?%") {
+		return `"` + p + `" hook`
+	}
+	return p + " hook"
 }
 
 // HookEnv is the environment of a terminal started by GodCLI.
