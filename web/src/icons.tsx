@@ -9,7 +9,7 @@ export type IconName =
   | 'star' | 'nest' | 'checkSquare' | 'gauge'
   | 'sort' | 'clock' | 'sortAZ'
   | 'shield'
-  | 'branch';
+  | 'branch' | 'cpu';
 
 const shapes: Record<IconName, () => JSX.Element> = {
   plus: () => <path d="M12 5v14M5 12h14" />,
@@ -151,6 +151,12 @@ const shapes: Record<IconName, () => JSX.Element> = {
     <>
       <rect x="4.5" y="4.5" width="15" height="15" rx="3" />
       <path d="m8.5 12 2.5 2.5 4.5-5" />
+    </>
+  ),
+  cpu: () => (
+    <>
+      <rect x="7" y="7" width="10" height="10" rx="1.5" />
+      <path d="M10 10h4v4h-4zM10 3.5V7M14 3.5V7M10 17v3.5M14 17v3.5M3.5 10H7M3.5 14H7M17 10h3.5M17 14h3.5" />
     </>
   ),
   gauge: () => <path d="M4.5 17a7.5 7.5 0 1 1 15 0M12 17l3.5-4.5M12 17h.01" />,

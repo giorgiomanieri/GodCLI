@@ -229,7 +229,7 @@ export function ScheduleButton(props: { canSchedule: boolean; hasText: boolean; 
     <div class="menu-anchor" ref={pop.root}>
       <button
         type="button"
-        class="icon-btn"
+        class="icon-btn xs-schedule"
         ref={pop.trigger}
         onClick={open}
         aria-haspopup="dialog"

@@ -204,7 +204,7 @@ export function SessionHeader(props: {
         </div>
       </Show>
       <HeaderMenu session={props.session} tabKey={props.tabKey} />
-      <button class="icon-btn" onClick={() => openPalette({ mode: 'all' })} aria-label={t('common.commands')} title={t('header.commandsTitle')}>
+      <button class="icon-btn head-commands" onClick={() => openPalette({ mode: 'all' })} aria-label={t('common.commands')} title={t('header.commandsTitle')}>
         <Icon name="command" size={18} />
       </button>
     </header>

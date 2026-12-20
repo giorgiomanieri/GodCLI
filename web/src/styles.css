@@ -438,7 +438,7 @@ textarea.input { resize: vertical; line-height: 1.45; }
 
 /* ---------- Chat ---------- */
 .chat { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.scroller { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable both-edges; }
+.scroller { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overflow-x: clip; scrollbar-gutter: stable both-edges; }
 .column { width: 100%; max-width: calc(var(--column) + 2 * var(--s5)); margin: 0 auto; padding: 0 var(--s5); }
 .messages { display: flex; flex-direction: column; gap: var(--s4); padding-top: var(--s5); padding-bottom: var(--s4); }
 .older { align-self: center; }
@@ -1024,3 +1024,24 @@ mark { padding: 0 1px; border-radius: 2px; background: color-mix(in srgb, var(--
 .cloud-section h3 { margin: 0; font-size: var(--fs-sm); }
 .cloud-section .field { display: grid; gap: var(--s1); }
 .cloud-section select, .cloud-section input, .cloud-section textarea { width: 100%; min-width: 0; }
+
+/* ---------- Phone: fewer controls ---------- */
+/* The tab already names the session, the palette has its own key, scheduling stays on the computer;
+   the model picker is its icon, and the menu says the model's name. */
+@media (max-width: 720px) {
+  .session-head .head-title, .session-head .head-title-edit, .head-commands, .xs-schedule { display: none; }
+  .head-main { align-self: center; }
+  .head-meta { margin-top: 0; align-items: center; }
+  .session-head { align-items: center; }
+  .composer-bar { gap: var(--s1, 4px); justify-content: flex-start; }
+  .composer-bar > .picker:not(.cx-mode) { flex-shrink: 0; }
+  .composer-bar .picker:not(.cx-mode) .picker-label, .composer-bar .picker:not(.cx-mode) .picker-chev { display: none; }
+  .composer-bar .picker-btn { height: 32px; min-width: 32px; padding: 0 8px; justify-content: center; }
+  .composer-bar .icon-btn { width: 32px; height: 32px; }
+  /* Queue, send and stop are square icons, and the Code Mode switch drops its word: all fit beside the others. */
+  .composer-bar > .btn { width: 36px; height: 36px; min-width: 0; padding: 0; justify-content: center; }
+  .composer-bar .acfg-cm-switch > span:not(.acfg-cm-knob) { display: none; }
+  .composer-bar .acfg-cm-switch { padding: 0 6px; }
+  .composer-bar .effort-select select { max-width: 5.5rem; padding: 0 18px 0 6px; font-size: var(--fs-xs); background-position: right 4px center; }
+  .composer-bar .acfg-cm-git { width: 28px; padding: 0; justify-content: center; }
+}
