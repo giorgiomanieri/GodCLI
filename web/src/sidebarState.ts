@@ -239,9 +239,11 @@ export function setProjectAnchor(p: Project) {
 }
 
 /** Shift+click on a project: every project from the last one clicked to this one. */
-export function selectProjectRange(p: Project, ordered: Project[]) {
+export function selectProjectRange(p: Project, ordered: Project[], fallback?: string) {
   const paths = ordered.map((x) => x.path);
-  const from = paths.indexOf(projectAnchor);
+  // Nothing clicked yet: the range starts at the project of the open session.
+  let from = paths.indexOf(projectAnchor);
+  if (from < 0 && fallback) from = paths.indexOf(fallback);
   const to = paths.indexOf(p.path);
   if (from < 0 || to < 0) return toggleProjectSelected(p);
   const [a, b] = from < to ? [from, to] : [to, from];
@@ -285,9 +287,11 @@ export function startSelecting(s?: Session) {
  * Shift+click: the sessions between the last one clicked and s, as the list shows them.
  * ordered are the sessions on screen, top to bottom.
  */
-export function selectRange(s: Session, ordered: Session[]) {
+export function selectRange(s: Session, ordered: Session[], fallback?: Session) {
   const keys = ordered.map(keyOf);
-  const from = keys.indexOf(anchor);
+  // Nothing clicked yet (e.g. right after a restart): the range starts at the open session.
+  let from = keys.indexOf(anchor);
+  if (from < 0 && fallback) from = keys.indexOf(keyOf(fallback));
   const to = keys.indexOf(keyOf(s));
   if (from < 0 || to < 0) return toggleSelected(s);
   const [a, b] = from < to ? [from, to] : [to, from];
