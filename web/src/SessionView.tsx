@@ -143,7 +143,7 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
         </Show>
         <Show when={usageUsed()}>
           <div class="ws-pane usage-pane" classList={{ hidden: pane() !== 'usage' }}>
-            <UsagePanel />
+            <UsagePanel active={pane() === 'usage'} />
           </div>
         </Show>
         <Show when={codaShown()}>
