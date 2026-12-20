@@ -18,7 +18,7 @@ type Day = Tokens & { date: string };
 type ModelShare = Tokens & { model: string; messages: number };
 type Window = { id: string; kind: 'session' | 'weekly' | 'other'; model?: string; usedPercent: number; windowMinutes?: number; resetsAt?: string; passed?: boolean };
 type Limits = {
-  status: 'ok' | 'signedOut' | 'expired' | 'setupToken' | 'noData' | 'rateLimited' | 'error';
+  status: 'ok' | 'signedOut' | 'expired' | 'refused' | 'setupToken' | 'noData' | 'rateLimited' | 'error';
   plan?: string;
   windows: Window[];
   observedAt?: string;
@@ -40,9 +40,21 @@ const SERIES: { key: keyof Tokens; label: Key; cache: boolean }[] = [
 
 const totalOf = (x: Tokens, cache = true) => x.input + x.output + (cache ? x.cacheWrite + x.cacheRead : 0);
 
-/** 1234 → "1.2k", 3_400_000 → "3.4M" (in the current language). */
+/** 1234 → "1.2k", 3_400_000 → "3.4M", 1_200_000_000 → "1.2B" (in the current language): one decimal
+ *  while the figure before the unit is below 10. */
 function compact(n: number): string {
-  return formatNumber(n, { notation: 'compact', maximumFractionDigits: n >= 1000 && n < 10000 ? 1 : n >= 1e6 && n < 1e7 ? 1 : 0 });
+  const unit = n >= 1000 ? 1000 ** Math.min(4, Math.floor(Math.log10(n) / 3)) : 1;
+  return formatNumber(n, { notation: 'compact', maximumFractionDigits: unit > 1 && n / unit < 10 ? 1 : 0 });
+}
+
+/** The top of a chart's axis with a middle line: the smallest round value (1, 1.5, 2, 2.5, 3, 4,
+ *  5, 6, 8 × a power of ten, doubled) at or above the peak, so both labels read round. */
+function axisTop(peak: number): number {
+  if (!(peak > 0)) return 1;
+  const half = peak / 2;
+  const pow = 10 ** Math.floor(Math.log10(half));
+  const step = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((m) => m * pow >= half * (1 - 1e-9))! * pow;
+  return step * 2;
 }
 
 /** "tra 2 ore", "10 minuti fa": an ISO time from now, in the current language. */
@@ -111,6 +123,7 @@ function LimitsNotice(props: { provider: UsageProvider; l: Limits }) {
     if (l.status === 'ok' && l.stale) {
       if (l.staleReason === 'rateLimited') return t('usage.stale.rateLimited', { time: time(l.retryAt) });
       if (l.staleReason === 'expired') return t('usage.stale.expired');
+      if (l.staleReason === 'refused') return t('usage.stale.refused');
       return t('usage.stale.error');
     }
     switch (l.status) {
@@ -118,6 +131,8 @@ function LimitsNotice(props: { provider: UsageProvider; l: Limits }) {
         return t(('usage.status.signedOut.' + props.provider) as Key);
       case 'expired':
         return t('usage.status.expired');
+      case 'refused':
+        return t('usage.status.refused', { code: l.httpStatus ? ' (HTTP ' + l.httpStatus + ')' : '' });
       case 'setupToken':
         return t('usage.status.setupToken');
       case 'noData':
@@ -129,7 +144,8 @@ function LimitsNotice(props: { provider: UsageProvider; l: Limits }) {
     }
     return '';
   };
-  const error = () => props.l.status === 'error' || props.l.status === 'expired';
+  // An expired token is the normal state after a few hours without claude: a notice, not an error.
+  const error = () => props.l.status === 'error' || props.l.status === 'refused';
   return (
     <Show when={text()}>
       <div class={'banner ' + (error() ? 'error' : 'attention')} role="status">
@@ -145,7 +161,7 @@ function DailyChart(props: { h: History }) {
   const [cache, setCache] = createSignal(true);
   const [hover, setHover] = createSignal<number>();
   const series = createMemo(() => SERIES.filter((s) => (cache() || !s.cache) && props.h.totals[s.key] > 0));
-  const peak = createMemo(() => Math.max(1, ...props.h.daily.map((d) => totalOf(d, cache()))));
+  const peak = createMemo(() => axisTop(Math.max(1, ...props.h.daily.map((d) => totalOf(d, cache())))));
   const dayLabel = (date: string, long = false) => formatDate(date + 'T12:00:00', long ? { weekday: 'short', day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short' });
   const shown = () => (hover() === undefined ? undefined : props.h.daily[hover()!]);
   return (
@@ -378,6 +394,22 @@ export function UsagePanel() {
     }
   };
   onMount(() => void load());
+  // While Claude's token is expired or refused, the limits are read again (without the history)
+  // every 20 seconds, so they come back as soon as claude renews the token.
+  const waitingForToken = () => {
+    const l = reports().claude?.limits;
+    return !!l && (l.status === 'expired' || l.status === 'refused' || (l.stale === true && (l.staleReason === 'expired' || l.staleReason === 'refused')));
+  };
+  const recheck = setInterval(async () => {
+    if (!waitingForToken() || busy() || document.hidden) return;
+    try {
+      const r = await api<Report>('/usage/claude?only=limits');
+      if (alive) setReports((x) => (x.claude ? { ...x, claude: { ...x.claude, limits: r.limits, signedIn: r.signedIn } } : x));
+    } catch {
+      // the next tick tries again; the refresh button shows a real failure
+    }
+  }, 20_000);
+  onCleanup(() => clearInterval(recheck));
   return (
     <div class="set-pane usage">
       <div class="usage-top">

@@ -256,7 +256,7 @@ func TestClaudeLimits(t *testing.T) {
 		{name: "keyed answer", creds: true, status: 200, body: keyed, want: StatusOK, windows: "session:37 weekly:61.5 weekly/Opus:12", requests: 1},
 		{name: "list answer", creds: true, status: 200, body: list, want: StatusOK, windows: "session:50 weekly:20 weekly/Opus:9", requests: 1},
 		{name: "rate limited", creds: true, status: 429, retry: "120", want: StatusRateLimited, requests: 1},
-		{name: "token refused", creds: true, status: 401, want: StatusExpired, requests: 1},
+		{name: "token refused", creds: true, status: 401, want: StatusRefused, requests: 1},
 		{name: "server error", creds: true, status: 503, want: StatusError, requests: 1},
 		{name: "not signed in", want: StatusSignedOut},
 		{name: "setup token", setupEnv: true, want: StatusSetupToken},
@@ -380,6 +380,46 @@ func TestClaudeLimitsCache(t *testing.T) {
 	status.Store(200)
 	if l := s.claudeLimits(); l.Stale || hits.Load() != 3 {
 		t.Fatalf("new sign-in: hits %d %+v", hits.Load(), l)
+	}
+}
+
+// When the token on disk expires (the CLI did not run for a few hours), the last reading of that
+// token stays on screen marked stale, nothing is asked with it, and the renewed token reads afresh.
+func TestClaudeLimitsExpiredKeepsLastReading(t *testing.T) {
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"five_hour":{"utilization":37.0,"resets_at":"2026-12-19T17:00:00Z"}}`))
+	}))
+	defer srv.Close()
+	s := newTestService(t)
+	s.UsageURL = srv.URL
+	writeCreds(t, s, testNow.Add(time.Hour))
+	if l := s.ClaudeLimits(); l.Status != StatusOK || l.Stale || len(l.Windows) != 1 {
+		t.Fatalf("first reading %+v", l)
+	}
+	writeCreds(t, s, testNow.Add(-time.Minute))
+	l := s.ClaudeLimits()
+	if l.Status != StatusOK || !l.Stale || l.StaleReason != StatusExpired || len(l.Windows) != 1 || l.Plan != "max" {
+		t.Fatalf("expired token: %+v", l)
+	}
+	if got := hits.Load(); got != 1 {
+		t.Fatalf("endpoint called %d times with an expired token, want 1 in all", got)
+	}
+	// The CLI renews the token: another token, read again even within the cache minute.
+	writeFile(t, filepath.Join(s.ClaudeDir, ".credentials.json"), fmt.Sprintf(
+		`{"claudeAiOauth":{"accessToken":%q,"expiresAt":%d,"subscriptionType":"max"}}`, fakeToken, testNow.Add(8*time.Hour).UnixMilli()))
+	if l := s.ClaudeLimits(); l.Status != StatusOK || l.Stale {
+		t.Fatalf("same token renewed: %+v", l)
+	}
+	writeFile(t, filepath.Join(s.ClaudeDir, ".credentials.json"), fmt.Sprintf(
+		`{"claudeAiOauth":{"accessToken":"renewed-FAKE","expiresAt":%d,"subscriptionType":"max"}}`, testNow.Add(8*time.Hour).UnixMilli()))
+	if l := s.ClaudeLimits(); l.Status != StatusOK || l.Stale {
+		t.Fatalf("renewed token: %+v", l)
+	}
+	if got := hits.Load(); got != 2 {
+		t.Fatalf("endpoint called %d times, want 2", got)
 	}
 }
 

@@ -81,10 +81,13 @@ body.side-resizing iframe, body.side-resizing .xterm { pointer-events: none; }
 .select-actions { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }.select-bar .btn.sm { height: 28px; padding: 0 10px; font-size: var(--fs-sm); }
 .bulk-list { margin: 0; padding-left: 1.2em; display: grid; gap: 2px; font-size: var(--fs-sm); color: var(--text-2); max-height: 12rem; overflow-y: auto; }
 
-/* Status dots: waiting for an answer (amber), working (accent, pulsing), free (green) */
-.status-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
-.status-dot.waiting { background: var(--warning); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warning) 25%, transparent); }
-.status-dot.working { background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+/* Status dots: waiting for an answer (red, and the whole row blinks), working (orange, pulsing), free (green) */
+.status-dot { flex: none; align-self: center; width: 8px; height: 8px; border-radius: 50%; }
+.status-dot.waiting { background: var(--danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 25%, transparent); }
+.status-dot.working { background: var(--claude-orange, #e8833a); animation: pulse 1.2s ease-in-out infinite; }
+.sess-row.waiting .tree-session { animation: row-blink 1.4s ease-in-out infinite; }
+@keyframes row-blink { 50% { background: color-mix(in srgb, var(--danger) 22%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .sess-row.waiting .tree-session { animation: none; background: color-mix(in srgb, var(--danger) 16%, transparent); } }
 .status-dot.idle { background: var(--success); }
 .tree-head .status-dot.proj { margin: 0 2px 0 4px; }
 

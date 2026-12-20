@@ -59,6 +59,14 @@ func TestUsageRoutes(t *testing.T) {
 				t.Errorf("days %d", n)
 			}
 		}},
+		{name: "claude limits only", path: "/api/usage/claude?only=limits", cookie: true, status: http.StatusOK, check: func(t *testing.T, b map[string]any) {
+			if b["limits"].(map[string]any)["status"] != "signedOut" || b["provider"] != "claude" {
+				t.Errorf("body %v", b)
+			}
+			if d := b["history"].(map[string]any)["daily"]; d != nil {
+				t.Errorf("history read: %v", d)
+			}
+		}},
 		{name: "codex signed in, no data", path: "/api/usage/codex?days=500&tz=Not/AZone&tzOffset=90", cookie: true, status: http.StatusOK, check: func(t *testing.T, b map[string]any) {
 			hist := b["history"].(map[string]any)
 			if b["limits"].(map[string]any)["status"] != "noData" || hist["days"] != float64(usage.MaxDays) || hist["timeZone"] != "UTC+1:30" {

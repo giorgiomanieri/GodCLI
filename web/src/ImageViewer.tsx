@@ -71,6 +71,7 @@ export function ImageViewer(props: { src: string; alt: string; list?: ViewImage[
   const [status, setStatus] = createSignal('');
   const [broken, setBroken] = createSignal(false);
   let stage!: HTMLDivElement;
+  let img: HTMLImageElement | undefined;
   let statusTimer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(statusTimer));
 
@@ -192,6 +193,13 @@ export function ImageViewer(props: { src: string; alt: string; list?: ViewImage[
       tap = null;
       return;
     }
+    // A click or tap on the empty stage, outside the picture, closes the viewer.
+    const r = img?.isConnected && !broken() ? img.getBoundingClientRect() : undefined;
+    if (!r || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) {
+      tap = null;
+      props.onClose();
+      return;
+    }
     if (tap && now - tap.at < 320 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 30) {
       const c = rel(e.clientX, e.clientY);
       tap = null;
@@ -298,6 +306,7 @@ export function ImageViewer(props: { src: string; alt: string; list?: ViewImage[
         <div class="iv-stage" ref={stage} classList={{ zoomed: view().s !== null }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} title={t('images.view.help')}>
           <Show when={!broken()} fallback={<p class="iv-broken" role="alert">{t('images.loadFailed')}</p>}>
             <img
+              ref={img}
               class="iv-img"
               src={cur().src}
               alt={cur().alt}

@@ -28,7 +28,8 @@ func (ur *usageRoutes) register(mux *http.ServeMux) {
 
 // report answers GET /api/usage/{provider}?days=30&tz=Europe/Rome&tzOffset=60: the limits and the
 // tokens per day of claude or codex. tz is the browser's zone for the day boundaries; tzOffset
-// (minutes east of UTC) is used when the server does not know that zone.
+// (minutes east of UTC) is used when the server does not know that zone. With only=limits (claude
+// only) it answers just the limits, without reading the history.
 func (ur *usageRoutes) report(w http.ResponseWriter, r *http.Request) {
 	provider := r.PathValue("provider")
 	if provider != usage.ProviderClaude && provider != usage.ProviderCodex {
@@ -36,6 +37,11 @@ func (ur *usageRoutes) report(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
+	if q.Get("only") == "limits" && provider == usage.ProviderClaude {
+		l := ur.svc.ClaudeLimits()
+		writeJSON(w, http.StatusOK, usage.Report{Provider: provider, Limits: l, SignedIn: l.Status != usage.StatusSignedOut})
+		return
+	}
 	days, _ := strconv.Atoi(q.Get("days"))
 	writeJSON(w, http.StatusOK, ur.svc.Report(provider, days, usageZone(q.Get("tz"), q.Get("tzOffset"))))
 }
