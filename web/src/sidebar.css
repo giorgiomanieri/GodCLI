@@ -72,15 +72,15 @@ body.side-resizing iframe, body.side-resizing .xterm { pointer-events: none; }
 .tree-project.proj-selected > .tree-row { background: color-mix(in srgb, var(--accent) 16%, transparent); border-radius: var(--r-sm, 6px); }
 .sess-row.selected .tree-session { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); }
 .sess-row.selected .tree-session.active { background: var(--accent-soft); }
-.select-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; margin: 0 var(--s3) var(--s2); padding: 6px 6px 6px var(--s3); border-radius: var(--r); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); font-size: var(--fs-sm); animation: rise .15s ease-out; }
-.select-count { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
-.select-actions { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }.select-bar .btn.sm { height: 28px; padding: 0 10px; font-size: var(--fs-sm); }
 .bulk-list { margin: 0; padding-left: 1.2em; display: grid; gap: 2px; font-size: var(--fs-sm); color: var(--text-2); max-height: 12rem; overflow-y: auto; }
 
 /* Status dots: waiting for an answer (red, and the whole row blinks), working (orange, pulsing), free (green) */
-.status-dot { flex: none; align-self: center; width: 8px; height: 8px; border-radius: 50%; }
+.status-dot { flex: 0 0 8px; align-self: center; box-sizing: border-box; width: 8px; height: 8px; min-width: 8px; max-width: 8px; min-height: 8px; max-height: 8px; aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; line-height: 0; }
 .status-dot.waiting { background: var(--danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 25%, transparent); }
-.status-dot.working { background: var(--claude-orange, #e8833a); animation: pulse 1.2s ease-in-out infinite; }
+.status-dot.working { background: var(--claude-orange, #e8833a); animation: dot-blink 1s ease-in-out infinite; }
+@keyframes dot-blink { 50% { opacity: .15; } }
+/* The blink says the session works: it stays even when animations are reduced (styles.css turns them all off). */
+@media (prefers-reduced-motion: reduce) { .status-dot.working { animation-duration: 1.6s !important; animation-iteration-count: infinite !important; } }
 .sess-row.waiting .tree-session { animation: row-blink 1.4s ease-in-out infinite; }
 @keyframes row-blink { 50% { background: color-mix(in srgb, var(--danger) 22%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .sess-row.waiting .tree-session { animation: none; background: color-mix(in srgb, var(--danger) 16%, transparent); } }

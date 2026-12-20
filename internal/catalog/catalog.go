@@ -327,7 +327,7 @@ func (c *Catalog) Projects(ctx context.Context) ([]Project, error) {
 // activity leave archived sessions out.
 func (c *Catalog) projectRows(ctx context.Context, path string) ([]Project, error) {
 	q := `SELECT t.cwd,
-		COUNT(DISTINCT CASE WHEN sp.archived_at IS NULL THEN t.provider || char(31) || t.session_id END),
+		COUNT(DISTINCT CASE WHEN sp.archived_at IS NULL AND NOT EXISTS (SELECT 1 FROM session_links l WHERE l.from_provider = t.provider AND l.from_id = t.session_id AND l.reason = 'clear') THEN t.provider || char(31) || t.session_id END),
 		COALESCE(MAX(CASE WHEN sp.archived_at IS NULL THEN t.last_ts END), MAX(t.last_ts)),
 		COALESCE(pp.name, ''), COALESCE(pp.pinned_at, 0), COALESCE(pp.archived_at, 0)
 		FROM transcripts t
@@ -423,7 +423,10 @@ func (c *Catalog) Sessions(ctx context.Context, project string, limit int) ([]Se
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
+	// A conversation cleared with /clear goes on in its new session: only that one is listed,
+	// the old part stays reachable from the new one's links.
 	return c.querySessions(ctx, `WHERE t.cwd = ? AND t.subagent = 0 AND sp.archived_at IS NULL
+		AND NOT EXISTS (SELECT 1 FROM session_links l WHERE l.from_provider = t.provider AND l.from_id = t.session_id AND l.reason = 'clear')
 		GROUP BY t.provider, t.session_id
 		ORDER BY sp.pinned_at IS NULL, sp.pinned_at DESC, MAX(t.last_ts) DESC LIMIT ?`, project, limit)
 }
