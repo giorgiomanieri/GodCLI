@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -160,6 +161,34 @@ func (s *Service) Switch(ctx context.Context, provider, sessionID, cwd, to, mode
 		case <-time.After(15 * time.Minute):
 			return "", "", errors.New("the handoff took too long")
 		}
+	case "haiku":
+		// Haiku writes it from the transcript; the old session does nothing.
+		if s.busy(from) {
+			return "", "", ErrBusy
+		}
+		path := s.cat.Path(ctx, provider, sessionID)
+		if path == "" {
+			return "", "", errors.New("the transcript of this session was not found")
+		}
+		conv, err := conversationForHandoff(path, provider, sessionID)
+		if err != nil {
+			return "", "", err
+		}
+		if strings.TrimSpace(conv) == "" {
+			return "", "", errors.New("the conversation is empty: there is nothing to hand off")
+		}
+		write := s.handoffWriter
+		if write == nil {
+			write = haikuHandoff
+		}
+		msg, err := write(ctx, cwd, conv)
+		if err != nil {
+			return "", "", err
+		}
+		if msg == "" {
+			return "", "", errors.New("Haiku wrote an empty handoff")
+		}
+		text = fmt.Sprintf("Passaggio di consegne scritto da Haiku per la sessione %s di %s:\n\n%s", sessionID, agentName[provider], msg)
 	default:
 		return "", "", errors.New("unknown mode")
 	}

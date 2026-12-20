@@ -64,8 +64,13 @@ export function useConversation(session: () => Session, active: () => boolean, t
   /** Received messages: replace their old copies, and drop the local echo of a user message the server now has. */
   const receive = (incoming: Message[], where: 'append' | 'prepend') => {
     setMessages((current) => mergeMessages(current, incoming, where));
-    const sent = new Set(incoming.filter((m) => m.role === 'user' && m.kind === 'text').map((m) => (m.content ?? '').trim()));
-    if (sent.size) setPending((list) => list.filter((m) => !sent.has((m.content ?? '').trim())));
+    const sent = incoming.filter((m) => m.role === 'user' && m.kind === 'text').map((m) => (m.content ?? '').trim());
+    // The first message after a switch comes back with the handoff before it ("handoff\n\n---\n\ntext").
+    const isSent = (echo: Message) => {
+      const text = (echo.content ?? '').trim();
+      return sent.some((s) => s === text || (text !== '' && s.endsWith('\n---\n\n' + text)));
+    };
+    if (sent.length) setPending((list) => list.filter((m) => !isSent(m)));
   };
 
   const readMeta = (page: Page) => setMeta({ context: page.context, cache: page.cache, serverNow: page.serverNow, at: Date.now() });
@@ -151,6 +156,9 @@ export function useConversation(session: () => Session, active: () => boolean, t
   useEvent('activity', (e) => {
     if (!isMine(e.provider, e.sessionId)) return;
     setActivity({ state: e.state, tool: e.tool });
+    // A turn ended with a sent message still unconfirmed (it reached the transcript before
+    // this view watched it): the newest page brings it, in its place.
+    if (e.state === 'idle' && pending().length) void refresh(e.sessionId);
     if (e.error) setError(t('more.turnError', { agent: providerLabel[e.provider], error: e.error }));
   });
   useReconnect(() => id() && void refresh(id()));

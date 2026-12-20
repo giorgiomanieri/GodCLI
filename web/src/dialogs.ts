@@ -16,7 +16,7 @@ export type DialogState =
   | { kind: 'archived' }
   | { kind: 'terminal'; terminalId: string; title: string }
   | { kind: 'image'; src: string; alt: string; list?: { src: string; alt: string }[]; index?: number }
-  | { kind: 'sideQuestion'; provider: Provider; sessionId: string }
+  | { kind: 'sideQuestion'; provider: Provider; sessionId: string; question?: string }
   | { kind: 'workQueue' }
   | { kind: 'cloud' }
   | { kind: 'plugin'; name: string; title: string }
@@ -59,6 +59,10 @@ export const openRemote = () => openSettings('remote');
 /** Asks to confirm deleting a session for good; back reopens the archive afterwards. */
 export const requestDelete = (session: Session, back = false) => openDialog({ kind: 'deleteSession', session, back });
 export const openArchived = () => openDialog({ kind: 'archived' });
+/** Side questions about a running session; a question given ("/btw …") is asked at once. */
+export const openSideQuestion = (provider: Provider, sessionId: string, question?: string) => openDialog({ kind: 'sideQuestion', provider, sessionId, question });
+/** The agents whose CLI answers side questions. */
+export const hasSideQuestions = (p: Provider) => p === 'claude' || p === 'codex';
 /** A picture large; with list (the pictures of one message) and index the arrows move between them. */
 export const openImage = (src: string, alt: string, list?: { src: string; alt: string }[], index?: number) => openDialog({ kind: 'image', src, alt, list, index });
 

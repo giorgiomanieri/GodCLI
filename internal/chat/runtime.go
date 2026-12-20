@@ -72,6 +72,8 @@ type Service struct {
 	// interruptSizes is each working Claude transcript's size at its last look (interrupt.go).
 	// autoEffort rates prompts for the automatic effort (effortauto.go); nil uses Haiku.
 	autoEffort     AutoEffort
+	// handoffWriter writes the "haiku" handoffs (handoffhaiku.go); nil uses Haiku.
+	handoffWriter HandoffWriter
 	interruptSizes map[key]int64
 	// turnEnd receives the agent's last message when its turn ends (handoffs wait on it).
 	turnEnd   map[key][]chan string

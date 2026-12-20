@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 
-import { choiceText, autoEffort } from '@/agents';
+import { modelLabel, choiceText, autoEffort } from '@/agents';
 import { api } from '@/api';
 import { BackgroundButton, BackgroundStrip, FindBar, QuoteButton } from '@/ChatToolsUI';
 import { backgroundTasks, canBackground, chatToolRequest, exportTranscript, findQuoteSource, flash, quoteAtPoint, quoteBlock, quoteInto, sendToBackground } from '@/chatTools';
@@ -124,7 +124,14 @@ export function Conversation(props: {
   const fixedModel = () => {
     const launch = tab()?.launch;
     if (launch?.model) return choiceText(props.session.provider, launch);
-    return props.session.model || undefined;
+    if (props.session.model) return props.session.model;
+    // A session opened in this tab: the model of its newest answer.
+    const msgs = c.messages();
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      const m = msgs[i].model;
+      if (msgs[i].role === 'assistant' && m && !m.startsWith('<')) return modelLabel(props.session.provider, m);
+    }
+    return undefined;
   };
 
   const send = async (text: string, images: Asset[], choice: ModelChoice | undefined) => {

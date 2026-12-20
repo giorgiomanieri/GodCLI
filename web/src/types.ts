@@ -156,7 +156,7 @@ export type LinkReason = 'clear' | 'switch';
 export type SessionLink = { provider: Provider; sessionId: string; reason: LinkReason; at: string };
 export type SessionLinks = { previous: SessionLink[]; next: SessionLink[] };
 
-export type SwitchMode = 'handoff' | 'transcript';
+export type SwitchMode = 'handoff' | 'transcript' | 'haiku';
 export type SwitchResult = { handoffId: string; handoff: string };
 
 /** A subagent of a Claude session. */

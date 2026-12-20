@@ -2,28 +2,21 @@ package strata
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/giorgiomanieri/godcli/internal/agentcfg"
 	"github.com/giorgiomanieri/godcli/internal/gitcli"
+	"github.com/giorgiomanieri/godcli/internal/localagent"
 )
 
-// Profile is a model configuration `strata launch` saved (Strata\launch\<id>.json).
-type Profile struct {
-	ID    string `json:"id"`
-	Model string `json:"model"`
-	// Context is the window it serves, 0 when the file does not say.
-	Context int  `json:"context,omitempty"`
-	Active  bool `json:"active"`
-}
+// Profile is a saved model configuration.
+type Profile = localagent.Profile
 
 // ServerState is what the settings show of the local Strata server.
 type ServerState struct {
@@ -43,12 +36,7 @@ var (
 	opError string
 )
 
-func strataRoot() string {
-	if la := os.Getenv("LOCALAPPDATA"); la != "" {
-		return filepath.Join(la, "Strata")
-	}
-	return ""
-}
+func strataRoot() string { return localagent.StrataRoot() }
 
 func strataCmd() string {
 	p := filepath.Join(strataRoot(), "terminal", "current", "bin", "strata.cmd")
@@ -58,38 +46,7 @@ func strataCmd() string {
 	return ""
 }
 
-// Profiles lists the saved launch configurations.
-func profiles() []Profile {
-	dir := filepath.Join(strataRoot(), "launch")
-	ents, _ := os.ReadDir(dir)
-	var out []Profile
-	for _, e := range ents {
-		n := e.Name()
-		if e.IsDir() || !strings.HasSuffix(n, ".json") || strings.HasSuffix(n, ".choices.json") {
-			continue
-		}
-		var f struct {
-			Model string   `json:"model_name"`
-			Args  []string `json:"args"`
-		}
-		raw, err := os.ReadFile(filepath.Join(dir, n))
-		if err != nil || json.Unmarshal(raw, &f) != nil {
-			continue
-		}
-		p := Profile{ID: strings.TrimSuffix(n, ".json"), Model: f.Model}
-		for i, a := range f.Args {
-			if a == "--max-context" && i+1 < len(f.Args) {
-				var c int
-				if json.Unmarshal([]byte(f.Args[i+1]), &c) == nil {
-					p.Context = c
-				}
-			}
-		}
-		out = append(out, p)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	return out
-}
+func profiles() []Profile { return localagent.Profiles() }
 
 // State reads the server and the saved configurations.
 func State(ctx context.Context) ServerState {
@@ -178,4 +135,48 @@ func run(cmdPath, action, profile string) error {
 		return nil
 	}
 	return strataRun(10*time.Minute, "runtime", "start", "--profile", "launch-"+profile)
+}
+
+// EnsureProfile makes the server serve the configuration id, starting it (and stopping the one that
+// serves) when another is loaded; it waits until the server answers with it, at most wait.
+func EnsureProfile(ctx context.Context, id string, wait time.Duration) error {
+	active := func() (bool, ServerState) {
+		st := State(ctx)
+		for _, p := range st.Profiles {
+			if p.ID == id {
+				return p.Active, st
+			}
+		}
+		return false, st
+	}
+	if ok, _ := active(); ok {
+		return nil
+	}
+	if err := Control("start", id); err != nil && !errors.Is(err, ErrBusy) {
+		return err
+	}
+	deadline := time.Now().Add(wait)
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(3 * time.Second):
+		}
+		ok, st := active()
+		if ok && st.Busy == "" {
+			return nil
+		}
+		if st.Busy == "" && st.Error != "" {
+			return errors.New("the model does not start: " + st.Error)
+		}
+		if st.Busy == "" && !ok {
+			// Another start (ErrBusy above) ended with a different model: ask for this one.
+			if err := Control("start", id); err != nil && !errors.Is(err, ErrBusy) {
+				return err
+			}
+		}
+		if time.Now().After(deadline) {
+			return errors.New("the model took too long to start")
+		}
+	}
 }
