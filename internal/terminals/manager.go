@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
 	"os/exec"
 	"sync"
 	"time"
@@ -214,7 +215,7 @@ func (m *Manager) commandFor(req Request) (string, []string, error) {
 	case Claude:
 		path, err := m.lookPath("claude")
 		if err != nil && req.Update {
-			return m.npmInstall("Claude Code", "@anthropic-ai/claude-code")
+			return m.claudeInstall()
 		}
 		if err != nil {
 			return "", nil, fmt.Errorf("Claude Code is not installed or not on the PATH")
@@ -289,14 +290,50 @@ func (m *Manager) commandFor(req Request) (string, []string, error) {
 	return "", nil, fmt.Errorf("unknown terminal kind %q", req.Kind)
 }
 
+// claudeInstall installs Claude Code with its native installer, which needs no
+// Node.js (https://code.claude.com/docs/en/setup), in the terminal the user watches.
+func (m *Manager) claudeInstall() (string, []string, error) {
+	if runtime.GOOS == "windows" {
+		ps, err := m.powerShell()
+		if err != nil {
+			return "", nil, fmt.Errorf("installing Claude Code needs PowerShell")
+		}
+		return ps, []string{"-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "irm https://claude.ai/install.ps1 | iex"}, nil
+	}
+	sh, err := m.lookPath("bash")
+	if err != nil {
+		return "", nil, fmt.Errorf("installing Claude Code needs bash and curl")
+	}
+	return sh, []string{"-c", "curl -fsSL https://claude.ai/install.sh | bash"}, nil
+}
+
+func (m *Manager) powerShell() (string, error) {
+	if p, err := m.lookPath("powershell"); err == nil {
+		return p, nil
+	}
+	return m.lookPath("pwsh")
+}
+
 // npmInstall installs a CLI that is not there yet from its npm package, the way
 // its own guide does ("npm install -g @openai/codex"), in the terminal the user watches.
+// Without Node.js, Windows gets it from winget first.
 func (m *Manager) npmInstall(name, pkg string) (string, []string, error) {
 	npm, err := m.lookPath("npm")
-	if err != nil {
-		return "", nil, fmt.Errorf("%s is not installed, and installing it needs Node.js (npm): https://nodejs.org", name)
+	if err == nil {
+		return npm, []string{"install", "-g", pkg + "@latest"}, nil
 	}
-	return npm, []string{"install", "-g", pkg + "@latest"}, nil
+	if runtime.GOOS == "windows" {
+		ps, perr := m.powerShell()
+		_, werr := m.lookPath("winget")
+		if perr == nil && werr == nil {
+			script := "winget install -e --id OpenJS.NodeJS.LTS --accept-source-agreements --accept-package-agreements; " +
+				"$npm = Join-Path $env:ProgramFiles 'nodejs\\npm.cmd'; " +
+				"if (-not (Test-Path $npm)) { Write-Error 'Node.js was not installed'; exit 1 }; " +
+				"& $npm install -g " + pkg + "@latest"
+			return ps, []string{"-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script}, nil
+		}
+	}
+	return "", nil, fmt.Errorf("%s is not installed, and installing it needs Node.js (npm): https://nodejs.org", name)
 }
 
 // validOption accepts model and effort names: letters, digits and . _ - [ ] (as in "opus[1m]").
