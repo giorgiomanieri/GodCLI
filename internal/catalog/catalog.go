@@ -188,6 +188,7 @@ func (c *Catalog) Run(ctx context.Context, interval time.Duration) {
 	defer t.Stop()
 	for {
 		_, _ = c.Scan(ctx)
+		c.ImportDesktop(ctx)
 		c.indexSearchInBackground(ctx)
 		select {
 		case <-ctx.Done():

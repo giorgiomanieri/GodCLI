@@ -26,4 +26,7 @@ func init() {
 		cwd TEXT NOT NULL,
 		created_at INTEGER NOT NULL,
 		PRIMARY KEY (provider, session_id))`)
+	Register("more-005-desktop-seen", `CREATE TABLE more_desktop_seen (
+		key TEXT PRIMARY KEY,
+		seen_at INTEGER NOT NULL)`)
 }

@@ -31,6 +31,8 @@ func (c *catalogRoutes) register(mux *http.ServeMux) {
 	mux.Handle("PATCH /api/sessions/{provider}/{id}", c.auth.RequireUser(http.HandlerFunc(c.patchSession)))
 	mux.Handle("DELETE /api/sessions/{provider}/{id}", c.auth.RequireUser(http.HandlerFunc(c.deleteSession)))
 	mux.Handle("GET /api/search", c.auth.RequireUser(http.HandlerFunc(c.search)))
+	mux.Handle("GET /api/folders", c.auth.RequireUser(http.HandlerFunc(c.folders)))
+	mux.Handle("POST /api/projects", c.auth.RequireUser(http.HandlerFunc(c.addProject)))
 }
 
 // knownProvider is a provider whose sessions the catalog lists.
