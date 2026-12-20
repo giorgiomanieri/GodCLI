@@ -1,4 +1,4 @@
-import { createSignal, For, lazy, onMount, Show } from 'solid-js';
+import { createSignal, For, lazy, onMount, Show, type JSX } from 'solid-js';
 
 import { agents, agentsError, agentsLoading, loadAgents } from '@/agents';
 import { api } from '@/api';
@@ -7,13 +7,21 @@ import { errorText } from '@/format';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { providerLabel, type AgentInfo, type Provider } from '@/types';
+import { openExternal } from '@/remote';
 import { PanelFrame, ProviderBadge } from '@/ui';
 
 const AgentConfig = lazy(() => import('@/AgentConfig').then((m) => ({ default: m.AgentConfig })));
 const TerminalView = lazy(() => import('@/TerminalView').then((m) => ({ default: m.TerminalView })));
 
-function AgentCard(props: { agent: AgentInfo; updating: boolean; onUpdate: () => void }) {
+/** GodCLI installs, updates and configures Claude Code and Codex; the other CLIs only get their official page. */
+const managed = (p: Provider) => p === 'claude' || p === 'codex';
+
+function AgentCard(props: { agent: AgentInfo; updating: boolean; onUpdate: () => void; children?: JSX.Element }) {
   const a = () => props.agent;
+  const install = () => {
+    if (managed(a().provider)) props.onUpdate();
+    else if (a().installUrl) openExternal(a().installUrl ?? '');
+  };
   return (
     <section class="agent-card" aria-label={providerLabel[a().provider]}>
       <header class="agent-head">
@@ -29,11 +37,16 @@ function AgentCard(props: { agent: AgentInfo; updating: boolean; onUpdate: () =>
         <Show when={a().updateAvailable}>
           <span class="chip">{t('agents.updateAvailable')}</span>
         </Show>
-        <button type="button" class="btn sm" classList={{ primary: a().updateAvailable }} disabled={props.updating} onClick={() => props.onUpdate()}>
-          <Icon name="download" size={14} /> {a().installed ? t('agents.update') : t('agents.install')}
-        </button>
+        <Show when={managed(a().provider) || !a().installed}>
+          <button type="button" class="btn sm" classList={{ primary: a().updateAvailable }} disabled={props.updating && managed(a().provider)} onClick={install}>
+            <Icon name="download" size={14} /> {a().installed ? t('agents.update') : t('agents.install')}
+          </button>
+        </Show>
       </header>
-      <AgentConfig agent={a()} />
+      {props.children}
+      <Show when={managed(a().provider)}>
+        <AgentConfig agent={a()} />
+      </Show>
     </section>
   );
 }
@@ -96,25 +109,31 @@ export function AgentsPanel(props: { embedded?: boolean }) {
           </div>
         </Show>
         <Show when={agents()} fallback={<p class="muted"><span class="spinner" aria-hidden="true" /> {t('agents.checking')}</p>}>
-          <For each={agents()}>{(a) => <AgentCard agent={a} updating={starting() || (!!terminal() && !done())} onUpdate={() => void update(a.provider)} />}</For>
-        </Show>
-        <Show when={terminal()} keyed>
-          {(tm) => (
-            <section class="update-term" aria-label={t('agents.updateOf', { agent: providerLabel[tm.provider] })}>
-              <header class="update-head">
-                <Show when={!done()} fallback={<Icon name="check" size={15} />}>
-                  <span class="spinner" aria-hidden="true" />
+          <For each={agents()}>
+            {(a) => (
+              <AgentCard agent={a} updating={starting() || (!!terminal() && !done())} onUpdate={() => void update(a.provider)}>
+                {/* The install or update runs right under its agent, where the button was pressed. */}
+                <Show when={terminal()?.provider === a.provider && terminal()} keyed>
+                  {(tm) => (
+                    <section class="update-term" aria-label={t('agents.updateOf', { agent: providerLabel[tm.provider] })}>
+                      <header class="update-head">
+                        <Show when={!done()} fallback={<Icon name="check" size={15} />}>
+                          <span class="spinner" aria-hidden="true" />
+                        </Show>
+                        <span class="grow">{done() || t('agents.updating', { agent: providerLabel[tm.provider] })}</span>
+                        <button type="button" class="btn ghost sm" onClick={() => setTerminal(undefined)}>
+                          {t('common.hide')}
+                        </button>
+                      </header>
+                      <div class="update-screen">
+                        <TerminalView id={tm.id} visible onClosed={(reason) => onClosed(tm.id, reason)} />
+                      </div>
+                    </section>
+                  )}
                 </Show>
-                <span class="grow">{done() || t('agents.updating', { agent: providerLabel[tm.provider] })}</span>
-                <button type="button" class="btn ghost sm" onClick={() => setTerminal(undefined)}>
-                  {t('common.hide')}
-                </button>
-              </header>
-              <div class="update-screen">
-                <TerminalView id={tm.id} visible onClosed={(reason) => onClosed(tm.id, reason)} />
-              </div>
-            </section>
-          )}
+              </AgentCard>
+            )}
+          </For>
         </Show>
       </div>
     </PanelFrame>

@@ -1,5 +1,6 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 
+import { agents } from '@/agents';
 import { api } from '@/api';
 import { errorText } from '@/format';
 import { formatDate, formatNumber, lang, t, type Key } from '@/i18n';
@@ -128,6 +129,9 @@ function LimitsNotice(props: { provider: UsageProvider; l: Limits }) {
     }
     switch (l.status) {
       case 'signedOut':
+        // Not installed at all: signing in is not the first step.
+        if (agents()?.find((a) => a.provider === props.provider)?.installed === false)
+          return t(props.provider === 'codex' ? 'errors.codexMissing' : 'errors.claudeMissing');
         return t(('usage.status.signedOut.' + props.provider) as Key);
       case 'expired':
         return t('usage.status.expired');

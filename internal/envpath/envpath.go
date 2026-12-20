@@ -21,7 +21,13 @@ func Refresh() {
 	mu.Lock()
 	defer mu.Unlock()
 	cur := os.Getenv("PATH")
-	next := merge(cur, append(registryPath(), knownDirs()...))
+	reg := registryPath()
+	// GODCLI_ENVPATH=noregistry leaves out the PATH kept in the registry: a test of a
+	// computer with nothing installed, run on one that has things installed.
+	if os.Getenv("GODCLI_ENVPATH") == "noregistry" {
+		reg = nil
+	}
+	next := merge(cur, append(reg, knownDirs()...))
 	if next != cur {
 		os.Setenv("PATH", next)
 	}
