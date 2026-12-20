@@ -72,7 +72,7 @@ func (s *Service) storeCodeMode(ctx context.Context, id string, on bool) error {
 }
 
 // configuredCodeMode is what Claude itself would do: the env of the active
-// account's settings.json, else GodCLI's own environment.
+// account's settings.json, else GodCLI's own environment, else on.
 func (s *Service) configuredCodeMode(ctx context.Context) bool {
 	o, err := readObjectFile(filepath.Join(s.Active(ctx, "claude").Dir, "settings.json"))
 	if err == nil {
@@ -90,7 +90,11 @@ func (s *Service) configuredCodeMode(ctx context.Context) bool {
 			}
 		}
 	}
-	return isOn(os.Getenv(CodeModeEnv))
+	// Nothing set anywhere: Code Mode is on by default.
+	if v, ok := os.LookupEnv(CodeModeEnv); ok {
+		return isOn(v)
+	}
+	return true
 }
 
 // general is the choice for new sessions, and whether it was made in GodCLI.

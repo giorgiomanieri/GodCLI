@@ -1,6 +1,7 @@
 import { createEffect, createSignal, on, Show, type JSX } from 'solid-js';
 
 import { agentCfg, codeModeForNewSession, setCodeModeForNewSession, type CodeMode } from '@/agentcfg';
+import { openCodeModeRestart } from '@/dialogs';
 import { errorText } from '@/format';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
@@ -10,6 +11,8 @@ import { Icon } from '@/icons';
  * new session about to start: that choice is read with codeModeForNewSession()
  * and sent as "codeMode" with the first message. Changing a running session's
  * mode closes its idle terminal; the next message starts Claude again with it.
+ * Turning it on asks to restart the session (handoff to a new one in Code Mode):
+ * Claude ignores it in a session that started without it.
  */
 export function CodeModeSwitch(props: { sessionId?: string; compact?: boolean }): JSX.Element {
   const [state, setState] = createSignal<CodeMode>();
@@ -35,6 +38,8 @@ export function CodeModeSwitch(props: { sessionId?: string; compact?: boolean })
       setNote(t('agentcfg.cm.newSession'));
       return;
     }
+    // Claude does not take up Code Mode in a session that started without it: the session restarts.
+    if (next && openCodeModeRestart(props.sessionId)) return;
     setBusy(true);
     try {
       const r = await agentCfg.setCodeMode(next, props.sessionId);

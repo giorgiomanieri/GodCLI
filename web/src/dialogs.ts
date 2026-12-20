@@ -1,7 +1,7 @@
 import { createSignal } from 'solid-js';
 
 import { modelChoice } from '@/agents';
-import { activeTab, tabByKey } from '@/tabs';
+import { activeTab, tabByKey, tabs } from '@/tabs';
 import { otherProvider, type ModelChoice, type Provider, type Session } from '@/types';
 
 /** The sections of the settings window, in order. */
@@ -10,7 +10,7 @@ export type SettingsTab = 'appearance' | 'notifications' | 'agents' | 'remote' |
 /** The dialog over the workspace, at most one at a time. */
 export type DialogState =
   | { kind: 'clear'; tabKey: string }
-  | { kind: 'switch'; tabKey: string; to: Provider; choice: ModelChoice }
+  | { kind: 'switch'; tabKey: string; to: Provider; choice: ModelChoice; codeMode?: boolean }
   | { kind: 'settings'; tab?: SettingsTab }
   | { kind: 'deleteSession'; session: Session; back?: boolean }
   | { kind: 'archived' }
@@ -60,3 +60,15 @@ export const requestDelete = (session: Session, back = false) => openDialog({ ki
 export const openArchived = () => openDialog({ kind: 'archived' });
 /** A picture large; with list (the pictures of one message) and index the arrows move between them. */
 export const openImage = (src: string, alt: string, list?: { src: string; alt: string }[], index?: number) => openDialog({ kind: 'image', src, alt, list, index });
+
+/**
+ * Claude uses Code Mode only in a session that started with it: turning it on
+ * for a running one restarts it, the old session writing a handoff for a new
+ * one in Code Mode. False when the session is not open in a tab.
+ */
+export function openCodeModeRestart(sessionId: string): boolean {
+  const tab = tabs().find((x) => x.session.id === sessionId && x.session.provider === 'claude');
+  if (!tab) return false;
+  openDialog({ kind: 'switch', tabKey: tab.key, to: 'claude', choice: modelChoice('claude'), codeMode: true });
+  return true;
+}

@@ -1,6 +1,7 @@
 import { createSignal, For, onCleanup, Show } from 'solid-js';
 
 import { api } from '@/api';
+import { setCodeModeForNewSession } from '@/agentcfg';
 import { effortLabel, modelInfo, modelLabel, setEffort as saveEffort, setModel } from '@/agents';
 import { closeDialog } from '@/dialogs';
 import { errorText } from '@/format';
@@ -17,7 +18,7 @@ const clock = (s: number) => Math.floor(s / 60) + ':' + String(s % 60).padStart(
  * told to read the old transcript; then the tab opens an empty conversation
  * with the new agent, the handoff waiting for the first message.
  */
-export function SwitchDialog(props: { tabKey: string; to: Provider; choice: ModelChoice }) {
+export function SwitchDialog(props: { tabKey: string; to: Provider; choice: ModelChoice; codeMode?: boolean }) {
   const from = tabByKey(props.tabKey)?.session;
   const [effort, setEffort] = createSignal(props.choice.effort);
   const [waiting, setWaiting] = createSignal<SwitchMode>();
@@ -53,6 +54,8 @@ export function SwitchDialog(props: { tabKey: string; to: Provider; choice: Mode
         if (effort() !== props.choice.effort) saveEffort(props.to, model, effort());
         else setModel(props.to, model);
       }
+      // A restart for Code Mode: the new session starts with it.
+      if (props.codeMode) setCodeModeForNewSession(true);
       updateTab(props.tabKey, {
         session: { provider: props.to, id: '', title: '', cwd: from.cwd, model: '', firstTimestamp: '', lastActivity: '' },
         view: 'chat',
@@ -74,19 +77,21 @@ export function SwitchDialog(props: { tabKey: string; to: Provider; choice: Mode
   const efforts = () => modelInfo(props.to, props.choice.model)?.efforts ?? [];
 
   return (
-    <Modal label={t('common.switchTo', { agent: providerLabel[props.to] })} class="dialog switch-dialog" onClose={() => (stop(), closeDialog())}>
+    <Modal label={props.codeMode ? t('switch.cmTitle') : t('common.switchTo', { agent: providerLabel[props.to] })} class="dialog switch-dialog" onClose={() => (stop(), closeDialog())}>
       <header class="dialog-head">
         <span class={'dialog-icon ' + props.to}>
           <Icon name="swap" size={18} />
         </span>
         <div>
-          <h2>{t('common.switchTo', { agent: providerLabel[props.to] })}</h2>
+          <h2>{props.codeMode ? t('switch.cmTitle') : t('common.switchTo', { agent: providerLabel[props.to] })}</h2>
           <p class="muted">
-            {t('switch.sub', { model: props.choice.model ? modelLabel(props.to, props.choice.model) : t('picker.defaultModel') })}
+            {props.codeMode
+              ? t('switch.cmSub')
+              : t('switch.sub', { model: props.choice.model ? modelLabel(props.to, props.choice.model) : t('picker.defaultModel') })}
           </p>
         </div>
       </header>
-      <Show when={efforts().length > 1 && !waiting()}>
+      <Show when={efforts().length > 1 && !waiting() && !props.codeMode}>
         <div class="dialog-row" role="group" aria-label={t('common.reasoning')}>
           <span class="field-hint">{t('common.reasoning')}</span>
           <div class="seg small">
@@ -107,17 +112,23 @@ export function SwitchDialog(props: { tabKey: string; to: Provider; choice: Mode
             <button type="button" class="choice" onClick={() => void start('handoff')}>
               <Icon name="edit" size={18} />
               <span>
-                <strong>{t('switch.handoffTitle')}</strong>
-                <small>{t('switch.handoffDesc', { from: from ? providerLabel[from.provider] : t('switch.theAgent'), to: providerLabel[props.to] })}</small>
+                <strong>{props.codeMode ? t('switch.cmRestart') : t('switch.handoffTitle')}</strong>
+                <small>
+                  {props.codeMode
+                    ? t('switch.cmRestartDesc')
+                    : t('switch.handoffDesc', { from: from ? providerLabel[from.provider] : t('switch.theAgent'), to: providerLabel[props.to] })}
+                </small>
               </span>
             </button>
-            <button type="button" class="choice" onClick={() => void start('transcript')}>
-              <Icon name="file" size={18} />
-              <span>
-                <strong>{t('switch.readTitle')}</strong>
-                <small>{t('switch.readDesc', { to: providerLabel[props.to] })}</small>
-              </span>
-            </button>
+            <Show when={!props.codeMode}>
+              <button type="button" class="choice" onClick={() => void start('transcript')}>
+                <Icon name="file" size={18} />
+                <span>
+                  <strong>{t('switch.readTitle')}</strong>
+                  <small>{t('switch.readDesc', { to: providerLabel[props.to] })}</small>
+                </span>
+              </button>
+            </Show>
           </div>
         }
       >

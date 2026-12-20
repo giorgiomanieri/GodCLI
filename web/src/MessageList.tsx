@@ -129,9 +129,9 @@ function WorkRow(props: { message: Message; ctx: ListContext; open: Toggle }) {
   );
 }
 
-const FOLD = 3;
+const FOLD = 1;
 
-/** A run of work: up to three rows shown, a longer run folded into one summary line. */
+/** A run of work: one step shows its own row, two or more fold into one summary line that opens them. */
 function WorkGroup(props: { item: Extract<Item, { kind: 'work' }>; ctx: ListContext; open: Toggle }) {
   const list = () => props.item.messages;
   const summary = () => {

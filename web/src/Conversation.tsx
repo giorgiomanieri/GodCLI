@@ -278,7 +278,7 @@ export function Conversation(props: {
             )}
           </For>
           <Show when={c.activity().state === 'working'}>
-            <div class="working" role="status">
+            <div class="chat-working" role="status">
               <span class="spinner" aria-hidden="true" />
               {t('chat.working', { agent: providerLabel[props.session.provider] })}
               {c.activity().tool ? ' · ' + c.activity().tool : '…'}

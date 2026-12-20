@@ -106,7 +106,7 @@ export function DialogHost() {
         {(d) => d.kind === 'clear' && <ClearDialog tabKey={d.tabKey} />}
       </Match>
       <Match when={dialog()?.kind === 'switch' && dialog()} keyed>
-        {(d) => d.kind === 'switch' && <SwitchDialog tabKey={d.tabKey} to={d.to} choice={d.choice} />}
+        {(d) => d.kind === 'switch' && <SwitchDialog tabKey={d.tabKey} to={d.to} choice={d.choice} codeMode={d.codeMode} />}
       </Match>
       <Match when={dialog()?.kind === 'deleteSession' && dialog()} keyed>
         {(d) => d.kind === 'deleteSession' && <DeleteSessionDialog session={d.session} back={d.back} />}

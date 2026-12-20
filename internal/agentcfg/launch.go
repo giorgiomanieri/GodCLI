@@ -2,6 +2,7 @@ package agentcfg
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 
 	"github.com/giorgiomanieri/godcli/internal/catalog"
@@ -28,6 +29,17 @@ func (s *Service) Launch(ctx context.Context, r chat.LaunchRequest) chat.Launch 
 		v = "1"
 	}
 	out.SettingsEnv = map[string]string{CodeModeEnv: v}
+	if s.sessionLocal(ctx, r.SessionID, r.Model) {
+		srv, err := strataFind(ctx)
+		if err != nil {
+			out.Err = fmt.Errorf("%w. Start a model with: strata launch", err)
+			return out
+		}
+		for k, val := range srv.env() {
+			out.SettingsEnv[k] = val
+		}
+		out.Local = true
+	}
 	return out
 }
 
