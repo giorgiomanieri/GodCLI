@@ -27,12 +27,14 @@ export type ServerEvent =
   /** The queued or scheduled messages of a session changed. */
   | { type: 'extras'; topic: 'queue' | 'scheduled'; provider: Provider; sessionId: string; late?: boolean; sent?: boolean; error?: string }
   /** The work queue of a project (<project>/.codecli/coda) changed. */
-  | { type: 'coda'; project: string };
+  | { type: 'coda'; project: string }
+  /** "Auto" effort: the level Haiku picked for a Claude prompt. */
+  | { type: 'effort'; provider: Provider; sessionId: string; effort: string; why?: string };
 
 export type EventType = ServerEvent['type'];
 export type EventOf<T extends EventType> = Extract<ServerEvent, { type: T }>;
 
-const KNOWN: ReadonlySet<string> = new Set<EventType>(['messages', 'permission', 'permission_resolved', 'activity', 'session_started', 'attention', 'open_session', 'extras', 'coda']);
+const KNOWN: ReadonlySet<string> = new Set<EventType>(['messages', 'permission', 'permission_resolved', 'activity', 'session_started', 'attention', 'open_session', 'extras', 'coda', 'effort']);
 
 function parse(data: unknown): ServerEvent | undefined {
   if (typeof data !== 'string') return undefined;

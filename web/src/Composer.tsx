@@ -1,6 +1,6 @@
 import { createEffect, createSignal, on, onCleanup, onMount, For, Show } from 'solid-js';
 
-import { agentFor, effortLabel, modelChoice, setEffort } from '@/agents';
+import { agentFor, autoEffort, autoPicked, effortLabel, loadAgents, modelChoice, setAutoEffort, setEffort } from '@/agents';
 import { AttachmentStrip } from '@/AttachmentStrip';
 import { quoteRequest } from '@/chatTools';
 import { QueueStrip, ScheduleButton, ScheduledStrip, VoiceButton } from '@/ComposerExtras';
@@ -512,19 +512,20 @@ export function Composer(props: {
         <VoiceButton onText={insertText} onError={setExtrasError} />
         <ScheduleButton canSchedule={!!session()} hasText={!!text().trim()} onSchedule={schedule} />
         <ModelPicker provider={props.provider} running={props.running} fixed={props.fixedModel} exists={props.exists} onOtherAgent={props.onOtherAgent} runningEffort={props.runningEffort} runningModel={props.runningModel} onRunningEffort={props.onRunningEffort} />
+        <EffortSelect
+          provider={props.provider}
+          sessionId={props.sessionId}
+          running={props.running}
+          runningEffort={props.runningEffort}
+          runningModel={props.runningModel}
+          onRunningEffort={props.onRunningEffort}
+        />
         <Show when={hasModes()}>
           <PermissionMenu provider={props.provider} state={mode()} exists={props.exists} onPick={(m) => void chooseMode(m)} />
         </Show>
         <Show when={props.provider === 'claude'}>
           <CodeModeSwitch sessionId={props.sessionId} compact />
         </Show>
-        <EffortSelect
-          provider={props.provider}
-          running={props.running}
-          runningEffort={props.runningEffort}
-          runningModel={props.runningModel}
-          onRunningEffort={props.onRunningEffort}
-        />
         <span class="composer-spacer" />
         <Show
           when={props.working}
@@ -560,32 +561,49 @@ export function Composer(props: {
  */
 function EffortSelect(props: {
   provider: Provider;
+  sessionId?: string;
   running: boolean;
   runningEffort?: string;
   runningModel?: string;
   onRunningEffort?: (effort: string) => void;
 }) {
+  void loadAgents();
   const live = () => props.running && !!props.onRunningEffort;
   const model = () => {
-    const models = agentFor(props.provider)?.models ?? [];
+    const agent = agentFor(props.provider);
+    const models = agent?.models ?? [];
     const id = live() ? props.runningModel : modelChoice(props.provider).model;
-    return models.find((m) => m.id === id) ?? (live() ? models.find((m) => m.id === modelChoice(props.provider).model) : undefined);
+    // With the default model, its levels are those of the model the agent names as default.
+    return (
+      models.find((m) => m.id === id) ??
+      models.find((m) => m.id === modelChoice(props.provider).model) ??
+      models.find((m) => m.id === agent?.defaultModel) ??
+      models.find((m) => m.efforts.length > 1)
+    );
   };
   const efforts = () => (props.running && !live() ? [] : (model()?.efforts ?? []));
-  const value = () => (live() ? (props.runningEffort ?? '') : modelChoice(props.provider).effort);
+  const canAuto = () => props.provider === 'claude' && (!props.running || live());
+  const value = () => (canAuto() && autoEffort(props.provider) ? 'auto' : live() ? (props.runningEffort ?? '') : modelChoice(props.provider).effort);
+  const lastPick = () => autoPicked(props.sessionId);
+  const autoText = () => 'Auto' + (lastPick() ? ' · ' + effortLabel(lastPick()!.effort) : '');
   const pick = (e: string) => {
+    if (e === 'auto') return setAutoEffort(props.provider, true);
+    setAutoEffort(props.provider, false);
     if (live()) props.onRunningEffort?.(e);
-    else setEffort(props.provider, modelChoice(props.provider).model, e);
+    else setEffort(props.provider, modelChoice(props.provider).model || model()?.id || '', e);
   };
   return (
     <Show when={efforts().length > 1}>
-      <label class="effort-select" title={t('composer.effortTitle')}>
+      <label class="effort-select" title={value() === 'auto' && lastPick()?.why ? autoText() + ': ' + lastPick()!.why : t('composer.effortTitle')}>
         <span class="visually-hidden">{t('common.reasoning')}</span>
         <select class="input sm" value={value()} onChange={(e) => pick(e.currentTarget.value)}>
           <Show when={!value()}>
             <option value="" disabled>
               {t('common.reasoning') + ': ' + t('common.default').toLowerCase()}
             </option>
+          </Show>
+          <Show when={canAuto()}>
+            <option value="auto">{autoText()}</option>
           </Show>
           <For each={efforts()}>{(e) => <option value={e}>{effortLabel(e)}</option>}</For>
         </select>

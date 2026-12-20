@@ -37,21 +37,22 @@ func (c *chatRoutes) register(mux *http.ServeMux) {
 
 func (c *chatRoutes) send(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Provider  string   `json:"provider"`
-		SessionID string   `json:"sessionId"`
-		Cwd       string   `json:"cwd"`
-		Text      string   `json:"text"`
-		Images    []string `json:"images"`
-		Model     string   `json:"model"`
-		Effort    string   `json:"effort"`
-		HandoffID string   `json:"handoffId"`
-		CodeMode  *bool    `json:"codeMode"`
+		Provider   string   `json:"provider"`
+		SessionID  string   `json:"sessionId"`
+		Cwd        string   `json:"cwd"`
+		Text       string   `json:"text"`
+		Images     []string `json:"images"`
+		Model      string   `json:"model"`
+		Effort     string   `json:"effort"`
+		EffortAuto bool     `json:"effortAuto"`
+		HandoffID  string   `json:"handoffId"`
+		CodeMode   *bool    `json:"codeMode"`
 	}
 	if !readJSON(w, r, &body, 2<<20) {
 		return
 	}
 	id, term, err := c.svc.Send(r.Context(), chat.SendRequest{Provider: body.Provider, SessionID: body.SessionID, Cwd: body.Cwd,
-		Text: body.Text, Images: body.Images, Model: body.Model, Effort: body.Effort, HandoffID: body.HandoffID, CodeMode: body.CodeMode})
+		Text: body.Text, Images: body.Images, Model: body.Model, Effort: body.Effort, EffortAuto: body.EffortAuto, HandoffID: body.HandoffID, CodeMode: body.CodeMode})
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return

@@ -70,6 +70,8 @@ type Service struct {
 	byTerminal map[string]key
 	totals     map[key]int
 	// interruptSizes is each working Claude transcript's size at its last look (interrupt.go).
+	// autoEffort rates prompts for the automatic effort (effortauto.go); nil uses Haiku.
+	autoEffort     AutoEffort
 	interruptSizes map[key]int64
 	// turnEnd receives the agent's last message when its turn ends (handoffs wait on it).
 	turnEnd   map[key][]chan string
@@ -125,6 +127,8 @@ type SendRequest struct {
 	Images []string
 	// Model and Effort apply when this send starts the CLI.
 	Model, Effort string
+	// EffortAuto has Haiku pick a Claude prompt's effort (Effort is then only the fallback).
+	EffortAuto bool
 	// HandoffID puts a prepared handoff before the text and links the sessions.
 	HandoffID string
 	// CodeMode is the Code Mode of a new Claude session (nil: the general choice).
@@ -158,11 +162,23 @@ func (s *Service) Send(ctx context.Context, r SendRequest) (string, string, erro
 		text = ho.text + "\n\n---\n\n" + text
 	}
 
+	var auto, why string
+	if r.EffortAuto && r.Provider == "claude" && tp == nil {
+		if auto, why = s.rateEffort(ctx, sanitize(r.Text)); auto != "" {
+			r.Effort = auto
+		} else if r.SessionID != "" {
+			r.Effort = "" // an approval or a failed rating keeps the level in use
+		}
+	}
+
 	var id, term string
 	if tp != nil {
 		id, err = s.sendTurn(ctx, tp, r, text)
 	} else {
 		id, term, err = s.deliver(ctx, r, text)
+	}
+	if err == nil && auto != "" {
+		s.Bus.Broadcast(Event{"type": "effort", "provider": r.Provider, "sessionId": id, "effort": auto, "why": why})
 	}
 	if err == nil && ho != nil {
 		s.mu.Lock()

@@ -313,6 +313,11 @@ func claudeUser(raw *cRow, baseID string, content json.RawMessage, mk func(Messa
 				m.Content = toolContentText(p.Content)
 				out = append(out, mk(m))
 			case "text":
+				if n, ok := taskNotice(p.Text); ok {
+					n.ID = baseID + "_text_" + strconv.Itoa(i)
+					out = append(out, mk(n))
+					continue
+				}
 				text, files, pathImages := parseAttachments(p.Text)
 				if (text != "" || len(files) > 0 || len(pathImages) > 0) && !isInternalContent(text) {
 					m := Message{ID: baseID + "_text_" + strconv.Itoa(i), Kind: KindText, Role: "user", Content: text}
@@ -342,6 +347,10 @@ func claudeUser(raw *cRow, baseID string, content json.RawMessage, mk func(Messa
 	}
 
 	// A plain string.
+	if n, ok := taskNotice(str); ok {
+		n.ID = baseID
+		return []Message{mk(n)}
+	}
 	if cmdName, ok1 := extractTagged(str, "command-name"); ok1 || hasTag(str, "command-message") || hasTag(str, "command-args") {
 		cmdMsg, _ := extractTagged(str, "command-message")
 		cmdArgs, _ := extractTagged(str, "command-args")

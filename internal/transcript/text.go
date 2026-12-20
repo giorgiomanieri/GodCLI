@@ -265,3 +265,24 @@ func formatDuration(ms int64) string {
 	}
 	return fmt.Sprintf("%dm %ds", s/60, s%60)
 }
+
+// taskNotice turns the note Claude Code writes in the user's place when a
+// background command or agent ends ("<task-notification>…") into a one-line
+// status: the person did not write it.
+func taskNotice(s string) (Message, bool) {
+	t := strings.TrimSpace(s)
+	if !strings.HasPrefix(t, "<task-notification>") {
+		return Message{}, false
+	}
+	summary, _ := extractTagged(t, "summary")
+	status, _ := extractTagged(t, "status")
+	summary = strings.TrimSpace(summary)
+	if summary == "" {
+		summary = "Background task " + strings.TrimSpace(status)
+	}
+	level := "info"
+	if st := strings.TrimSpace(status); st == "failed" || st == "killed" {
+		level = "error"
+	}
+	return Message{Kind: KindTaskNotification, Summary: summary, Status: level}, true
+}

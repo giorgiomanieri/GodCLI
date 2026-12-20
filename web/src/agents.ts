@@ -1,6 +1,7 @@
 import { createSignal } from 'solid-js';
 
 import { api } from '@/api';
+import { subscribe } from '@/events';
 import { errorText, isRecord } from '@/format';
 import { t, type Key } from '@/i18n';
 import { PROVIDERS, type AgentInfo, type ModelChoice, type ModelInfo, type Provider } from '@/types';
@@ -109,3 +110,23 @@ export function choiceText(p: Provider, c: ModelChoice | undefined): string {
   if (!c?.model) return t('picker.defaultModel');
   return modelLabel(p, c.model) + (c.effort ? ' · ' + effortLabel(c.effort) : '');
 }
+
+const AUTO_KEY = 'godcli.effortAuto.';
+const [autoOn, setAutoOn] = createSignal<Record<string, boolean>>(
+  Object.fromEntries(PROVIDERS.map((p) => [p, localStorage.getItem(AUTO_KEY + p) === '1'])),
+);
+/** "Auto" in the effort select: Haiku picks each Claude prompt's effort. */
+export const autoEffort = (p: Provider): boolean => p === 'claude' && !!autoOn()[p];
+export function setAutoEffort(p: Provider, on: boolean) {
+  setAutoOn((prev) => ({ ...prev, [p]: on }));
+  if (on) localStorage.setItem(AUTO_KEY + p, '1');
+  else localStorage.removeItem(AUTO_KEY + p);
+}
+const [picked, setPicked] = createSignal<Record<string, { effort: string; why?: string }>>({});
+/** The level "Auto" last picked in a session. */
+export const autoPicked = (sessionId: string | undefined) => (sessionId ? picked()[sessionId] : undefined);
+export function notePicked(sessionId: string, effort: string, why?: string) {
+  setPicked((prev) => ({ ...prev, [sessionId]: { effort, why } }));
+}
+
+subscribe('effort', (e) => notePicked(e.sessionId, e.effort, e.why));

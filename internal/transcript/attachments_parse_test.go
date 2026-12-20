@@ -29,3 +29,13 @@ func TestParseAttachments(t *testing.T) {
 		t.Errorf("plain = %q, %+v", got, images)
 	}
 }
+
+func TestTaskNotice(t *testing.T) {
+	n, ok := taskNotice("<task-notification>\n<task-id>x</task-id>\n<status>completed</status>\n<summary>Background command \"build\" completed (exit code 0)</summary>\n</task-notification>")
+	if !ok || n.Kind != KindTaskNotification || n.Summary != `Background command "build" completed (exit code 0)` || n.Status != "info" {
+		t.Fatalf("%+v %v", n, ok)
+	}
+	if _, ok := taskNotice("ciao <task-notification>"); ok {
+		t.Fatal("text that only mentions the tag")
+	}
+}

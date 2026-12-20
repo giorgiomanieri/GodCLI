@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 
-import { choiceText } from '@/agents';
+import { choiceText, autoEffort } from '@/agents';
 import { api } from '@/api';
 import { BackgroundButton, BackgroundStrip, FindBar, QuoteButton } from '@/ChatToolsUI';
 import { backgroundTasks, canBackground, chatToolRequest, exportTranscript, findQuoteSource, flash, quoteAtPoint, quoteBlock, quoteInto, sendToBackground } from '@/chatTools';
@@ -131,7 +131,8 @@ export function Conversation(props: {
     const handoff = tab()?.handoff;
     // A running Claude session takes the effort last picked for it: the server types /effort when it changed.
     const effort = choice?.effort ?? (running() && props.session.provider === 'claude' ? tab()?.launch?.effort : undefined);
-    const ok = await c.send(text, images, { model: choice?.model, effort, handoffId: handoff?.id });
+    const effortAuto = autoEffort(props.session.provider);
+    const ok = await c.send(text, images, { model: choice?.model, effort, effortAuto, handoffId: handoff?.id });
     if (ok) updateTab(props.tabKey, { handoff: undefined, ...(choice ? { launch: choice } : {}) });
     return ok;
   };
