@@ -39,7 +39,28 @@ const (
 	mcpMaxDepth = 2
 	// mcpMaxChildren bounds the sessions nested directly under one session.
 	mcpMaxChildren = 20
+	// mcpStartBudget bounds the wait for a Codex session to start, under the
+	// minute an MCP call is given (mcpsessions.CallTimeout): past it the call
+	// answers "starting" and the start goes on.
+	mcpStartBudget = 45 * time.Second
 )
+
+// startingNote explains a "starting" answer to the agent that called.
+const startingNote = "The agent is still starting: the message is delivered once it is ready, and the session shows up in list_sessions once it has an id. " +
+	"If it waits for an answer in its terminal, the user sees it in GodCLI. Do not send the message again."
+
+// validModel accepts a model name: letters, digits and . _ - [ ] (as the terminals do).
+func validModel(s string) bool {
+	if len(s) > 80 {
+		return false
+	}
+	for _, r := range s {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("._-[]", r)) {
+			return false
+		}
+	}
+	return true
+}
 
 // What the routes need of the chat service (an interface so tests need no CLI).
 type sessionsChat interface {
@@ -375,6 +396,7 @@ func (m *mcpRoutes) openSession(ctx context.Context, c mcpCaller, args json.RawM
 		SessionID string `json:"sessionId"`
 		Project   string `json:"project"`
 		Message   string `json:"message"`
+		Model     string `json:"model"`
 	}
 	if e := decodeArgs(args, &a); e != nil {
 		return nil, e
@@ -382,11 +404,14 @@ func (m *mcpRoutes) openSession(ctx context.Context, c mcpCaller, args json.RawM
 	if e := checkSessionRef(a.Provider, a.SessionID); e != nil {
 		return nil, e
 	}
+	if !validModel(a.Model) {
+		return nil, mcpErr(http.StatusBadRequest, "INVALID_MODEL", "model: letters, digits and . _ - [ ] only")
+	}
 	msg, e := checkMessage(a.Message)
 	if e != nil {
 		return nil, e
 	}
-	req := chat.SendRequest{Provider: a.Provider, SessionID: a.SessionID}
+	req := chat.SendRequest{Provider: a.Provider, SessionID: a.SessionID, Model: strings.TrimSpace(a.Model), StartBudget: mcpStartBudget}
 	state := ""
 	if a.SessionID != "" {
 		if c.is(a.Provider, a.SessionID) {
@@ -426,7 +451,11 @@ func (m *mcpRoutes) openSession(ctx context.Context, c mcpCaller, args json.RawM
 		from += " (" + c.provider + " " + c.sessionID + ")"
 	}
 	req.Text = "[Message from " + from + ", not typed by the user]\n" + msg
-	id, _, err := m.chat.Send(ctx, req)
+	id, term, err := m.chat.Send(ctx, req)
+	if errors.Is(err, chat.ErrStarting) {
+		return map[string]any{"provider": a.Provider, "sessionId": id, "new": a.SessionID == "", "wasOpen": state != "",
+			"starting": true, "terminalId": term, "note": startingNote}, nil
+	}
 	if err != nil {
 		return nil, sendError(err)
 	}
@@ -439,12 +468,16 @@ func (m *mcpRoutes) createNested(ctx context.Context, c mcpCaller, args json.Raw
 		Message  string `json:"message"`
 		Project  string `json:"project"`
 		Title    string `json:"title"`
+		Model    string `json:"model"`
 	}
 	if e := decodeArgs(args, &a); e != nil {
 		return nil, e
 	}
 	if e := checkSessionRef(a.Provider, ""); e != nil {
 		return nil, e
+	}
+	if !validModel(a.Model) {
+		return nil, mcpErr(http.StatusBadRequest, "INVALID_MODEL", "model: letters, digits and . _ - [ ] only")
 	}
 	msg, e := checkMessage(a.Message)
 	if e != nil {
@@ -493,24 +526,42 @@ func (m *mcpRoutes) createNested(ctx context.Context, c mcpCaller, args json.Raw
 	if r := []rune(title); len(r) > 200 {
 		title = string(r[:200])
 	}
-	id, _, err := m.chat.Send(ctx, chat.SendRequest{Provider: a.Provider, Cwd: folder, Text: msg, Name: title})
+	parent := map[string]string{"provider": c.provider, "sessionId": c.sessionID}
+	req := chat.SendRequest{Provider: a.Provider, Cwd: folder, Text: msg, Name: title, Model: strings.TrimSpace(a.Model), StartBudget: mcpStartBudget,
+		// A start that outlives the call is recorded once the session has its id.
+		OnStarted: func(id string) {
+			_ = m.recordNested(context.Background(), a.Provider, id, c, depth, title)
+		}}
+	id, term, err := m.chat.Send(ctx, req)
+	if errors.Is(err, chat.ErrStarting) {
+		return map[string]any{"provider": a.Provider, "sessionId": "", "project": folder, "depth": depth, "parent": parent,
+			"starting": true, "terminalId": term, "note": startingNote}, nil
+	}
 	if err != nil {
 		return nil, sendError(err)
 	}
+	if m.recordNested(ctx, a.Provider, id, c, depth, title) != nil {
+		return nil, internalError()
+	}
+	return map[string]any{"provider": a.Provider, "sessionId": id, "project": folder, "depth": depth,
+		"parent": parent}, nil
+}
+
+// recordNested files a nested session under its creator, with the title it was given.
+func (m *mcpRoutes) recordNested(ctx context.Context, provider, id string, c mcpCaller, depth int, title string) error {
 	if _, err := m.db.ExecContext(ctx, `INSERT INTO more_nested_sessions
 		(provider, session_id, parent_provider, parent_session_id, depth, created_at) VALUES (?, ?, ?, ?, ?, ?)
-		ON CONFLICT DO NOTHING`, a.Provider, id, c.provider, c.sessionID, depth, time.Now().UnixMilli()); err != nil {
-		return nil, internalError()
+		ON CONFLICT DO NOTHING`, provider, id, c.provider, c.sessionID, depth, time.Now().UnixMilli()); err != nil {
+		return err
 	}
 	// The name the creator gave: kept as the user's own title (its transcript may not exist yet).
 	if title != "" {
 		if _, err := m.db.ExecContext(ctx, `INSERT INTO session_prefs (provider, session_id, title) VALUES (?, ?, ?)
-			ON CONFLICT(provider, session_id) DO UPDATE SET title = excluded.title`, a.Provider, id, title); err != nil {
-			return nil, internalError()
+			ON CONFLICT(provider, session_id) DO UPDATE SET title = excluded.title`, provider, id, title); err != nil {
+			return err
 		}
 	}
-	return map[string]any{"provider": a.Provider, "sessionId": id, "project": folder, "depth": depth,
-		"parent": map[string]string{"provider": c.provider, "sessionId": c.sessionID}}, nil
+	return nil
 }
 
 func projectResult(p catalog.Project, err error) (any, *mcpError) {

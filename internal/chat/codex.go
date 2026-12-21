@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/giorgiomanieri/godcli/internal/terminals"
@@ -17,6 +18,56 @@ import (
 
 // pendingPrefix marks a new Codex session whose id is not known yet.
 const pendingPrefix = "pending-"
+
+// ErrStarting says a Codex session goes on starting after Send has returned
+// (see SendRequest.StartBudget): it shows up in the sessions once it has an id.
+var ErrStarting = errors.New("the session is still starting")
+
+// withinBudget runs start and waits for it at most budget, and only while ctx
+// lasts. Past that it returns ErrStarting and start goes on, under a context
+// that is not cancelled with ctx; onLate then gets the id it ends with, if it
+// succeeds. A budget of 0 waits for start in ctx, as a plain call.
+func withinBudget(ctx context.Context, budget time.Duration, start func(context.Context) (string, error), onLate func(string)) (string, error) {
+	if budget <= 0 {
+		return start(ctx)
+	}
+	type result struct {
+		id  string
+		err error
+	}
+	var mu sync.Mutex
+	gaveUp := false
+	ch := make(chan result, 1)
+	go func() {
+		id, err := start(context.WithoutCancel(ctx))
+		mu.Lock()
+		late := gaveUp
+		if !late {
+			ch <- result{id, err}
+		}
+		mu.Unlock()
+		if late && err == nil && onLate != nil {
+			onLate(id)
+		}
+	}()
+	timer := time.NewTimer(budget)
+	defer timer.Stop()
+	select {
+	case r := <-ch:
+		return r.id, r.err
+	case <-timer.C:
+	case <-ctx.Done():
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	select {
+	case r := <-ch: // it ended right as the wait did
+		return r.id, r.err
+	default:
+	}
+	gaveUp = true
+	return "", ErrStarting
+}
 
 // discoverCodex waits for the rollout of a Codex session just started in this
 // terminal: the newest one written after the start, in the same folder, that

@@ -22,6 +22,9 @@ func boolean(desc string) map[string]any {
 
 const providerDesc = "The agent of the session, as list_sessions gives it (for example claude or codex)."
 
+// modelDesc describes the model a start may choose.
+const modelDesc = "The model the agent starts with (for example gpt-6.3-astra for codex, opus for claude). It applies only when this starts the agent; left out, the agent's default."
+
 // Tools are the tools of the sessions MCP server. None of them deletes anything for good.
 var Tools = []Tool{
 	{
@@ -43,12 +46,14 @@ var Tools = []Tool{
 		Name: "open_session",
 		Description: "Gives a message to a GodCLI session, starting its agent if it is closed and resuming its conversation. " +
 			"Without sessionId it starts a new session in project. The message reaches it as a prompt marked as coming from another session, not from the user. " +
-			"Refused for the session you run in and for a session that is working or waiting. It can take up to a minute.",
+			"Refused for the session you run in and for a session that is working or waiting. It can take up to a minute; " +
+			"an agent still starting after that answers starting: true, and the message reaches it once it is ready (do not send it again).",
 		InputSchema: obj(map[string]any{
 			"provider":  str(providerDesc),
 			"sessionId": str("The session id from list_sessions. Left out, a new session starts."),
 			"project":   str("The folder of a new session: a project path from list_projects. Needed without sessionId."),
 			"message":   str("What to tell it. It knows nothing of this conversation, so the message must stand alone."),
+			"model":     str(modelDesc),
 		}, "provider", "message"),
 	},
 	{
@@ -73,12 +78,14 @@ var Tools = []Tool{
 		Name: "create_nested_session",
 		Description: "Creates an autonomous GodCLI session nested under this one and starts it on message. It is a full, independent session the user can open and write to: " +
 			"NOT a subagent, and its result does not come back here. Use it when the user asks for a nested or separate session. " +
-			"It knows nothing of this conversation, so the message must stand alone. Sessions nest 2 levels deep at most.",
+			"It knows nothing of this conversation, so the message must stand alone. Sessions nest 2 levels deep at most. " +
+			"An agent still starting after about a minute answers starting: true; it is filed under this session once it has an id.",
 		InputSchema: obj(map[string]any{
 			"provider": str("The agent of the new session (for example claude or codex)."),
 			"message":  str("Its first task."),
 			"title":    str("Its name in the GodCLI sidebar (for example the role it has, such as \"Prove\"). Give it: left out, the session is named after its first message."),
 			"project":  str("Its folder: a project path from list_projects. Left out, the folder this session runs in."),
+			"model":    str(modelDesc),
 		}, "provider", "message"),
 	},
 	{

@@ -69,6 +69,8 @@ type fakeMCPChat struct {
 	sends   []chat.SendRequest
 	nextID  string
 	sendErr error
+	// startErr is returned after the send is recorded (as chat.ErrStarting is).
+	startErr error
 }
 
 func (f *fakeMCPChat) HookToken() string { return mcpTok }
@@ -90,6 +92,9 @@ func (f *fakeMCPChat) Send(_ context.Context, r chat.SendRequest) (string, strin
 		return "", "", f.sendErr
 	}
 	f.sends = append(f.sends, r)
+	if f.startErr != nil {
+		return r.SessionID, "t", f.startErr
+	}
 	if r.SessionID != "" {
 		return r.SessionID, "t", nil
 	}
@@ -223,6 +228,32 @@ func TestSessionsMCPTools(t *testing.T) {
 	fc.sendErr = errors.New(`unknown provider "zed"`)
 	expect(t, mcpDo(mux, "open_session", "", `{"provider":"zed","project":`+proj+`,"message":"go"}`), 400, "UNKNOWN_PROVIDER")
 	fc.sendErr = nil
+
+	// open_session: the model reaches the start, a bad one is refused, and an
+	// agent still starting past the budget answers "starting".
+	expect(t, mcpDo(mux, "open_session", "", `{"provider":"codex","project":`+proj+`,"message":"go","model":"gpt-6.3-astra"}`), 200)
+	if s := fc.sends[len(fc.sends)-1]; s.Model != "gpt-6.3-astra" || s.StartBudget != mcpStartBudget {
+		t.Fatalf("model send: %+v", s)
+	}
+	n0 := len(fc.sends)
+	expect(t, mcpDo(mux, "open_session", "", `{"provider":"codex","project":`+proj+`,"message":"go","model":"x; rm"}`), 400, "INVALID_MODEL")
+	if len(fc.sends) != n0 {
+		t.Fatal("sent with an invalid model")
+	}
+	fc.startErr = chat.ErrStarting
+	expect(t, mcpDo(mux, "open_session", "", `{"provider":"codex","project":`+proj+`,"message":"go"}`), 200, `"starting":true`, `"terminalId":"t"`)
+	fc.nextID = "late-1"
+	expect(t, mcpDo(mux, "create_nested_session", "term-a", `{"provider":"codex","message":"slow","title":"Lenta","model":"gpt-6.3-astra"}`), 200, `"starting":true`, `"depth":1`)
+	fc.startErr = nil
+	late := fc.sends[len(fc.sends)-1]
+	if late.OnStarted == nil || late.Model != "gpt-6.3-astra" {
+		t.Fatalf("nested start: %+v", late)
+	}
+	late.OnStarted("late-1") // the start ends after the call
+	var lateTitle string
+	if err := db.QueryRow("SELECT s.title FROM session_prefs s JOIN more_nested_sessions n ON n.session_id = s.session_id WHERE s.session_id = 'late-1' AND n.parent_session_id = ?", mcpSID1).Scan(&lateTitle); err != nil || lateTitle != "Lenta" {
+		t.Fatalf("late nested row: %q %v", lateTitle, err)
+	}
 
 	// create_nested_session: depth 1 under a top-level caller, in the caller's folder.
 	fc.nextID = "child-1"
