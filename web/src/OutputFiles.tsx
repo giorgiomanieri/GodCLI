@@ -18,6 +18,7 @@ const SKIP = new Set(
     'yaml yml toml ini cfg env xml sh bash ps1 psm1 bat cmd lock mod sum gradle lua dart ex exs erl scala r pl proto graphql md mdx log map snap gitignore').split(' '),
 );
 const extOf = (p: string) => /\.([A-Za-z0-9]{1,10})$/.exec(p)?.[1]?.toLowerCase() ?? '';
+const MEDIA = /\.(png|jpe?g|gif|webp|bmp|avif|ico|mp4|m4v|webm|mov|ogv|mp3|wav|ogg|oga|m4a|flac|pdf)$/i;
 const baseName = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
 /** A file the agent wrote that deserves a card: not code. */
@@ -26,7 +27,13 @@ export const isDeliverable = (path: string) => !SKIP.has(extOf(path)) && !/[\\/]
 function OutputCard(props: { entry: FsEntry; cwd: string }) {
   const name = () => baseName(props.entry.path);
   const rel = () => insideFolder(props.entry.path, props.cwd);
-  const raw = () => (rel() ? wsApi.rawUrl(props.cwd, rel()!, props.entry.mtime) : '');
+  // Inside the project, the workspace serves it; outside (an agent's captures elsewhere), only media and PDFs.
+  const raw = () =>
+    rel()
+      ? wsApi.rawUrl(props.cwd, rel()!, props.entry.mtime)
+      : MEDIA.test(name())
+        ? '/api/fs/media?path=' + encodeURIComponent(props.entry.path) + '&v=' + props.entry.mtime
+        : '';
   const kind = () => annotatable(name());
   const local = onThisComputer();
   const open = () => {
@@ -44,8 +51,17 @@ function OutputCard(props: { entry: FsEntry; cwd: string }) {
     }
   };
   const usable = () => local || !!raw();
+  const isVideo = () => /\.(mp4|m4v|webm|mov|ogv)$/i.test(name());
   return (
-    <span class="msg-file-wrap">
+    <span class="msg-file-wrap" classList={{ 'with-preview': !!raw() && (kind() === 'image' || isVideo()) }}>
+      <Show when={raw() && kind() === 'image'}>
+        <button type="button" class="out-preview" onClick={open} title={props.entry.path} aria-label={t('out.open', { name: name() })}>
+          <img src={raw()} alt={name()} loading="lazy" />
+        </button>
+      </Show>
+      <Show when={raw() && isVideo()}>
+        <video class="out-preview" src={raw()} controls preload="metadata" title={props.entry.path} />
+      </Show>
       <button type="button" class="file-chip msg-file out-file" disabled={!usable()} onClick={open} title={props.entry.path} aria-label={t('out.open', { name: name() })}>
         <FileTile name={name()} />
         <span class="file-text">
@@ -76,12 +92,20 @@ function OutputCard(props: { entry: FsEntry; cwd: string }) {
  * one (PDF in the annotator, picture in the viewer, anything else in its Windows program;
  * from a phone it downloads). Files deleted since are left out; at most MAX_CARDS show.
  */
-export function OutputFiles(props: { paths: string[]; cwd: string }) {
+export function OutputFiles(props: { paths: string[]; cwd: string; mentioned?: boolean }) {
   const [entries] = createResource(
     () => props.paths.filter(isDeliverable).join('\n'),
     async (key) => {
       const list = await Promise.all(key.split('\n').filter(Boolean).map((p) => statPath(p)));
-      return list.filter((e): e is FsEntry => e?.kind === 'file');
+      // One card per file, even when it was both written and named, or found by two ways.
+      const seen = new Set<string>();
+      return list.filter((e): e is FsEntry => {
+        if (e?.kind !== 'file') return false;
+        const k = e.path.toLowerCase().replace(/\\/g, '/');
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
     },
   );
   const shown = () => (entries() ?? []).slice(0, MAX_CARDS);
