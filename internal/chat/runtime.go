@@ -618,7 +618,9 @@ func (s *Service) pollTranscripts(ctx context.Context) {
 }
 
 // HookSettings is the claude --settings file content that routes Claude's hooks to "godcli hook".
-func HookSettings(exe string) []byte {
+// With GodCLI's data folder, Bash commands also go to "godcli rtk-hook", which has rtk rewrite
+// them into their short-output form when the user turned it on (internal/rtk).
+func HookSettings(exe string, dataDir ...string) []byte {
 	command := hookCommand(exe)
 	entry := func(timeout int, async bool) []any {
 		h := map[string]any{"type": "command", "command": command, "timeout": timeout}
@@ -639,8 +641,24 @@ func HookSettings(exe string) []byte {
 		"StopFailure":        entry(5, true),
 		"SessionEnd":         entry(5, true),
 	}
+	if len(dataDir) > 0 && dataDir[0] != "" {
+		c := map[string]any{"type": "command", "command": rtkHookCommand(exe, dataDir[0]), "timeout": 10}
+		hooks["PreToolUse"] = append(hooks["PreToolUse"].([]any), map[string]any{"matcher": "Bash", "hooks": []any{c}})
+	}
 	out, _ := json.MarshalIndent(map[string]any{"hooks": hooks}, "", "  ")
 	return out
+}
+
+// rtkHookCommand runs "godcli rtk-hook <data dir>", written like hookCommand.
+func rtkHookCommand(exe, dataDir string) string {
+	word := func(p string) string {
+		p = strings.ReplaceAll(shortPath(p), "\\", "/")
+		if strings.ContainsAny(p, " \t\"'$&()|;<>`{}[]#!*?%") {
+			return `"` + p + `"`
+		}
+		return p
+	}
+	return word(exe) + " rtk-hook " + word(dataDir)
 }
 
 // hookCommand runs "godcli hook" in the shell Claude Code uses for hooks: Git Bash, or

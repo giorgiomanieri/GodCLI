@@ -28,6 +28,7 @@ import (
 	"github.com/giorgiomanieri/godcli/internal/desktop"
 	"github.com/giorgiomanieri/godcli/internal/envpath"
 	"github.com/giorgiomanieri/godcli/internal/hookcli"
+	"github.com/giorgiomanieri/godcli/internal/rtk"
 	"github.com/giorgiomanieri/godcli/internal/mcpbrowser"
 	"github.com/giorgiomanieri/godcli/internal/mcpsessions"
 	"github.com/giorgiomanieri/godcli/internal/phones"
@@ -58,6 +59,10 @@ func main() {
 	// "godcli hook" is what Claude Code runs for GodCLI's hooks: nothing else starts.
 	if len(os.Args) > 1 && os.Args[1] == "hook" {
 		hookcli.Main()
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == rtk.Subcommand {
+		rtk.HookMain()
 		return
 	}
 	if len(os.Args) > 1 && os.Args[1] == mcpsessions.Subcommand {
@@ -197,7 +202,7 @@ func run(serverOnly, hidden bool) error {
 		return err
 	}
 	settingsPath := filepath.Join(cfg.DataDir, "claude-hooks-settings.json")
-	if err := os.WriteFile(settingsPath, chat.HookSettings(exe), 0o600); err != nil {
+	if err := os.WriteFile(settingsPath, chat.HookSettings(exe, cfg.DataDir), 0o600); err != nil {
 		return err
 	}
 	hookToken := make([]byte, 32)
