@@ -4,6 +4,7 @@ package notify
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -59,6 +60,18 @@ func cut(s string, n int) string {
 	return s
 }
 
+// firstQuestion is the first question of an AskUserQuestion input, its header and how many more follow.
+func firstQuestion(in map[string]any) (question, header string, more int) {
+	list, _ := in["questions"].([]any)
+	if len(list) == 0 {
+		return "", "", 0
+	}
+	q, _ := list[0].(map[string]any)
+	question, _ = q["question"].(string)
+	header, _ = q["header"].(string)
+	return question, header, len(list) - 1
+}
+
 // FromJSON is Note for an encoded event, as the Bus sends them.
 func (t *Tracker) FromJSON(data []byte) (Note, bool) {
 	var e map[string]any
@@ -81,7 +94,18 @@ func (t *Tracker) Note(e map[string]any) (Note, bool) {
 		n.Kind = Permission
 		n.Title = agent(provider) + " chiede un permesso"
 		n.Body = "Strumento: " + cut(tool, 80)
-		if in, ok := req["input"].(map[string]any); ok {
+		in, _ := req["input"].(map[string]any)
+		if q, header, more := firstQuestion(in); tool == "AskUserQuestion" && q != "" {
+			// A question: its words are the notification, its short label in the title.
+			n.Title = agent(provider) + " ti chiede"
+			if header != "" {
+				n.Title += ": " + cut(header, 40)
+			}
+			n.Body = cut(q, 160)
+			if more > 0 {
+				n.Body = cut(q, 140) + " (+" + strconv.Itoa(more) + ")"
+			}
+		} else if in != nil {
 			for _, k := range []string{"command", "file_path", "url", "description"} {
 				if v, _ := in[k].(string); v != "" {
 					n.Body = cut(tool+": "+v, 160)
