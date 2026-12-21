@@ -65,3 +65,37 @@ function ProviderMark(props: { provider: string; known: Provider }) {
     </span>
   );
 }
+
+/**
+ * The mark of a model, before its name in the model picker: Claude and OpenAI models show
+ * their maker's mark, open-weight families their letter, anything else its agent's mark.
+ */
+export function ModelMark(props: { provider: Provider; model?: string }) {
+  const maker = (): 'claude' | 'codex' | undefined => {
+    const m = props.model ?? '';
+    if (/claude|opus|sonnet|haiku|fable/i.test(m)) return 'claude';
+    if (/gpt-oss/i.test(m)) return undefined;
+    if (/gpt|codex|^o\d/i.test(m)) return 'codex';
+    if (!m && (props.provider === 'claude' || props.provider === 'codex')) return props.provider;
+    return undefined;
+  };
+  const fam = () => (maker() ? undefined : modelFamily(props.model));
+  return (
+    <span class="model-mark" aria-hidden="true">
+      <Show
+        when={maker()}
+        fallback={
+          <Show when={fam()} fallback={<ProviderMark provider={props.provider} known={props.provider} />}>
+            {(f) => (
+              <span class="agent-badge-letter" style={{ background: f().bg, color: f().fg }}>
+                {f().letter}
+              </span>
+            )}
+          </Show>
+        }
+      >
+        {(p) => <AgentMark provider={p()} size={16} />}
+      </Show>
+    </span>
+  );
+}

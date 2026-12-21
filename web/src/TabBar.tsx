@@ -26,7 +26,7 @@ function TabItem(props: { tabKey: string; index: number }) {
     const tb = tab();
     const s = status();
     const extra = s === 'working' ? t('tabs.working') : s === 'waiting' ? t('tabs.waiting') : '';
-    return title() + (tb ? ', ' + providerLabel[tb.session.provider] : '') + (extra ? ', ' + extra : '');
+    return title() + (tb && !tb.choose ? ', ' + providerLabel[tb.session.provider] : '') + (extra ? ', ' + extra : '');
   };
   const hint = () => (props.index < 9 ? ' (' + t('key.ctrl') + '+' + (props.index + 1) + ')' : '');
   return (
@@ -46,7 +46,9 @@ function TabItem(props: { tabKey: string; index: number }) {
             onMouseDown={(e) => e.button === 1 && e.preventDefault()}
             onAuxClick={(e) => e.button === 1 && closeTab(props.tabKey)}
           >
-            <ProviderDot provider={tb().session.provider} />
+            <Show when={!tb().choose}>
+              <ProviderDot provider={tb().session.provider} />
+            </Show>
             <span class="tab-title">{title()}</span>
             <Show when={status() !== 'idle'}>
               <span class={'tab-status ' + status()} aria-hidden="true" />

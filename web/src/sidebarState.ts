@@ -2,6 +2,7 @@ import { createEffect, createRoot, createSignal, onMount } from 'solid-js';
 
 import { api, ApiError } from '@/api';
 import { allSessions, projects, refreshCatalog } from '@/catalog';
+import { archiveSession } from '@/sessionActions';
 import { useEvent, useReconnect } from '@/events';
 import { startNew } from '@/store';
 import { activeKey, tabByKey, tabs } from '@/tabs';
@@ -633,6 +634,100 @@ createRoot(() =>
       }
       if (tab.session.id && !(tab.session.provider === parent.provider && tab.session.id === parent.sessionId)) {
         void settle(tabKey, { provider: tab.session.provider, sessionId: tab.session.id }, parent);
+      }
+    }
+  }),
+);
+
+// --- A session that replaces another (agent switch) ---
+
+const REPLACE_KEY = 'godcli.sidebar.pendingReplaces';
+/** The session replaced, the name and favourite mark the new one takes over. */
+type Replace = { from: NestRef; title: string; pinned?: boolean };
+const readReplaces = (): Record<string, Replace> => {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(REPLACE_KEY) || '{}');
+    return v && typeof v === 'object' ? (v as Record<string, Replace>) : {};
+  } catch {
+    return {};
+  }
+};
+const [replaces, setReplacesSignal] = createSignal<Record<string, Replace>>(readReplaces());
+function setReplaces(next: Record<string, Replace>) {
+  setReplacesSignal(next);
+  try {
+    localStorage.setItem(REPLACE_KEY, JSON.stringify(next));
+  } catch {
+    /* storage full or off: only this page remembers */
+  }
+}
+const dropReplace = (tabKey: string) => {
+  const { [tabKey]: _, ...rest } = replaces();
+  setReplaces(rest);
+};
+
+/**
+ * After an agent switch the tab's new session takes the old one's place: once it has its id
+ * (with its first message) it gets the same name, favourite mark and parent, the sessions
+ * nested under the old one move under it, and the old one goes to the trash (30 days).
+ */
+export function replaceOnSwitch(tabKey: string, from: Session) {
+  setReplaces({ ...replaces(), [tabKey]: { from: { provider: from.provider, sessionId: from.id }, title: from.customTitle || from.title || '', pinned: from.pinned } });
+}
+
+const replacing = new Set<string>();
+
+async function settleReplace(tabKey: string, to: NestRef, r: Replace) {
+  if (replacing.has(tabKey)) return;
+  replacing.add(tabKey);
+  try {
+    const body: { title?: string; pinned?: boolean } = {};
+    if (r.title) body.title = r.title;
+    if (r.pinned) body.pinned = true;
+    // The catalog may not know the new session for a moment: wait and try again.
+    let known = false;
+    for (let i = 0; i < 20 && !known; i++) {
+      try {
+        await api('/sessions/' + to.provider + '/' + encodeURIComponent(to.sessionId), { method: 'PATCH', json: body });
+        known = true;
+      } catch (e) {
+        if (!(e instanceof ApiError && e.status === 404)) break;
+        await new Promise((res) => setTimeout(res, 1500));
+      }
+    }
+    if (!known) return;
+    const child = { provider: to.provider, id: to.sessionId } as Session;
+    const fromKey = refKey(r.from);
+    const parent = state().nests.find((n) => refKey(n) === fromKey)?.parent;
+    try {
+      if (parent) await nestSession(child, { provider: parent.provider, id: parent.sessionId } as Session);
+      for (const n of state().nests.filter((x) => refKey(x.parent) === fromKey)) {
+        await nestSession({ provider: n.provider, id: n.sessionId } as Session, child);
+      }
+    } catch {
+      /* the nesting stays as it was; the rest goes on */
+    }
+    await archiveSession({ provider: r.from.provider, id: r.from.sessionId } as Session);
+    void loadSidebarState();
+    refreshCatalog();
+  } finally {
+    replacing.delete(tabKey);
+    dropReplace(tabKey);
+  }
+}
+
+createRoot(() =>
+  createEffect(() => {
+    tabs();
+    for (const [tabKey, r] of Object.entries(replaces())) {
+      const tab = tabByKey(tabKey);
+      // The tab was closed before its first message: the old session stays as it is.
+      if (!tab) {
+        if (!replacing.has(tabKey)) dropReplace(tabKey);
+        continue;
+      }
+      if (tab.session.id && !(tab.session.provider === r.from.provider && tab.session.id === r.from.sessionId)) {
+        void settleReplace(tabKey, { provider: tab.session.provider, sessionId: tab.session.id }, r);
       }
     }
   }),

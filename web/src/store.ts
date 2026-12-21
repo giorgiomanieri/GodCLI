@@ -2,7 +2,7 @@ import { createSignal } from 'solid-js';
 
 import { api } from '@/api';
 import { allSessions, loadMany } from '@/catalog';
-import { activeTab, focusTab, openNew, openSession, tabByKey, tabs, updateTab, type View } from '@/tabs';
+import { activeTab, focusTab, openChooser, openNew, openSession, tabByKey, tabs, updateTab, type View } from '@/tabs';
 import type { Provider, Session } from '@/types';
 
 export type { View };
@@ -84,6 +84,21 @@ export function startNew(cwd: string, provider: Provider) {
   openNew(cwd, provider);
   expandProject(cwd);
   setDrawerOpen(false);
+}
+
+/** A new conversation for a folder, its agent chosen on the chat page. */
+export function startChoosing(cwd: string) {
+  openChooser(cwd, lastProvider());
+  expandProject(cwd);
+  setDrawerOpen(false);
+}
+
+/** The agent chosen for a tab's new conversation: the chat with that agent takes the card's place. */
+export function chooseAgent(tabKey: string, provider: Provider) {
+  const tab = tabByKey(tabKey);
+  if (!tab) return;
+  localStorage.setItem(PROVIDER_KEY, provider);
+  updateTab(tabKey, { session: { ...tab.session, provider }, choose: undefined });
 }
 
 /** The new conversation of a tab got its id from the server. */

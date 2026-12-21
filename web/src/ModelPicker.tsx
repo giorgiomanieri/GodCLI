@@ -1,5 +1,6 @@
 import { For, Show } from 'solid-js';
 
+import { ModelMark } from '@/AgentBadge';
 import { agentFor, agents, agentsError, agentsLoading, choiceFor, choiceText, effortLabel, loadAgents, modelChoice, setEffort, setModel } from '@/agents';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
@@ -61,7 +62,7 @@ export function ModelPicker(props: {
         onClick={toggle}
         title={props.running ? t('picker.titleRunning', { agent: providerLabel[other()] }) : t('picker.titleNew')}
       >
-        <Icon name="cpu" size={15} />
+        <ModelMark provider={props.provider} model={props.running ? props.runningModel || props.fixed || choice().model : choice().model} />
         <span class="picker-label">{label()}</span>
         <Icon name="chevron" size={12} class="picker-chev" />
       </button>
@@ -100,6 +101,7 @@ export function ModelPicker(props: {
                       onClick={() => pick(m)}
                     >
                       <Icon name="check" size={14} class="menu-check" />
+                      <ModelMark provider={props.provider} model={m.id} />
                       <span class="grow">{m.label || m.id}</span>
                       <Show when={m.id === agent().defaultModel}>
                         <span class="menu-hint">{t('common.default')}</span>
@@ -154,9 +156,7 @@ export function ModelPicker(props: {
                       <For each={agent().models}>
                         {(m) => (
                           <button type="button" role="menuitem" data-item class="menu-item" onClick={() => pickOther(to, m)}>
-                            <span class="dot-slot">
-                              <span class={'dot ' + to} aria-hidden="true" />
-                            </span>
+                            <ModelMark provider={to} model={m.id} />
                             <span class="grow">{m.label || m.id}</span>
                             <Show when={props.exists}>
                               <Icon name="chevron" size={13} class="menu-hint" />

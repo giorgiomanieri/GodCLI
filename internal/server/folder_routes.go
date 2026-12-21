@@ -22,6 +22,8 @@ type folderList struct {
 	Parent string        `json:"parent,omitempty"`
 	Home   string        `json:"home"`
 	Roots  []folderEntry `json:"roots,omitempty"`
+	// Clouds are the sync folders of Dropbox, OneDrive, Google Drive and the like.
+	Clouds []cloudEntry  `json:"clouds,omitempty"`
 	Dirs   []folderEntry `json:"dirs"`
 }
 
@@ -43,7 +45,7 @@ func (c *catalogRoutes) folders(w http.ResponseWriter, r *http.Request) {
 		writeCoded(w, http.StatusNotFound, "FOLDER_NOT_FOUND", "The folder cannot be read.")
 		return
 	}
-	out := folderList{Path: p, Home: home, Roots: driveRoots(), Dirs: []folderEntry{}}
+	out := folderList{Path: p, Home: home, Roots: driveRoots(), Clouds: cloudFolders(), Dirs: []folderEntry{}}
 	if parent := filepath.Dir(p); parent != p {
 		out.Parent = parent
 	}
