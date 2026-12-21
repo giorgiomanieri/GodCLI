@@ -145,6 +145,12 @@ type SendRequest struct {
 	Name string
 	// CodeMode is the Code Mode of a new Claude session (nil: the general choice).
 	CodeMode *bool
+	// StartBudget bounds how long Send waits for a Codex CLI it starts to be ready
+	// (0: as long as it takes). Past it Send returns ErrStarting, and the start
+	// goes on: a caller with a deadline of its own (an MCP call) gets an answer.
+	StartBudget time.Duration
+	// OnStarted gets the id of a new session whose start outlived StartBudget, once it has one.
+	OnStarted func(id string)
 }
 
 // Send delivers a message to a session, starting its CLI if it is not running.
@@ -320,28 +326,37 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 		// Codex says on its screen when it is ready, or blocked on a question only
 		// the terminal can answer (trusting a folder, a login): then nothing is
 		// pasted, since a paste with Enter would answer it.
-		if !s.waitCodexReady(ctx, term, k, r.Cwd) {
-			// The terminal stays for the user to answer; the next send starts afresh.
-			s.mu.Lock()
-			delete(s.running, k)
-			delete(s.byTerminal, terminalID)
-			s.mu.Unlock()
-			if exited(term) {
-				return "", term.ID, errors.New("sessione annullata: Codex si è chiuso prima di partire")
+		start := func(ctx context.Context) (string, error) {
+			if !s.waitCodexReady(ctx, term, k, r.Cwd) {
+				// The terminal stays for the user to answer; the next send starts afresh.
+				s.mu.Lock()
+				delete(s.running, k)
+				delete(s.byTerminal, terminalID)
+				s.mu.Unlock()
+				if exited(term) {
+					return "", errors.New("sessione annullata: Codex si è chiuso prima di partire")
+				}
+				return "", errors.New("Codex aspetta una risposta nel suo terminale: aprilo, rispondi e invia di nuovo")
 			}
-			return "", term.ID, errors.New("Codex aspetta una risposta nel suo terminale: aprilo, rispondi e invia di nuovo")
-		}
-		s.markReady(k)
-		if r.SessionID == "" {
-			id, err := s.discoverCodex(ctx, k, 25*time.Second)
-			if err != nil {
-				return "", term.ID, err
+			s.markReady(k)
+			id := sessionID
+			if r.SessionID == "" {
+				var err error
+				if id, err = s.discoverCodex(ctx, k, 25*time.Second); err != nil {
+					return "", err
+				}
+				s.startedMode(provider, id, req.PermissionMode)
 			}
-			sessionID = id
-			s.startedMode(provider, sessionID, req.PermissionMode)
+			s.Bus.Broadcast(Event{"type": "session_started", "provider": provider, "sessionId": id, "terminalId": term.ID})
+			return id, nil
 		}
-		s.Bus.Broadcast(Event{"type": "session_started", "provider": provider, "sessionId": sessionID, "terminalId": term.ID})
-		return sessionID, term.ID, nil
+		// Codex may take its time (MCP servers to start, a question on its screen):
+		// with a budget the caller is answered in time and the start goes on.
+		id, err := withinBudget(ctx, r.StartBudget, start, r.OnStarted)
+		if errors.Is(err, ErrStarting) && r.SessionID != "" {
+			id = r.SessionID // a resumed session keeps the id it had
+		}
+		return id, term.ID, err
 	}
 
 	if !lr.Resume {
