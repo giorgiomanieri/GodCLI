@@ -488,7 +488,7 @@ textarea.input { resize: vertical; line-height: 1.45; }
 .work-flag { flex: none; font-size: var(--fs-xs); font-weight: 600; color: var(--danger); }
 .work-row.error .work-line, .work-row.error .work-name { color: var(--danger); }
 .work-body { display: grid; gap: var(--s2); margin: 2px 0 var(--s2) 30px; }
-.work-fold { align-self: flex-start; margin-left: 4px; padding: 2px 6px; border: 0; border-radius: var(--r-sm); background: none; color: var(--accent); font-size: var(--fs-xs); }
+.work-fold { align-self: flex-end; margin-right: 4px; padding: 2px 6px; border: 0; border-radius: var(--r-sm); background: none; color: var(--accent); font-size: var(--fs-xs); }
 .work-fold:hover { background: var(--surface-2); }
 .thinking { font-size: var(--fs-sm); color: var(--text-2); }
 .code-block { margin: 0; max-height: 20rem; overflow: auto; padding: var(--s2) var(--s3); border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--surface-2); font: .78rem/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
