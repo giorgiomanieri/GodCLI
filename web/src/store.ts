@@ -65,8 +65,8 @@ export function selectSession(s: Session) {
 }
 
 /** Opens a session known only by agent and id (a click on a notification): from the tabs, else the catalog, loading more of it if needed. */
-export async function openSessionById(provider: Provider, id: string) {
-  if (!id) return;
+export async function openSessionById(provider: Provider, id: string): Promise<boolean> {
+  if (!id) return false;
   const find = () =>
     tabs().find((t) => t.session.provider === provider && t.session.id === id)?.session ??
     allSessions().find((s) => s.provider === provider && s.id === id);
@@ -76,6 +76,7 @@ export async function openSessionById(provider: Provider, id: string) {
     s = find();
   }
   if (s) selectSession(s);
+  return !!s;
 }
 
 /** An empty conversation for a folder, in a tab: its first message creates the session. */
