@@ -1,0 +1,62 @@
+{
+  "description": {
+    "message": "Les agents de vos sessions GodCLI travaillent dans votre Chrome, sur les sites que vous autorisez."
+  },
+  "on": {
+    "message": "Connecté à GodCLI"
+  },
+  "off": {
+    "message": "GodCLI n’est pas ouvert, ou un autre Chrome est déjà connecté. Nouvel essai automatique."
+  },
+  "working": {
+    "message": "Sessions au travail : $X$",
+    "placeholders": {
+      "x": {
+        "content": "$1"
+      }
+    }
+  },
+  "give": {
+    "message": "Donner cet onglet aux agents"
+  },
+  "take": {
+    "message": "Reprendre cet onglet"
+  },
+  "stop": {
+    "message": "Arrêter les agents"
+  },
+  "sites": {
+    "message": "Sites toujours autorisés"
+  },
+  "forget": {
+    "message": "Retirer $X$",
+    "placeholders": {
+      "x": {
+        "content": "$1"
+      }
+    }
+  },
+  "asks": {
+    "message": "$X$ veut utiliser ce site",
+    "placeholders": {
+      "x": {
+        "content": "$1"
+      }
+    }
+  },
+  "agent": {
+    "message": "Un agent"
+  },
+  "hint": {
+    "message": "Il agit avec vos connexions : il peut lire la page, cliquer et écrire."
+  },
+  "no": {
+    "message": "Non"
+  },
+  "always": {
+    "message": "Toujours"
+  },
+  "once": {
+    "message": "Cette fois"
+  }
+}

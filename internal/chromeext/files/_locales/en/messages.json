@@ -1,0 +1,62 @@
+{
+  "description": {
+    "message": "The agents of your GodCLI sessions work in your Chrome, on the sites you allow."
+  },
+  "on": {
+    "message": "Connected to GodCLI"
+  },
+  "off": {
+    "message": "GodCLI is not open, or another Chrome is already connected. Trying again by itself."
+  },
+  "working": {
+    "message": "Sessions at work: $X$",
+    "placeholders": {
+      "x": {
+        "content": "$1"
+      }
+    }
+  },
+  "give": {
+    "message": "Give this tab to the agents"
+  },
+  "take": {
+    "message": "Take this tab back"
+  },
+  "stop": {
+    "message": "Stop the agents"
+  },
+  "sites": {
+    "message": "Sites always allowed"
+  },
+  "forget": {
+    "message": "Remove $X$",
+    "placeholders": {
+      "x": {
+        "content": "$1"
+      }
+    }
+  },
+  "asks": {
+    "message": "$X$ wants to use this site",
+    "placeholders": {
+      "x": {
+        "content": "$1"
+      }
+    }
+  },
+  "agent": {
+    "message": "An agent"
+  },
+  "hint": {
+    "message": "It acts with your sign-ins: it can read the page, click and type."
+  },
+  "no": {
+    "message": "No"
+  },
+  "always": {
+    "message": "Always"
+  },
+  "once": {
+    "message": "Just now"
+  }
+}

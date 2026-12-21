@@ -134,6 +134,9 @@ func New(cfg Config) *Service {
 	}
 }
 
+// HookURL is the server's own address on this computer.
+func (s *Service) HookURL() string { return s.hookURL }
+
 // HookToken is the secret the hook routes require.
 func (s *Service) HookToken() string { return s.hookToken }
 

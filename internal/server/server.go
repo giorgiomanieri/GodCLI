@@ -144,7 +144,7 @@ func sameOrigin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		unsafe := r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions
 		upgrade := strings.EqualFold(r.Header.Get("Upgrade"), "websocket")
-		if (unsafe || upgrade) && !originMatches(r) {
+		if (unsafe || upgrade) && !originMatches(r) && !fromExtension(r) {
 			writeError(w, http.StatusForbidden, "cross-site request refused")
 			return
 		}

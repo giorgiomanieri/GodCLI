@@ -12,7 +12,11 @@ export type BrowserStatus = {
   local: boolean;
   sessions: number;
   maxSessions: number;
+  extension: ChromeExtension;
 };
+
+/** GodCLI's extension in the person's own Chrome (docs/BROWSER.md). */
+export type ChromeExtension = { connected: boolean; installed: boolean; path: string };
 
 export type BrowserSession = {
   id: string;
@@ -22,6 +26,8 @@ export type BrowserSession = {
   title: string;
   tabs: number;
   visible: boolean;
+  /** In the person's own Chrome, through the extension. */
+  chrome: boolean;
   busy: boolean;
   dialog?: string;
   createdAt: string;
@@ -55,6 +61,7 @@ export type BrowserInput =
 export const browserStatus = () => api<BrowserStatus>('/browser/settings');
 export const saveBrowserSettings = (patch: Partial<Pick<BrowserStatus, 'enabled' | 'visible' | 'idleMinutes'>>) =>
   api<BrowserStatus>('/browser/settings', { method: 'PUT', json: patch });
+export const installExtension = () => api<ChromeExtension>('/browser/extension', { method: 'POST', json: {} });
 export const browserSessions = () => api<{ sessions: BrowserSession[] }>('/browser/sessions').then((r) => r.sessions);
 export const startBrowserSession = (profileName: string, url: string) =>
   api<BrowserSession>('/browser/sessions', { method: 'POST', json: { profileName, url } });

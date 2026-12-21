@@ -1,6 +1,7 @@
-import { createSignal, For, onMount, Show } from 'solid-js';
+import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 
-import { browserProfiles, browserStatus, deleteBrowserProfile, saveBrowserSettings, type BrowserProfile, type BrowserStatus } from '@/browserApi';
+import { api } from '@/api';
+import { browserProfiles, browserStatus, deleteBrowserProfile, installExtension, saveBrowserSettings, type BrowserProfile, type BrowserStatus } from '@/browserApi';
 import { openDialog } from '@/dialogs';
 import { ago, errorText } from '@/format';
 import { t } from '@/i18n';
@@ -39,6 +40,53 @@ function Toggle(props: { label: string; hint: string; checked: boolean; disabled
   );
 }
 
+/** The person's own Chrome: the state of GodCLI's extension there, and how to load it. */
+function ChromeSection(props: { status: BrowserStatus; local: boolean; onChanged: () => void; onError: (e: string) => void }) {
+  const x = () => props.status.extension;
+  const install = () => void installExtension().then(props.onChanged, (e) => props.onError(errorText(e)));
+  return (
+    <section class="set-section">
+      <h3>
+        {t('browser.chrome.title')} <span class="chip">{x().connected ? t('browser.chrome.on') : t('browser.chrome.off')}</span>
+      </h3>
+      <p class="field-hint">{t('browser.chrome.hint')}</p>
+      <Show when={x().connected && !props.status.enabled}>
+        <p class="field-hint">{t('browser.chrome.needsEnabled')}</p>
+      </Show>
+      <Show when={props.local && !x().connected}>
+        <Show
+          when={x().installed}
+          fallback={
+            <div class="remote-actions">
+              <button type="button" class="btn" onClick={install}>
+                <Icon name="download" size={15} />
+                {t('browser.chrome.install')}
+              </button>
+            </div>
+          }
+        >
+          <ol class="browser-steps">
+            <li>{t('browser.chrome.step1')}</li>
+            <li>
+              {t('browser.chrome.step2')}
+              <code class="mono">{x().path}</code>
+              <button
+                type="button"
+                class="btn sm"
+                onClick={() => void api('/open-file', { method: 'POST', json: { path: x().path } }).catch((e) => props.onError(errorText(e)))}
+              >
+                <Icon name="folder" size={14} />
+                {t('browser.chrome.folder')}
+              </button>
+            </li>
+            <li>{t('browser.chrome.step3')}</li>
+          </ol>
+        </Show>
+      </Show>
+    </section>
+  );
+}
+
 /** The Browser section of the settings window. */
 export function BrowserSettings() {
   const [status, setStatus] = createSignal<BrowserStatus>();
@@ -50,6 +98,9 @@ export function BrowserSettings() {
   onMount(() => {
     void browserStatus().then(setStatus, (e) => setError(errorText(e)));
     loadProfiles();
+    // The extension connects by itself while the person follows the steps.
+    const timer = setInterval(() => !saving() && !document.hidden && void browserStatus().then((s) => !saving() && setStatus(s), () => undefined), 3000);
+    onCleanup(() => clearInterval(timer));
   });
   const local = () => status()?.local ?? false;
   const save = async (patch: Parameters<typeof saveBrowserSettings>[0]) => {
@@ -145,6 +196,7 @@ export function BrowserSettings() {
                 </select>
               </div>
             </section>
+            <ChromeSection status={s()} local={local()} onError={setError} onChanged={() => void browserStatus().then(setStatus, (e) => setError(errorText(e)))} />
             <div class="remote-actions">
               <button type="button" class="btn" onClick={() => openDialog({ kind: 'browser' })}>
                 <Icon name="globe" size={15} />

@@ -46,6 +46,8 @@ type browserRoutes struct {
 	// apply puts the browser MCP server in the sessions' MCP config, or takes it out.
 	apply func(enabled bool)
 	find  func() (string, error)
+	// port is GodCLI's own, for the Chrome extension.
+	port int
 
 	mu  sync.Mutex
 	cur browserSettings
@@ -59,6 +61,8 @@ func registerBrowser(mux *http.ServeMux, a *authRoutes, d Deps) {
 	b := newBrowserRoutes(a, d.DB, d.DataDir)
 	if d.Chat != nil {
 		b.hookToken = d.Chat.HookToken
+		b.port = portOfURL(d.Chat.HookURL())
+		b.refreshExtension()
 		b.sessionOf = d.Chat.SessionOfTerminal
 		if d.Catalog != nil {
 			c := d.Chat
@@ -110,6 +114,8 @@ func (b *browserRoutes) register(mux *http.ServeMux) {
 	mux.Handle("DELETE /api/browser/sessions/{id}", user(b.stopSession))
 	mux.Handle("GET /api/browser/profiles", user(b.listProfiles))
 	mux.Handle("DELETE /api/browser/profiles/{name}", local(b.deleteProfile))
+	mux.Handle("POST /api/browser/extension", local(b.installExtension))
+	mux.HandleFunc("GET "+extensionPath, b.serveExtension)
 	mux.HandleFunc("POST "+browserHookPath+"{tool}", b.serveMCP)
 }
 
@@ -165,10 +171,12 @@ type browserStatus struct {
 	Local    bool `json:"local"`
 	Sessions int  `json:"sessions"`
 	Max      int  `json:"maxSessions"`
+	// Extension is GodCLI's extension in the person's own Chrome.
+	Extension extensionStatus `json:"extension"`
 }
 
 func (b *browserRoutes) status(r *http.Request) browserStatus {
-	st := browserStatus{browserSettings: b.settings(), InstallURL: browser.InstallURL, Local: !fromTunnel(r), Sessions: len(b.mgr.List()), Max: browser.MaxSessions}
+	st := browserStatus{browserSettings: b.settings(), InstallURL: browser.InstallURL, Local: !fromTunnel(r), Sessions: len(b.mgr.List()), Max: browser.MaxSessions, Extension: b.extension()}
 	if exe, err := b.find(); err == nil {
 		st.Browser = browserName(exe)
 	}

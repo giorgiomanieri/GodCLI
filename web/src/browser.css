@@ -46,3 +46,5 @@
 .browser-picked-sel { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm, 12px); }
 .browser-picked-text { margin: 0; font-size: var(--fs-sm, 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .browser-picked-actions { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.browser-steps { display: grid; gap: var(--s2); margin: var(--s2) 0 0; padding-left: 1.4em; font-size: var(--fs-sm); }
+.browser-steps code { display: block; margin: 4px 0; overflow-wrap: anywhere; user-select: all; }

@@ -13,7 +13,7 @@ import (
 // cdpConn is one Chrome DevTools Protocol connection to the browser, with the
 // pages reached through flattened sessions (Target.attachToTarget, flatten).
 type cdpConn struct {
-	ws     *websocket.Conn
+	wire   wire
 	nextID atomic.Int64
 
 	mu        sync.Mutex
@@ -24,6 +24,27 @@ type cdpConn struct {
 
 	done chan struct{}
 }
+
+// wire carries the messages: a WebSocket to a browser GodCLI started, or a channel of the
+// extension in the person's own Chrome (bridge.go).
+type wire interface {
+	read() ([]byte, error)
+	write(ctx context.Context, data []byte) error
+	close()
+}
+
+type wsWire struct{ ws *websocket.Conn }
+
+func (w wsWire) read() ([]byte, error) {
+	_, data, err := w.ws.Read(context.Background())
+	return data, err
+}
+
+func (w wsWire) write(ctx context.Context, data []byte) error {
+	return w.ws.Write(ctx, websocket.MessageText, data)
+}
+
+func (w wsWire) close() { _ = w.ws.Close(websocket.StatusNormalClosure, "") }
 
 type cdpReply struct {
 	result json.RawMessage
@@ -55,16 +76,20 @@ func dialCDP(ctx context.Context, url string) (*cdpConn, error) {
 		return nil, err
 	}
 	ws.SetReadLimit(maxMessage)
-	c := &cdpConn{ws: ws, pending: map[int64]chan cdpReply{}, listeners: map[int64]func(cdpEvent){}, done: make(chan struct{})}
+	return newCDP(wsWire{ws}), nil
+}
+
+func newCDP(w wire) *cdpConn {
+	c := &cdpConn{wire: w, pending: map[int64]chan cdpReply{}, listeners: map[int64]func(cdpEvent){}, done: make(chan struct{})}
 	go c.readLoop()
-	return c, nil
+	return c
 }
 
 func (c *cdpConn) readLoop() {
 	var err error
 	for {
 		var data []byte
-		_, data, err = c.ws.Read(context.Background())
+		data, err = c.wire.read()
 		if err != nil {
 			break
 		}
@@ -152,7 +177,7 @@ func (c *cdpConn) call(ctx context.Context, sessionID, method string, params, ou
 	}
 	c.pending[id] = ch
 	c.mu.Unlock()
-	if err := c.ws.Write(ctx, websocket.MessageText, data); err != nil {
+	if err := c.wire.write(ctx, data); err != nil {
 		c.mu.Lock()
 		delete(c.pending, id)
 		c.mu.Unlock()
@@ -178,4 +203,4 @@ func (c *cdpConn) call(ctx context.Context, sessionID, method string, params, ou
 	}
 }
 
-func (c *cdpConn) close() { _ = c.ws.Close(websocket.StatusNormalClosure, "") }
+func (c *cdpConn) close() { c.wire.close() }
