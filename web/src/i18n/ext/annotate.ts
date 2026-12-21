@@ -1,5 +1,10 @@
 /** Strings of the annotator (PDFs and pictures with notes for the agent). Every language has exactly the keys of `it`. */
 export const it = {
+  'ann.zoom': "Ingrandimento",
+  'ann.zoomHint': "Scrivi un valore in % e premi Invio; ↑ e ↓ cambiano di 10",
+  'ann.download': "Scarica il file",
+  'ann.open': "Annota per l’agente",
+  'ann.openNamed': "Annota {name} per l’agente",
   'ann.mode': "Modo di annotazione",
   'ann.modeText': "Testo",
   'ann.modeBox': "Riquadro",
@@ -36,6 +41,11 @@ export const it = {
 type D = Record<keyof typeof it, string>;
 
 export const en: D = {
+  'ann.zoom': "Zoom",
+  'ann.zoomHint': "Type a value in % and press Enter; ↑ and ↓ change it by 10",
+  'ann.download': "Download the file",
+  'ann.open': "Annotate for the agent",
+  'ann.openNamed': "Annotate {name} for the agent",
   'ann.mode': "Annotation mode",
   'ann.modeText': "Text",
   'ann.modeBox': "Box",
@@ -70,6 +80,11 @@ export const en: D = {
 };
 
 export const fr: D = {
+  'ann.zoom': "Zoom",
+  'ann.zoomHint': "Saisissez une valeur en % et appuyez sur Entrée ; ↑ et ↓ la changent de 10",
+  'ann.download': "Télécharger le fichier",
+  'ann.open': "Annoter pour l’agent",
+  'ann.openNamed': "Annoter {name} pour l’agent",
   'ann.mode': "Mode d’annotation",
   'ann.modeText': "Texte",
   'ann.modeBox': "Cadre",
@@ -104,6 +119,11 @@ export const fr: D = {
 };
 
 export const es: D = {
+  'ann.zoom': "Zoom",
+  'ann.zoomHint': "Escribe un valor en % y pulsa Intro; ↑ y ↓ lo cambian de 10 en 10",
+  'ann.download': "Descargar el archivo",
+  'ann.open': "Anotar para el agente",
+  'ann.openNamed': "Anotar {name} para el agente",
   'ann.mode': "Modo de anotación",
   'ann.modeText': "Texto",
   'ann.modeBox': "Recuadro",
@@ -138,6 +158,11 @@ export const es: D = {
 };
 
 export const de: D = {
+  'ann.zoom': "Zoom",
+  'ann.zoomHint': "Wert in % eingeben und Enter drücken; ↑ und ↓ ändern ihn um 10",
+  'ann.download': "Datei herunterladen",
+  'ann.open': "Für den Agenten annotieren",
+  'ann.openNamed': "{name} für den Agenten annotieren",
   'ann.mode': "Anmerkungsmodus",
   'ann.modeText': "Text",
   'ann.modeBox': "Rahmen",

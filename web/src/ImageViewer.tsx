@@ -1,7 +1,9 @@
 import { createEffect, createMemo, createSignal, lazy, on, onCleanup, onMount, Show } from 'solid-js';
 import { Portal } from 'solid-js/web';
 
+import { agentPath } from '@/AttachmentFiles';
 import { attachTarget } from '@/attachments';
+import { openAnnotate } from '@/dialogs';
 
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
@@ -9,7 +11,8 @@ import { ImgIcon } from '@/ImageIcons';
 import { clamp, clampPan, newCanvas, zoomAround } from '@/imageOps';
 import { Modal } from '@/ui';
 
-export type ViewImage = { src: string; alt: string };
+/** path: the picture's file on this computer, when known (what the agent is told of it in notes). */
+export type ViewImage = { src: string; alt: string; path?: string };
 
 /** The editor is loaded when first opened, as in the composer. */
 const ImageEditor = lazy(() => import('@/ImageEditor').then((m) => ({ default: m.ImageEditor })));
@@ -291,6 +294,11 @@ export function ImageViewer(props: { src: string; alt: string; list?: ViewImage[
             <button type="button" class="iv-btn text" onClick={() => zoomTo(1)} {...btn(t('images.view.actual'), '1')}>
               1:1
             </button>
+            <Show when={!broken() && !/\.gif($|\?)/i.test(cur().src)}>
+              <button type="button" class="iv-btn" onClick={() => openAnnotate('image', cur().src, agentPath(cur().path, cur().alt), cur().alt || t('att.image'))} {...btn(t('ann.open'))}>
+                <Icon name="note" size={18} />
+              </button>
+            </Show>
             <button type="button" class="iv-btn" onClick={() => void copy()} {...btn(t('images.view.copy'))}>
               <Icon name="copy" size={18} />
             </button>

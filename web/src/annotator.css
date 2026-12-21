@@ -1,8 +1,12 @@
 /* The annotator (Annotator.tsx). The .textLayer rules are pdf.js's own (pdfjs-dist/web/pdf_viewer.css, Apache-2.0). */
 .ann { display: flex; flex-direction: column; min-height: 0; height: 100%; }
-.ann-bar { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
-.ann-hint { margin: 0; }
-.ann-zoom { min-width: 3.2em; text-align: center; font-size: var(--fs-sm, 12px); }
+/* One row, always: the zoom keeps its place at the right end and the hint gives way. */
+.ann-bar { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); border-bottom: 1px solid var(--border); flex-wrap: nowrap; min-width: 0; }
+.ann-bar > .seg { flex: none; }
+.ann-hint { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ann-zoombox { flex: none; display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.ann-zoom { width: 4.4em; height: 26px; padding: 0 4px; text-align: center; font-size: var(--fs-sm, 12px); font-variant-numeric: tabular-nums; }
+
 .ann-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 19rem; }
 @media (max-width: 760px) { .ann-main { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; } .ann-notes { max-height: 45vh; border-left: 0; border-top: 1px solid var(--border); } }
 .ann-doc { position: relative; overflow: auto; padding: var(--s3); display: flex; flex-direction: column; align-items: center; gap: var(--s3); background: var(--surface-2, var(--surface)); }

@@ -5,7 +5,7 @@ import { quoteInto } from '@/chatTools';
 import { errorText } from '@/format';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
-import { absolutePath } from '@/workspaceApi';
+import { activeTab } from '@/tabs';
 import { setPane } from '@/workspaceState';
 
 import '@/annotator.css';
@@ -25,7 +25,8 @@ type Mode = 'text' | 'box';
 const CONTEXT = 60;
 const MIN_BOX = 6;
 
-const storeKey = (root: string, path: string) => 'godcli-annotations:' + root + '::' + path;
+const MIN_ZOOM = 0.4;
+const MAX_ZOOM = 4;
 function loadNotes(key: string): Note[] {
   try {
     const v: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
@@ -195,13 +196,27 @@ function PageView(props: {
   );
 }
 
-/** The annotator of one file: the PDF's pages or the picture, and the notes beside them. */
-export function Annotator(props: { root: string; path: string; kind: 'pdf' | 'image'; src: string; tabKey?: string }) {
-  const key = () => storeKey(props.root, props.path);
+/**
+ * The annotator of one file: the PDF's pages or the picture, and the notes beside them.
+ * label is the file as the agent is told of it (its path); noteKey keeps the notes
+ * written so far. The notes go to the composer of tabKey, else of the tab shown
+ * (an attachment annotated in a dialog), and onSent follows.
+ */
+export function Annotator(props: { kind: 'pdf' | 'image'; src: string; label: string; noteKey: string; tabKey?: string; onSent?: () => void }) {
+  const key = () => props.noteKey;
   const [notes, setNotes] = createSignal<Note[]>(loadNotes(key()));
   createEffect(on(notes, (n) => saveNotes(key(), n), { defer: true }));
   const [mode, setMode] = createSignal<Mode>(props.kind === 'pdf' ? 'text' : 'box');
   const [zoom, setZoom] = createSignal(1);
+  /** What is being typed in the zoom field (in percent), until Enter or leaving it. */
+  const [zoomDraft, setZoomDraft] = createSignal<string>();
+  const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, +z.toFixed(2)));
+  const applyZoom = (text: string) => {
+    const n = parseFloat(text.replace(',', '.').replace('%', ''));
+    if (Number.isFinite(n) && n > 0) setZoom(clampZoom(n / 100));
+    setZoomDraft(undefined);
+  };
+  const target = () => props.tabKey ?? activeTab()?.key;
   const [fit, setFit] = createSignal(0);
   const [sizes, setSizes] = createSignal<{ w: number; h: number }[]>([]);
   const [error, setError] = createSignal('');
@@ -351,15 +366,17 @@ export function Annotator(props: { root: string; path: string; kind: 'pdf' | 'im
 
   const send = async () => {
     const list = notes();
-    if (!list.length || sending() || !props.tabKey) return;
+    const tab = target();
+    if (!list.length || sending() || !tab) return;
     setSending(true);
     try {
       const { files, index } = crops() ? await makeCrops(list) : { files: [], index: new Map<string, number>() };
-      setPane(props.tabKey, 'chat');
+      setPane(tab, 'chat');
       await new Promise((r) => setTimeout(r, 60));
       if (files.length) attachTarget()?.add(files);
-      quoteInto('composer-' + props.tabKey, notesText(absolutePath(props.root, props.path), list, files.length && attachTarget() ? index : new Map()));
+      quoteInto('composer-' + tab, notesText(props.label, list, files.length && attachTarget() ? index : new Map()));
       setNotes([]);
+      props.onSent?.();
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -383,15 +400,49 @@ export function Annotator(props: { root: string; path: string; kind: 'pdf' | 'im
             </button>
           </div>
         </Show>
-        <span class="field-hint ann-hint">{mode() === 'text' ? t('ann.hintText') : t('ann.hintBox')}</span>
-        <span class="grow" />
-        <button type="button" class="icon-btn sm" aria-label={t('ann.zoomOut')} title={t('ann.zoomOut')} onClick={() => setZoom(Math.max(0.4, +(zoom() - 0.2).toFixed(2)))}>
-          −
-        </button>
-        <span class="ann-zoom muted">{Math.round(zoom() * 100)}%</span>
-        <button type="button" class="icon-btn sm" aria-label={t('ann.zoomIn')} title={t('ann.zoomIn')} onClick={() => setZoom(Math.min(4, +(zoom() + 0.2).toFixed(2)))}>
-          +
-        </button>
+        <span class="field-hint ann-hint" title={mode() === 'text' ? t('ann.hintText') : t('ann.hintBox')}>
+          {mode() === 'text' ? t('ann.hintText') : t('ann.hintBox')}
+        </span>
+        {/* The zoom stays on this row, at its right end: the hint gives way when there is no room. */}
+        <div class="ann-zoombox" role="group" aria-label={t('ann.zoom')}>
+          <button type="button" class="icon-btn sm" aria-label={t('ann.zoomOut')} title={t('ann.zoomOut')} onClick={() => setZoom(clampZoom(zoom() - 0.2))}>
+            −
+          </button>
+          <input
+            class="input ann-zoom"
+            type="text"
+            inputmode="decimal"
+            aria-label={t('ann.zoom')}
+            title={t('ann.zoomHint')}
+            value={zoomDraft() ?? Math.round(zoom() * 100) + '%'}
+            onFocus={(e) => {
+              const el = e.currentTarget;
+              setZoomDraft(String(Math.round(zoom() * 100)));
+              queueMicrotask(() => el.select());
+            }}
+            onInput={(e) => setZoomDraft(e.currentTarget.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                applyZoom(e.currentTarget.value);
+                e.currentTarget.blur();
+              } else if (e.key === 'Escape') {
+                e.preventDefault();
+                setZoomDraft(undefined);
+                e.currentTarget.blur();
+              } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                e.preventDefault();
+                const z = clampZoom(zoom() + (e.key === 'ArrowUp' ? 0.1 : -0.1));
+                setZoom(z);
+                setZoomDraft(String(Math.round(z * 100)));
+              }
+            }}
+            onBlur={(e) => zoomDraft() !== undefined && applyZoom(e.currentTarget.value)}
+          />
+          <button type="button" class="icon-btn sm" aria-label={t('ann.zoomIn')} title={t('ann.zoomIn')} onClick={() => setZoom(clampZoom(zoom() + 0.2))}>
+            +
+          </button>
+        </div>
       </div>
       <Show when={error()}>
         <div class="banner error ws-banner" role="alert">
@@ -487,7 +538,7 @@ export function Annotator(props: { root: string; path: string; kind: 'pdf' | 'im
               <button type="button" class="btn sm ghost" disabled={!notes().length} onClick={() => setNotes([])}>
                 {t('ann.clear')}
               </button>
-              <button type="button" class="btn sm primary" disabled={!notes().length || sending() || !props.tabKey} onClick={() => void send()}>
+              <button type="button" class="btn sm primary" disabled={!notes().length || sending() || !target()} onClick={() => void send()}>
                 <Show when={sending()} fallback={<Icon name="send" size={14} />}>
                   <span class="spinner" aria-hidden="true" />
                 </Show>

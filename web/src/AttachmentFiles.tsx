@@ -1,6 +1,7 @@
 import { createSignal, For, Show } from 'solid-js';
 
 import { formatSize } from '@/attachments';
+import { annotatable, openAnnotate } from '@/dialogs';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
 
@@ -51,12 +52,19 @@ async function download(f: MessageFile, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
+/** The file as the agent is told of it: its path on this computer, else its name. */
+export const agentPath = (path: string | undefined, name: string) => (path && /^([a-zA-Z]:[\\/]|\\\\|\/(?!api\/))/.test(path) ? path : name);
+
 function MessageFileChip(props: { file: MessageFile }) {
   const [busy, setBusy] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
   const name = () => fileLabel(props.file);
   const stored = () => STORED.test(baseName(props.file.path));
+  const src = () => '/api/assets/' + encodeURIComponent(baseName(props.file.path));
+  /** A PDF opens in the annotator (its window can still download it). */
+  const pdf = () => stored() && annotatable(name()) === 'pdf';
   const save = async () => {
+    if (pdf()) return openAnnotate('pdf', src(), agentPath(props.file.path, name()), name());
     if (!stored() || busy()) return;
     setBusy(true);
     setFailed(false);
@@ -75,8 +83,8 @@ function MessageFileChip(props: { file: MessageFile }) {
       classList={{ failed: failed() }}
       onClick={() => void save()}
       disabled={!stored() || busy()}
-      aria-label={t('images.att.download', { name: name() })}
-      title={failed() ? t('images.att.downloadFailed') : props.file.path}
+      aria-label={pdf() ? t('ann.openNamed', { name: name() }) : t('images.att.download', { name: name() })}
+      title={failed() ? t('images.att.downloadFailed') : pdf() ? t('ann.open') : props.file.path}
     >
       <FileTile name={name()} />
       <span class="file-text">
@@ -85,7 +93,7 @@ function MessageFileChip(props: { file: MessageFile }) {
       </span>
       <Show when={stored()}>
         <span class="file-action" classList={{ busy: busy() }} aria-hidden="true">
-          <Icon name="download" size={15} />
+          <Icon name={pdf() ? 'note' : 'download'} size={15} />
         </span>
       </Show>
     </button>

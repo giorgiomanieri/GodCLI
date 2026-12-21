@@ -39,6 +39,8 @@ export function FileView(props: {
 }) {
   const [file, setFile] = createSignal<FileData>();
   const [error, setError] = createSignal('');
+  /** Where the annotator keeps this file's notes (the key it always had). */
+  const noteKey = () => 'godcli-annotations:' + props.root + '::' + props.path;
   const [dirty, setDirtyState] = createSignal(false);
   const [saving, setSaving] = createSignal(false);
   const [saveError, setSaveError] = createSignal('');
@@ -209,10 +211,10 @@ export function FileView(props: {
           <div class="ws-md markdown" innerHTML={previewHtml()} />
         </Show>
         <Show when={file()?.kind === 'image' && file()} keyed>
-          {(f) => <Annotator root={props.root} path={props.path} kind="image" src={wsApi.rawUrl(props.root, props.path, f.mtime)} tabKey={props.tabKey} />}
+          {(f) => <Annotator kind="image" src={wsApi.rawUrl(props.root, props.path, f.mtime)} label={absolutePath(props.root, props.path)} noteKey={noteKey()} tabKey={props.tabKey} />}
         </Show>
         <Show when={(file()?.kind === 'binary' || file()?.kind === 'large') && isPdf(props.path) && (file()?.size ?? 0) <= RAW_LIMIT && file()} keyed>
-          {(f) => <Annotator root={props.root} path={props.path} kind="pdf" src={wsApi.rawUrl(props.root, props.path, f.mtime)} tabKey={props.tabKey} />}
+          {(f) => <Annotator kind="pdf" src={wsApi.rawUrl(props.root, props.path, f.mtime)} label={absolutePath(props.root, props.path)} noteKey={noteKey()} tabKey={props.tabKey} />}
         </Show>
         <Show when={(file()?.kind === 'binary' || file()?.kind === 'large') && !(isPdf(props.path) && (file()?.size ?? 0) <= RAW_LIMIT) && file()} keyed>
           {(f) => (

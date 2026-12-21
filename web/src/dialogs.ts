@@ -15,7 +15,8 @@ export type DialogState =
   | { kind: 'deleteSession'; session: Session; back?: boolean }
   | { kind: 'archived' }
   | { kind: 'terminal'; terminalId: string; title: string }
-  | { kind: 'image'; src: string; alt: string; list?: { src: string; alt: string }[]; index?: number }
+  | { kind: 'image'; src: string; alt: string; list?: { src: string; alt: string; path?: string }[]; index?: number }
+  | { kind: 'annotate'; annKind: 'pdf' | 'image'; src: string; label: string; name: string }
   | { kind: 'sideQuestion'; provider: Provider; sessionId: string; question?: string }
   | { kind: 'workQueue' }
   | { kind: 'cloud' }
@@ -68,7 +69,16 @@ export const openSideQuestion = (provider: Provider, sessionId: string, question
 /** The agents whose CLI answers side questions. */
 export const hasSideQuestions = (p: Provider) => p === 'claude' || p === 'codex';
 /** A picture large; with list (the pictures of one message) and index the arrows move between them. */
-export const openImage = (src: string, alt: string, list?: { src: string; alt: string }[], index?: number) => openDialog({ kind: 'image', src, alt, list, index });
+export const openImage = (src: string, alt: string, list?: { src: string; alt: string; path?: string }[], index?: number) => openDialog({ kind: 'image', src, alt, list, index });
+/**
+ * A PDF or picture of the chat (attached to a message, or to the one being written) in the
+ * annotator: the notes go to the composer of the tab shown. label is how the agent is told
+ * of the file (its path when known), name what the window shows.
+ */
+export const openAnnotate = (annKind: 'pdf' | 'image', src: string, label: string, name: string) => openDialog({ kind: 'annotate', annKind, src, label, name });
+/** A file the annotator opens: a PDF or a picture the chat shows. */
+export const annotatable = (name: string, type = ''): 'pdf' | 'image' | undefined =>
+  type === 'application/pdf' || /\.pdf$/i.test(name) ? 'pdf' : /^image\/(png|jpeg|webp)$/.test(type) || /\.(png|jpe?g|webp)$/i.test(name) ? 'image' : undefined;
 
 /**
  * Claude uses Code Mode only in a session that started with it: turning it on
