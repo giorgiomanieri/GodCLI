@@ -38,6 +38,10 @@ type live struct {
 	path       string
 	// state is the last activity: "working", "idle" or "waiting".
 	state string
+	// turn is what the turn itself does ("working", "idle"), whatever waits for the person;
+	// asking: a question on its screen waits (waiting.go).
+	turn   string
+	asking bool
 	// cwd and started help find a new Codex session's rollout.
 	cwd     string
 	started time.Time
@@ -72,6 +76,9 @@ type Service struct {
 	db        *sql.DB
 	codexHome string
 	assetsDir string
+
+	// stateMu orders the states told to the interfaces (waiting.go).
+	stateMu sync.Mutex
 
 	mu         sync.Mutex
 	running    map[key]*live
@@ -339,6 +346,7 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 				return "", errors.New("Codex aspetta una risposta nel suo terminale: aprilo, rispondi e invia di nuovo")
 			}
 			s.markReady(k)
+			go s.watchCodex(term)
 			id := sessionID
 			if r.SessionID == "" {
 				var err error
@@ -509,14 +517,7 @@ func (s *Service) HandleHook(ctx context.Context, event string, input map[string
 		return nil
 	}
 
-	activity := func(state, tool string) {
-		s.setState(k, state)
-		e := Event{"type": "activity", "provider": k.provider, "sessionId": k.session, "state": state}
-		if tool != "" {
-			e["tool"] = tool
-		}
-		s.Bus.Broadcast(e)
-	}
+	activity := func(state, tool string) { s.publish(k, state, tool) }
 	tool, _ := input["tool_name"].(string)
 	switch event {
 	case "SessionStart":
@@ -536,7 +537,7 @@ func (s *Service) HandleHook(ctx context.Context, event string, input map[string
 		msg, _ := input["last_assistant_message"].(string)
 		s.endTurn(k, msg)
 	case "PermissionRequest":
-		return s.holdPermission(ctx, k, input, activity)
+		return s.holdPermission(ctx, k, input)
 	}
 	return nil
 }
@@ -560,7 +561,7 @@ func (s *Service) endTurnPlan(k key, input map[string]any) {
 	s.Bus.Broadcast(Event{"type": "turn_plan", "provider": k.provider, "sessionId": k.session, "ended": true, "left": left})
 }
 
-func (s *Service) holdPermission(ctx context.Context, k key, input map[string]any, activity func(string, string)) []byte {
+func (s *Service) holdPermission(ctx context.Context, k key, input map[string]any) []byte {
 	tool, _ := input["tool_name"].(string)
 	in, _ := json.Marshal(input["tool_input"])
 	var sugg json.RawMessage
@@ -570,11 +571,16 @@ func (s *Service) holdPermission(ctx context.Context, k key, input map[string]an
 	req, answer := s.Permissions.Open(PermissionRequest{Provider: k.provider, SessionID: k.session, ToolName: tool, Input: in, Suggestions: sugg})
 	defer s.Permissions.Close(req.ID)
 	s.Bus.Broadcast(Event{"type": "permission", "request": req})
-	activity("waiting", tool)
+	s.publish(k, "", tool)
+	defer func() {
+		// Answered here or in the terminal, or Claude gave up: the turn goes on as it was,
+		// unless another question waits.
+		s.Permissions.Close(req.ID)
+		s.publish(k, "", "")
+	}()
 	select {
 	case d := <-answer:
 		s.Bus.Broadcast(Event{"type": "permission_resolved", "id": req.ID, "provider": k.provider, "sessionId": k.session})
-		activity("working", "")
 		if d == nil {
 			return nil
 		}

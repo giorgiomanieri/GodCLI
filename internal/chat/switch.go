@@ -30,14 +30,6 @@ var ErrBusy = errors.New("the session is working: wait for it to finish or stop 
 
 var agentName = map[string]string{"claude": "Claude", "codex": "Codex", "cursor": "Cursor", "opencode": "OpenCode", "ollama": "Ollama", "api": "API"}
 
-func (s *Service) setState(k key, state string) {
-	s.mu.Lock()
-	if l := s.running[k]; l != nil {
-		l.state = state
-	}
-	s.mu.Unlock()
-}
-
 // Busy: the session is in the middle of a turn (its agent may be writing files).
 func (s *Service) Busy(provider, sessionID string) bool { return s.busy(key{provider, sessionID}) }
 

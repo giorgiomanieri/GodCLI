@@ -43,7 +43,9 @@ type TurnEvents struct {
 
 // turnProc is the turn running for a Cursor or OpenCode session, and what waits after it.
 type turnProc struct {
+	// state is what the interfaces show, turn what the turn does (waiting.go).
 	state  string
+	turn   string
 	cancel context.CancelFunc
 	queue  []SendRequest
 	last   string
@@ -106,7 +108,7 @@ func (s *Service) runTurns(p TurnProvider, r SendRequest, started chan<- string,
 		k.session = pendingPrefix + newUUID()
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	tp := &turnProc{state: "working", cancel: cancel}
+	tp := &turnProc{state: "working", turn: "working", cancel: cancel}
 	s.mu.Lock()
 	s.turns[k] = tp
 	s.mu.Unlock()
@@ -143,12 +145,7 @@ func (s *Service) runTurns(p TurnProvider, r SendRequest, started chan<- string,
 			if publicID(kk.session) == "" {
 				return
 			}
-			e := Event{"type": "activity", "provider": kk.provider, "sessionId": kk.session, "state": "working"}
-			if tool != "" {
-				e["tool"] = tool
-			}
-			s.setTurnState(kk, "working")
-			s.Bus.Broadcast(e)
+			s.publish(kk, "working", tool)
 		},
 		Permission: func(pctx context.Context, req PermissionRequest) *Decision {
 			return s.askTurnPermission(pctx, current(), req)
@@ -200,17 +197,8 @@ func (s *Service) runTurns(p TurnProvider, r SendRequest, started chan<- string,
 			return
 		}
 		r = *next
-		s.setTurnState(kk, "working")
-		s.Bus.Broadcast(Event{"type": "activity", "provider": kk.provider, "sessionId": kk.session, "state": "working"})
+		s.publish(kk, "working", "")
 	}
-}
-
-func (s *Service) setTurnState(k key, state string) {
-	s.mu.Lock()
-	if tp := s.turns[k]; tp != nil {
-		tp.state = state
-	}
-	s.mu.Unlock()
 }
 
 // askTurnPermission shows a permission card for a per-turn CLI and waits for the answer.
@@ -220,14 +208,12 @@ func (s *Service) askTurnPermission(ctx context.Context, k key, req PermissionRe
 		req.Input = json.RawMessage("{}")
 	}
 	open, answer := s.Permissions.Open(req)
-	defer s.Permissions.Close(open.ID)
 	s.Bus.Broadcast(Event{"type": "permission", "request": open})
-	s.setTurnState(k, "waiting")
-	s.Bus.Broadcast(Event{"type": "activity", "provider": k.provider, "sessionId": k.session, "state": "waiting", "tool": req.ToolName})
+	s.publish(k, "", req.ToolName)
 	defer func() {
+		s.Permissions.Close(open.ID)
 		s.Bus.Broadcast(Event{"type": "permission_resolved", "id": open.ID, "provider": k.provider, "sessionId": k.session})
-		s.setTurnState(k, "working")
-		s.Bus.Broadcast(Event{"type": "activity", "provider": k.provider, "sessionId": k.session, "state": "working"})
+		s.publish(k, "", "")
 	}()
 	select {
 	case d := <-answer:
