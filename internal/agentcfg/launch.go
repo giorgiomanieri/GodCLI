@@ -25,6 +25,7 @@ func (s *Service) Launch(ctx context.Context, r chat.LaunchRequest) chat.Launch 
 	} else {
 		acc = s.Active(ctx, r.Provider)
 	}
+	s.keepGlobalInstructions(acc)
 	out := chat.Launch{Env: EnvFor(acc)}
 	if r.Provider == "codex" {
 		out.CodexHome = acc.Dir

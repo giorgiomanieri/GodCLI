@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/giorgiomanieri/godcli/internal/chat"
@@ -87,5 +88,45 @@ func TestMoveCarriesFolderTrust(t *testing.T) {
 	l := f.s.Launch(ctx, chat.LaunchRequest{Provider: "claude", SessionID: "s", Resume: true, Transcript: tr})
 	if len(l.Env) != 1 || l.Env[0] != "CLAUDE_CONFIG_DIR="+work.Dir || moved == tr {
 		t.Fatalf("stale path resumed with %v", l.Env)
+	}
+}
+
+func TestReturnToOwnerAndInstructions(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	work, err := f.s.AddAccount("claude", "work")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, f.s.Dirs.ClaudeJSON, `{"oauthAccount":{"accountUuid":"acc-default"}}`)
+	writeFile(t, filepath.Join(work.Dir, ".claude.json"), `{"oauthAccount":{"accountUuid":"acc-work"}}`)
+
+	// The original, owned by the default account, sits in work's folder after a move.
+	held := filepath.Join(work.Dir, "projects", "D--proj", "s.jsonl")
+	writeFile(t, held, `{"type":"user"}`+"\n"+`{"type":"session-owner","accountUuid":"acc-default"}`+"\n")
+	f.s.ReturnToOwner(ctx, "claude", held)
+	home := filepath.Join(f.home, ".claude", "projects", "D--proj", "s.jsonl")
+	if _, err := os.Stat(home); err != nil {
+		t.Fatalf("original not back with its owner: %v", err)
+	}
+	// Claude writes a last row at the old place: it joins the original.
+	writeFile(t, held, `{"type":"cost-state"}`+"\n")
+	f.s.ReturnToOwner(ctx, "claude", held)
+	if _, err := os.Stat(held); err == nil {
+		t.Fatal("late rows left behind")
+	}
+	data, _ := os.ReadFile(home)
+	if !strings.Contains(string(data), "cost-state") {
+		t.Fatalf("late rows lost: %s", data)
+	}
+
+	// A profile imports the global CLAUDE.md once.
+	writeFile(t, filepath.Join(f.home, ".claude", "CLAUDE.md"), "# global\n")
+	writeFile(t, filepath.Join(work.Dir, "CLAUDE.md"), "# mine")
+	f.s.keepGlobalInstructions(work)
+	f.s.keepGlobalInstructions(work)
+	got, _ := os.ReadFile(filepath.Join(work.Dir, "CLAUDE.md"))
+	if strings.Count(string(got), "@~/.claude/CLAUDE.md") != 1 || !strings.HasPrefix(string(got), "# mine\n") {
+		t.Fatalf("profile CLAUDE.md: %q", got)
 	}
 }
