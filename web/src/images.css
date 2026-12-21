@@ -98,6 +98,13 @@
 .msg-files.end { align-self: flex-end; justify-content: flex-end; }
 .msg-file-wrap { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
 .msg-file-open.failed { color: var(--danger); }
+/* The files an answer delivered (OutputFiles) and the folders it names (MessageMarkdown). */
+.out-files { margin-top: var(--s2); }
+.out-more { align-self: center; font-size: var(--fs-sm); cursor: default; }
+code.ws-folder { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 1px 6px; border: 1px solid var(--border-strong); border-radius: var(--r-pill); background: var(--surface); color: var(--text); font-family: inherit; font-size: .92em; vertical-align: middle; white-space: nowrap; }
+code.ws-folder svg { color: var(--accent, #6b5cff); flex: none; }
+code.ws-folder[role="link"] { cursor: pointer; }
+code.ws-folder[role="link"]:hover { border-color: var(--accent); background: var(--accent-soft, var(--surface-2)); }
 .msg-file { width: 256px; cursor: pointer; box-shadow: var(--shadow-sm); transition: background .12s; }
 .msg-file:hover:not(:disabled) { background: var(--surface-2); }
 .msg-file:hover:not(:disabled) .file-action { color: var(--text); }

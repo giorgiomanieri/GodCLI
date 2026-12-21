@@ -41,14 +41,30 @@ func TestOpenFile(t *testing.T) {
 		{"not an upload name", `{"asset":"..\\..\\x.dwg"}`, local, http.StatusBadRequest},
 		{"relative path", `{"path":"disegno.dwg"}`, local, http.StatusBadRequest},
 		{"missing", `{"path":"` + js(filepath.Join(assets, "nope.dwg")) + `"}`, local, http.StatusNotFound},
-		{"a folder", `{"path":"` + js(assets) + `"}`, local, http.StatusNotFound},
+		{"a folder", `{"path":"` + js(assets) + `"}`, local, http.StatusOK},
 	}
 	for _, c := range cases {
 		if got := call(c.body, c.remote); got != c.code {
 			t.Errorf("%s: %d, want %d", c.name, got, c.code)
 		}
 	}
-	if len(opened) != 2 || opened[0] != filepath.Join(assets, up) || opened[1] != other {
+	if len(opened) != 3 || opened[0] != filepath.Join(assets, up) || opened[1] != other || opened[2] != assets {
 		t.Fatalf("opened %v", opened)
+	}
+}
+
+func TestStatPaths(t *testing.T) {
+	dir := t.TempDir()
+	f := filepath.Join(dir, "offerta.docx")
+	os.WriteFile(f, []byte("abc"), 0o600)
+	o := &openRoutes{}
+	body := `{"paths":["` + strings.ReplaceAll(f, `\`, `\\`) + `","` + strings.ReplaceAll(dir, `\`, `\\`) + `","` + strings.ReplaceAll(filepath.Join(dir, "no.txt"), `\`, `\\`) + `","relativo/x"]}`
+	req := httptest.NewRequest(http.MethodPost, "/api/fs/stat", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	o.stat(rec, req)
+	got := rec.Body.String()
+	if rec.Code != http.StatusOK || !strings.Contains(got, `"kind":"file","size":3`) || !strings.Contains(got, `"kind":"dir"`) || strings.Contains(got, "no.txt") || strings.Contains(got, "relativo") {
+		t.Fatalf("%d %s", rec.Code, got)
 	}
 }

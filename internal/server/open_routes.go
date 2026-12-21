@@ -14,7 +14,8 @@ import (
 // this computer (sign-in pages, for instance). Phones open links themselves.
 //
 // It also opens a file of the chat with the computer's own program for it (a DWG in
-// AutoCAD, for instance): an upload by its stored name, or a file by its full path.
+// AutoCAD, for instance), or a folder in the file manager: an upload by its stored
+// name, or a file or folder by its full path.
 type openRoutes struct {
 	auth   *authRoutes
 	assets string
@@ -25,6 +26,48 @@ type openRoutes struct {
 func (o *openRoutes) register(mux *http.ServeMux) {
 	mux.Handle("POST /api/open", o.auth.RequireUser(http.HandlerFunc(o.open)))
 	mux.Handle("POST /api/open-file", o.auth.RequireUser(http.HandlerFunc(o.openFile)))
+	mux.Handle("POST /api/fs/stat", o.auth.RequireUser(http.HandlerFunc(o.stat)))
+}
+
+// statEntry is what /api/fs/stat says of a path that exists.
+type statEntry struct {
+	Path  string `json:"path"`
+	Kind  string `json:"kind"` // "file" or "dir"
+	Size  int64  `json:"size"`
+	MTime int64  `json:"mtime"` // ms
+}
+
+// stat says which of the paths a chat names exist, and whether each is a file or a folder:
+// the agent's files become cards and its folders links. Paths that are missing or not
+// absolute are left out of the answer.
+func (o *openRoutes) stat(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Paths []string `json:"paths"`
+	}
+	if !readJSON(w, r, &body, 64<<10) {
+		return
+	}
+	if len(body.Paths) > 100 {
+		body.Paths = body.Paths[:100]
+	}
+	out := []statEntry{}
+	for _, p := range body.Paths {
+		if !filepath.IsAbs(p) {
+			continue
+		}
+		fi, err := os.Stat(filepath.Clean(p))
+		if err != nil {
+			continue
+		}
+		e := statEntry{Path: p, Kind: "file", Size: fi.Size(), MTime: fi.ModTime().UnixMilli()}
+		if fi.IsDir() {
+			e.Kind, e.Size = "dir", 0
+		} else if !fi.Mode().IsRegular() {
+			continue
+		}
+		out = append(out, e)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"entries": out})
 }
 
 // runnable are the kinds of file that would run as programs rather than open in one:
@@ -66,7 +109,8 @@ func (o *openRoutes) openFile(w http.ResponseWriter, r *http.Request) {
 		writeCoded(w, http.StatusForbidden, "RUNNABLE", "programs and scripts are not opened from the chat")
 		return
 	}
-	if fi, err := os.Stat(p); err != nil || !fi.Mode().IsRegular() {
+	// A folder opens in the file manager.
+	if fi, err := os.Stat(p); err != nil || !(fi.Mode().IsRegular() || fi.IsDir()) {
 		writeCoded(w, http.StatusNotFound, "NO_FILE", "the file is not on this computer")
 		return
 	}

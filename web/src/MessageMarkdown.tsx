@@ -1,5 +1,7 @@
 import { createEffect } from 'solid-js';
 
+import { api } from '@/api';
+import { fullPath, onThisComputer, statPath } from '@/fsStat';
 import { t } from '@/i18n';
 import { parseChatPath } from '@/links';
 import { renderMarkdown } from '@/markdown';
@@ -103,10 +105,55 @@ function markPaths(root: HTMLElement, cwd: string) {
   }
 }
 
+const FOLDER_SVG =
+  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/></svg>';
+
+// A bit of inline code that may be a folder: a full path, or one with a separator.
+const FOLDERISH = /^(?:[A-Za-z]:[\\/]|\\\\|\.{0,2}[\\/]?)?[^\n<>:"|?*]*[\\/][^\n<>:"|?*]*$|^[A-Za-z]:[\\/][^\n<>:"|?*]*$|^[A-Za-z]:$/;
+
+/**
+ * The folders a message names (inline code that is an existing folder) become a card with the
+ * folder's name: the full path is in its tooltip, a click opens it (on this computer, in the file
+ * manager). The check is asked of the server for all of a message's paths at once.
+ */
+function markFolders(root: HTMLElement, cwd: string) {
+  for (const el of Array.from(root.querySelectorAll<HTMLElement>('code'))) {
+    if (el.closest('pre') || el.closest('a')) continue;
+    const text = (el.textContent ?? '').trim();
+    if (!text || text.length > 400 || !FOLDERISH.test(text) || /^[a-z][\w+.-]*:\/\//i.test(text)) continue;
+    const abs = fullPath(text, cwd);
+    if (!abs) continue;
+    void statPath(abs).then((e) => {
+      if (e?.kind !== 'dir' || !el.isConnected || (el.textContent ?? '').trim() !== text) return;
+      const name = abs.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || abs;
+      el.classList.remove('ws-path');
+      el.classList.add('ws-folder');
+      el.dataset.wsPath = '0';
+      el.dataset.folder = abs;
+      el.title = abs + (onThisComputer() ? '\n' + t('out.folderHint') : '');
+      el.setAttribute('role', onThisComputer() ? 'link' : 'note');
+      el.tabIndex = onThisComputer() ? 0 : -1;
+      el.innerHTML = FOLDER_SVG;
+      const label = document.createElement('span');
+      label.textContent = name;
+      el.append(label);
+    });
+  }
+}
+
+/** A click on a folder card: the folder in the file manager (only from the window on this computer). */
+function onFolderClick(e: MouseEvent) {
+  const el = e.target instanceof Element ? e.target.closest<HTMLElement>('.ws-folder') : null;
+  if (!el?.dataset.folder) return false;
+  e.preventDefault();
+  if (onThisComputer()) void api('/open-file', { method: 'POST', json: { path: el.dataset.folder } }).catch(() => undefined);
+  return true;
+}
+
 /** Enter (or Space) on a path marked by markPaths opens it, as a click does. */
 function onPathKey(e: KeyboardEvent) {
   if (e.key !== 'Enter' && e.key !== ' ') return;
-  const el = e.target instanceof HTMLElement && e.target.matches('code.ws-path') ? e.target : null;
+  const el = e.target instanceof HTMLElement && e.target.matches('code.ws-path, code.ws-folder') ? e.target : null;
   if (!el) return;
   e.preventDefault();
   el.click();
@@ -119,7 +166,10 @@ export function MessageMarkdown(props: { text: string; class: string; cwd?: stri
     // sanitized by DOMPurify in renderMarkdown
     el.innerHTML = renderMarkdown(props.text);
     enhance(el);
-    if (props.cwd) markPaths(el, props.cwd);
+    if (props.cwd) {
+      markPaths(el, props.cwd);
+      markFolders(el, props.cwd);
+    }
   });
-  return <div class={props.class} ref={el} onClick={onCodeClick} onKeyDown={onPathKey} />;
+  return <div class={props.class} ref={el} onClick={(e) => onFolderClick(e) || onCodeClick(e)} onKeyDown={onPathKey} />;
 }
