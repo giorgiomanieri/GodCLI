@@ -24,6 +24,8 @@ import { providerLabel, type Project, type SearchHit, type Session } from '@/typ
 import { activeTab } from '@/tabs';
 import { Kbd, ProviderDot } from '@/ui';
 import { hasSubagentAtWork, watchSubagents } from '@/subagentBusy';
+import { loadRowIcons, pickRowIcon, projectIconKey, rowIcon, sessionIconKey } from '@/rowIcons';
+import { RowIconPickerHost } from '@/RowIconPicker';
 import {
   buildTree,
   clearSelection,
@@ -120,6 +122,7 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
     { icon: 'edit', label: t('sessions.rename'), run: () => setRenaming(true) },
     { icon: 'file', label: t('ctx.menu'), run: () => openContext(s().cwd, s().customTitle || s().title) },
     { icon: 'pin', label: s().pinned ? t('tabs.unpin') : t('tabs.pin'), run: () => void pinSession(s(), !s().pinned) },
+    { icon: 'edit', label: t('rowIcon.menu'), run: () => pickRowIcon(sessionIconKey(s().provider, s().id), name()) },
     // As in CodeCLI, for Claude only: the session opens on its terminal.
     ...(claude()
       ? ([
@@ -233,6 +236,15 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
             {/* One dot per row: the session's state (the agent is in the tooltip). */}
             <span class="dot-slot">
               <StatusDot status={sessionStatus(s())} />
+            </span>
+            {/* A session shows a speech bubble; one nested under another, an arrow before a smaller one. */}
+            <span class="ts-kind" classList={{ sub: depth() > 0 }} aria-hidden="true">
+              <Show when={depth() > 0}>
+                <span class="ts-kind-arrow">↳</span>
+              </Show>
+              <Show when={rowIcon(sessionIconKey(s().provider, s().id))} fallback={<Icon name="chat" size={depth() > 0 ? 11 : 13} />}>
+                {(ic) => <span class="row-emoji" classList={{ sub: depth() > 0 }}>{ic()}</span>}
+              </Show>
             </span>
             <span class="ts-title">{name()}</span>
             <Show when={hasSubagentAtWork(key())}>
@@ -366,6 +378,7 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
     { icon: 'checkSquare', label: t('sidebar.project.selectThis'), run: () => (startSelecting(), !isProjectSelected(props.project) && toggleProjectSelected(props.project)) },
     { icon: 'checkSquare', label: t('sidebar.project.select'), run: () => void selectSessions() },
     { icon: 'copy', label: t('sidebar.project.copyPath'), run: () => void copyProjectPath(props.project) },
+    { icon: 'edit', label: t('rowIcon.menu'), run: () => pickRowIcon(projectIconKey(path()), props.project.name) },
     { icon: 'file', label: t('ctx.menu'), run: () => openContext(path(), props.project.name) },
     {
       icon: 'cloud',
@@ -465,7 +478,9 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
             >
               <Icon name="chevron" size={14} class="chev" />
             </span>
-            <Icon name="folder" size={15} class="folder" />
+            <Show when={rowIcon(projectIconKey(path()))} fallback={<Icon name="folder" size={15} class="folder" />}>
+              {(ic) => <span class="row-emoji folder">{ic()}</span>}
+            </Show>
             <span class="tree-name">{props.project.name}</span>
             <CloudMark path={path()} />
             <Show when={!open()}>
@@ -561,6 +576,7 @@ function HitRow(props: { hit: SearchHit }) {
 /** Where to work: the primary action, a filter, and projects with their sessions. */
 export function Sidebar() {
   onMount(() => onCleanup(watchSubagents()));
+  onMount(() => void loadRowIcons());
   const [query, setQuery] = createSignal('');
   createEffect(() => query().trim() && void loadMany(30));
   const search = useSearch(query);
@@ -690,6 +706,7 @@ export function Sidebar() {
         </div>
       </div>
       <BulkDeleteHost />
+      <RowIconPickerHost />
       <nav class="tree" classList={{ selecting: selectMode() }} aria-label={t('sidebar.treeAria')}>
         <div class="tree-label tree-label-row" ref={sortMenu.pop.root}>
           <span>{t('common.projects')}</span>

@@ -94,6 +94,7 @@ func New(d Deps) http.Handler {
 	registerTailscale(mux, a, d)
 	registerUsage(mux, a, d)
 	registerCoda(mux, a, d)
+	registerRowIcons(mux, a, d)
 	registerSidebar(mux, a, d)
 	registerComposer(mux, a, d)
 	registerWorktrees(mux, a, d)

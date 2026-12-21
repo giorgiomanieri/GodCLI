@@ -191,10 +191,10 @@ export function SessionHeader(props: {
           </Show>
         </div>
       </div>
+      <StatePill state={props.state} />
       <Show when={gaugesShown() && props.active && !narrow()}>
         <SystemGauges />
       </Show>
-      <StatePill state={props.state} />
       <Show
         when={!narrow()}
         fallback={<ViewMenu choices={choices()} label={t('header.viewAria')} />}
