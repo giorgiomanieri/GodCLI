@@ -437,6 +437,8 @@ type UpdateStatus = {
   state: 'idle' | 'checking' | 'downloading' | 'ready' | 'error';
   error?: string;
   enabled: boolean;
+  /** false on a phone: updates are checked and installed from the computer. */
+  local?: boolean;
 };
 
 function AboutPane() {
@@ -501,14 +503,17 @@ function AboutPane() {
                     <Match when={s().state === 'error'}>{t('about.error', { error: s().error ?? '' })}</Match>
                   </Switch>
                 </p>
+                <Show when={s().local === false}>
+                  <p class="field-hint">{t('about.remoteOnly')}</p>
+                </Show>
                 <div class="remote-actions">
-                  <Show when={s().state === 'ready'}>
+                  <Show when={s().state === 'ready' && s().local !== false}>
                     <button type="button" class="btn primary" disabled={restarting()} onClick={() => void restart()}>
                       <Icon name="refresh" size={15} />
                       {t('update.restart')}
                     </button>
                   </Show>
-                  <Show when={s().enabled && s().state !== 'ready'}>
+                  <Show when={s().enabled && s().state !== 'ready' && s().local !== false}>
                     <button type="button" class="btn" disabled={busy()} onClick={() => void check()}>
                       <Show when={busy()} fallback={<Icon name="refresh" size={15} />}>
                         <span class="spinner" aria-hidden="true" />
