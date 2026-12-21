@@ -15,6 +15,7 @@ import type { View } from '@/tabs';
 import { sessionTitle } from '@/titles';
 import { isPerTurn, type Session } from '@/types';
 import { ProviderBadge } from '@/ui';
+import { gaugesShown, SystemGauges, toggleGauges } from '@/SystemGauges';
 import type { Pane } from '@/workspaceState';
 
 /** The live state shown in the header pill. */
@@ -187,6 +188,9 @@ export function SessionHeader(props: {
           </Show>
         </div>
       </div>
+      <Show when={gaugesShown() && props.active && !narrow()}>
+        <SystemGauges />
+      </Show>
       <StatePill state={props.state} />
       <Show
         when={!narrow()}
@@ -203,6 +207,16 @@ export function SessionHeader(props: {
           </For>
         </div>
       </Show>
+      <button
+        type="button"
+        class="icon-btn gauges-toggle"
+        aria-pressed={gaugesShown()}
+        onClick={toggleGauges}
+        aria-label={gaugesShown() ? t('gauges.hide') : t('gauges.show')}
+        title={gaugesShown() ? t('gauges.hide') : t('gauges.show')}
+      >
+        <Icon name="cpu" size={17} />
+      </button>
       <HeaderMenu session={props.session} tabKey={props.tabKey} />
       <button class="icon-btn head-commands" onClick={() => openPalette({ mode: 'all' })} aria-label={t('common.commands')} title={t('header.commandsTitle')}>
         <Icon name="command" size={18} />

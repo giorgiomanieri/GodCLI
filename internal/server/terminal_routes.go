@@ -9,12 +9,15 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/giorgiomanieri/godcli/internal/chat"
 	"github.com/giorgiomanieri/godcli/internal/terminals"
 )
 
 type terminalRoutes struct {
 	auth *authRoutes
 	mgr  *terminals.Manager
+	// chat gives a Claude or Codex terminal its account (nil: the CLI's own).
+	chat *chat.Service
 }
 
 func (t *terminalRoutes) register(mux *http.ServeMux) {
@@ -59,10 +62,17 @@ func (t *terminalRoutes) start(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &body, 4096) {
 		return
 	}
-	term, err := t.mgr.Start(terminals.Request{Kind: terminals.Kind(body.Kind), Dir: body.Dir, Resume: body.Resume, Cols: body.Cols, Rows: body.Rows})
+	req := terminals.Request{Kind: terminals.Kind(body.Kind), Dir: body.Dir, Resume: body.Resume, Cols: body.Cols, Rows: body.Rows}
+	if t.chat != nil {
+		req.Env = t.chat.TerminalEnv(r.Context(), body.Kind, body.Resume)
+	}
+	term, err := t.mgr.Start(req)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
+	}
+	if t.chat != nil && body.Resume != "" {
+		t.chat.WatchTerminal(body.Kind, body.Resume, term.ID, body.Dir)
 	}
 	writeJSON(w, http.StatusOK, info(term))
 }

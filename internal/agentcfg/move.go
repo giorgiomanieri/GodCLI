@@ -89,6 +89,9 @@ func (s *Service) MoveSession(ctx context.Context, provider, transcript, to stri
 			// only its extras (checkpoints, todos), not the session.
 		}
 	}
+	if provider == "claude" {
+		s.carryTrust(from, *dest, target)
+	}
 	return target, nil
 }
 

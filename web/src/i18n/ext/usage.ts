@@ -54,6 +54,16 @@ export const it = {
   "usage.paletteDetail": "Limiti del piano e token degli ultimi 30 giorni",
   "usage.notSigned": "Accesso non eseguito",
   "usage.cacheHint": "La cache occupa quasi tutti i token: senza cache si vedono meglio input e output.",
+  "gauges.toggle": "Risorse",
+  "gauges.show": "Mostra CPU, GPU e RAM nella barra",
+  "gauges.hide": "Nascondi CPU, GPU e RAM dalla barra",
+  "gauges.cpu": "CPU",
+  "gauges.gpu": "GPU",
+  "gauges.ram": "RAM",
+  "gauges.title": "{name}: {percent} in uso",
+  "gauges.ramTitle": "RAM: {used} di {total} in uso ({percent})",
+  "gauges.gpuMissing": "GPU non disponibile: serve una scheda NVIDIA con i suoi driver",
+  "gauges.aria": "Carico del computer",
 } as const;
 
 type D = { [K in keyof typeof it]: string };
@@ -113,6 +123,16 @@ export const en: D = {
   "usage.paletteDetail": "Plan limits and tokens of the last 30 days",
   "usage.notSigned": "Not signed in",
   "usage.cacheHint": "The cache takes almost all tokens: without it, input and output are easier to see.",
+  "gauges.toggle": "Resources",
+  "gauges.show": "Show CPU, GPU and RAM in the bar",
+  "gauges.hide": "Hide CPU, GPU and RAM from the bar",
+  "gauges.cpu": "CPU",
+  "gauges.gpu": "GPU",
+  "gauges.ram": "RAM",
+  "gauges.title": "{name}: {percent} in use",
+  "gauges.ramTitle": "RAM: {used} of {total} in use ({percent})",
+  "gauges.gpuMissing": "GPU not available: it needs an NVIDIA card with its drivers",
+  "gauges.aria": "Computer load",
 };
 
 export const fr: D = {
@@ -170,6 +190,16 @@ export const fr: D = {
   "usage.paletteDetail": "Limites du forfait et jetons des 30 derniers jours",
   "usage.notSigned": "Non connecté",
   "usage.cacheHint": "Le cache prend presque tous les jetons : sans lui, l'entrée et la sortie se voient mieux.",
+  "gauges.toggle": "Ressources",
+  "gauges.show": "Afficher CPU, GPU et RAM dans la barre",
+  "gauges.hide": "Masquer CPU, GPU et RAM de la barre",
+  "gauges.cpu": "CPU",
+  "gauges.gpu": "GPU",
+  "gauges.ram": "RAM",
+  "gauges.title": "{name} : {percent} utilisé",
+  "gauges.ramTitle": "RAM : {used} sur {total} utilisés ({percent})",
+  "gauges.gpuMissing": "GPU indisponible : il faut une carte NVIDIA avec ses pilotes",
+  "gauges.aria": "Charge de l'ordinateur",
 };
 
 export const es: D = {
@@ -227,6 +257,16 @@ export const es: D = {
   "usage.paletteDetail": "Límites del plan y tokens de los últimos 30 días",
   "usage.notSigned": "Sin sesión iniciada",
   "usage.cacheHint": "La caché ocupa casi todos los tokens: sin ella se ven mejor la entrada y la salida.",
+  "gauges.toggle": "Recursos",
+  "gauges.show": "Mostrar CPU, GPU y RAM en la barra",
+  "gauges.hide": "Ocultar CPU, GPU y RAM de la barra",
+  "gauges.cpu": "CPU",
+  "gauges.gpu": "GPU",
+  "gauges.ram": "RAM",
+  "gauges.title": "{name}: {percent} en uso",
+  "gauges.ramTitle": "RAM: {used} de {total} en uso ({percent})",
+  "gauges.gpuMissing": "GPU no disponible: hace falta una tarjeta NVIDIA con sus controladores",
+  "gauges.aria": "Carga del equipo",
 };
 
 export const de: D = {
@@ -284,4 +324,14 @@ export const de: D = {
   "usage.paletteDetail": "Tariflimits und Tokens der letzten 30 Tage",
   "usage.notSigned": "Nicht angemeldet",
   "usage.cacheHint": "Der Cache macht fast alle Tokens aus: Ohne ihn sind Eingabe und Ausgabe besser zu sehen.",
+  "gauges.toggle": "Ressourcen",
+  "gauges.show": "CPU, GPU und RAM in der Leiste zeigen",
+  "gauges.hide": "CPU, GPU und RAM in der Leiste ausblenden",
+  "gauges.cpu": "CPU",
+  "gauges.gpu": "GPU",
+  "gauges.ram": "RAM",
+  "gauges.title": "{name}: {percent} belegt",
+  "gauges.ramTitle": "RAM: {used} von {total} belegt ({percent})",
+  "gauges.gpuMissing": "GPU nicht verfügbar: Dafür braucht es eine NVIDIA-Karte mit Treiber",
+  "gauges.aria": "Auslastung des Computers",
 };

@@ -147,6 +147,8 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
           links={links()}
           onOpenTerminal={openTerminal}
           onOpenSubagent={(id) => setPanel(id)}
+          subagentsRunning={subagents.running().length}
+          onSubagents={() => setPanel(panel() === undefined ? '' : undefined)}
         />
         </div>
         <Show when={terminalUsed() && session().id} keyed>

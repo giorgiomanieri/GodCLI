@@ -78,8 +78,8 @@ export function useConversation(session: () => Session, active: () => boolean, t
     api<Page>('/sessions/' + provider() + '/' + sessionId + '/messages?limit=' + limit + '&offset=' + offset);
 
   /** Received messages: replace their old copies, and drop the local echo of a user message the server now has. */
-  const receive = (incoming: Message[], where: 'append' | 'prepend') => {
-    setMessages((current) => mergeMessages(current, incoming, where));
+  const receive = (incoming: Message[], where: 'append' | 'prepend' | 'place') => {
+    setMessages((current) => (where === 'place' ? mergeInPlace(current, incoming) : mergeMessages(current, incoming, where)));
     const sent = incoming.filter((m) => m.role === 'user' && m.kind === 'text').map((m) => (m.content ?? '').trim());
     // The first message after a switch comes back with the handoff before it ("handoff\n\n---\n\ntext").
     const isSent = (echo: Message) => {
@@ -117,7 +117,8 @@ export function useConversation(session: () => Session, active: () => boolean, t
       ]);
       if (id() !== sessionId) return;
       if (page) {
-        receive(page.messages, 'prepend');
+        // The newest page: what the live updates missed goes where it belongs, not above what is shown.
+        receive(page.messages, 'place');
         setHasMore(page.hasMore);
         readMeta(page);
       }
@@ -161,8 +162,9 @@ export function useConversation(session: () => Session, active: () => boolean, t
 
   useEvent('messages', (e) => {
     if (!isMine(e.provider, e.sessionId)) return;
-    receive(e.messages, 'append');
+    receive(e.messages, 'place');
     if (e.messages.some((m) => m.role === 'assistant')) refreshMeta(e.sessionId);
+    catchUpSoon(e.sessionId);
   });
   useEvent('permission', (e) => {
     if (!isMine(e.request.provider, e.request.sessionId)) return;
@@ -171,6 +173,20 @@ export function useConversation(session: () => Session, active: () => boolean, t
   useEvent('permission_resolved', (e) => setPermissions((list) => list.filter((p) => p.id !== e.id)));
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(idleTimer));
+  // Shortly after live messages: the newest page, so a row the live updates skipped shows up
+  // in its place even when the agent's state is not known here (a turn started in the terminal).
+  let catchUpTimer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(catchUpTimer));
+  const catchUpSoon = (sid: string) => {
+    if (catchUpTimer) return;
+    catchUpTimer = setTimeout(() => {
+      catchUpTimer = undefined;
+      if (id() !== sid || !active()) return;
+      loadPage(sid, 0)
+        .then((page) => id() === sid && receive(page.messages, 'place'))
+        .catch(() => undefined);
+    }, 1500);
+  };
   // While the agent works, the newest page every few seconds: a live update that did not
   // arrive (seen with Claude's progress lines) shows up without reloading the page.
   let workTimer: ReturnType<typeof setInterval> | undefined;
@@ -186,7 +202,7 @@ export function useConversation(session: () => Session, active: () => boolean, t
     workTimer = setInterval(() => {
       if (id() !== sid || !active()) return stopWorkTimer();
       loadPage(sid, 0)
-        .then((page) => id() === sid && setMessages((current) => mergeInPlace(current, page.messages)))
+        .then((page) => id() === sid && receive(page.messages, 'place'))
         .catch(() => undefined);
     }, 5000);
   });

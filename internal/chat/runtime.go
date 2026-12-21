@@ -49,6 +49,11 @@ type live struct {
 	permissionMode string
 	// effort is the Claude effort the session runs at, as started or last set with /effort.
 	effort string
+	// question: a question is on the screen (messages wait); copying: Claude
+	// is copying the session to the account it runs with (a new id follows);
+	// settledAt: when the screen watcher last read a quiet screen.
+	question, copying bool
+	settledAt         time.Time
 }
 
 // Service is the chat runtime.
@@ -194,6 +199,7 @@ func (s *Service) Send(ctx context.Context, r SendRequest) (string, string, erro
 func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (string, string, error) {
 	provider, sessionID := r.Provider, r.SessionID
 	if sessionID != "" {
+		s.rehome(ctx, provider, sessionID)
 		s.mu.Lock()
 		k := key{provider, sessionID}
 		l := s.running[k]
@@ -211,6 +217,13 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 				s.mu.Unlock()
 				if sw != "" {
 					s.switchEffort(l, sw)
+				}
+				if provider == "claude" && (l.question || l.copying) {
+					// A question is open: the message goes once it is answered.
+					s.mu.Lock()
+					l.queue = append(l.queue, text)
+					s.mu.Unlock()
+					return sessionID, l.terminalID, nil
 				}
 				return sessionID, l.terminalID, s.paste(l.terminalID, text)
 			}
@@ -327,12 +340,7 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 	// Claude is ready at its SessionStart hook; until then it may be asking
 	// something only the terminal can answer (trusting a new folder, a login),
 	// and a paste would answer it, so the interface is told to show the terminal.
-	go s.watchStartup(term.Hub.Done(), term, k, r.Cwd, 30*time.Minute, func([]byte, time.Duration, bool) bool {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		l := s.running[k]
-		return l == nil || l.ready
-	})
+	go s.watchClaude(term, k, r.Cwd, lr.Resume)
 	return sessionID, term.ID, nil
 }
 
@@ -373,12 +381,34 @@ func (s *Service) TerminalOf(provider, sessionID string) string {
 
 func (s *Service) markReady(k key) {
 	s.mu.Lock()
+	if l := s.running[k]; l != nil {
+		l.ready = true
+	}
+	s.mu.Unlock()
+	s.flush(k)
+}
+
+// flush types the messages waiting for a Claude session, once its screen has
+// been read after now and shows no question (Claude may ask one, about the
+// account, right as it says it is ready).
+func (s *Service) flush(k key) {
+	since := time.Now()
+	for range 40 {
+		s.mu.Lock()
+		l := s.running[k]
+		settled := l != nil && l.settledAt.After(since)
+		s.mu.Unlock()
+		if l == nil || settled || k.provider != "claude" {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	s.mu.Lock()
 	l := s.running[k]
-	if l == nil || l.ready {
+	if l == nil || !l.ready || l.question || l.copying || len(l.queue) == 0 {
 		s.mu.Unlock()
 		return
 	}
-	l.ready = true
 	queue := l.queue
 	l.queue = nil
 	id := l.terminalID
@@ -423,16 +453,23 @@ func (s *Service) HandleHook(ctx context.Context, event string, input map[string
 			delete(s.turnEnd, old)
 			s.turnEnd[k] = w
 		}
-		mode := ""
+		mode, reason := "", "clear"
 		if l != nil {
 			mode = l.permissionMode
+			if l.copying {
+				// Copied to the account it runs with: the conversation goes on here.
+				l.copying, reason = false, "account"
+			}
 		}
 		go func() {
 			// The new id goes on in the mode the terminal runs with.
 			s.startedMode(k.provider, k.session, mode)
-			s.link(old, k, "clear")
+			if reason == "account" {
+				s.carryOn(old, k)
+			}
+			s.link(old, k, reason)
 			s.Bus.Broadcast(Event{"type": "session_started", "provider": k.provider, "sessionId": k.session, "terminalId": terminalID,
-				"previousSessionId": old.session, "reason": "clear"})
+				"previousSessionId": old.session, "reason": reason})
 		}()
 	}
 	if known && transcriptPath != "" {
@@ -544,12 +581,16 @@ func (s *Service) pollTranscripts(ctx context.Context) {
 		s.mu.Lock()
 		s.totals[k] = total
 		s.mu.Unlock()
-		if !seen || total == last {
+		if seen && total == last {
 			continue
 		}
 		// A couple more than the new ones: a tool result fills in the call shown before.
 		n := total - last + 2
-		if n > 50 || n < 1 {
+		if !seen {
+			// Just watched (a tab shown, a socket back): rows written since the view loaded
+			// its page would otherwise never come live. The view merges them by id.
+			n = 8
+		} else if n > 50 || n < 1 {
 			n = 50
 		}
 		page, err := s.cat.Tail(path, k.provider, k.session, n)

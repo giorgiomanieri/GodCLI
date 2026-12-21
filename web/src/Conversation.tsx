@@ -36,6 +36,9 @@ export function Conversation(props: {
   links: SessionLinks;
   onOpenTerminal: (terminalId: string) => void;
   onOpenSubagent: (agentId: string) => void;
+  /** The subagents at work now, shown above the composer (none: hidden), and the toggle of their panel. */
+  subagentsRunning?: number;
+  onSubagents?: () => void;
 }) {
   let scroller!: HTMLDivElement;
   /** The messages column: what find in chat searches and quotes are taken from. */
@@ -47,6 +50,8 @@ export function Conversation(props: {
   const screenQuestion = () => {
     const a = c.attention();
     const q = a?.question;
+    // A card from Claude's hook asks the same question: the copy read from the screen would double it.
+    if (c.permissions().length) return undefined;
     return q?.kind === 'prompt' ? { q, terminalId: a!.terminalId } : undefined;
   };
   /** Answers in the chat the question the CLI asks in its terminal. */
@@ -384,6 +389,15 @@ export function Conversation(props: {
             {(_id) => <TaskProgressBar messages={c.messages()} working={working()} />}
           </Show>
           <PermissionDock requests={c.permissions()} messages={c.messages()} active={props.active} onRespond={c.answer} />
+          <Show when={(props.subagentsRunning ?? 0) > 0}>
+            <div class="sub-running-row">
+              <button type="button" class="sub-running" onClick={() => props.onSubagents?.()} title={t('header.subagentsTitle')}>
+                <span class="sub-running-dot" aria-hidden="true" />
+                <Icon name="bot" size={14} />
+                <span>{t('header.subagents', { count: props.subagentsRunning ?? 0 })}</span>
+              </button>
+            </div>
+          </Show>
           <BackgroundStrip tasks={bgTasks()} />
           <Show when={tab()?.handoff}>{(h) => <HandoffChip handoff={h()} onDiscard={() => updateTab(props.tabKey, { handoff: undefined })} />}</Show>
           <Composer
