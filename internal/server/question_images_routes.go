@@ -18,6 +18,16 @@ import (
 	"github.com/giorgiomanieri/godcli/internal/coda"
 )
 
+// OpenSessionsPrompt tells a session it may open the project's other sessions by itself: the
+// agent's own list (ListAgents) has only those running now, and a closed one looked out of reach.
+const OpenSessionsPrompt = "# Other sessions\n" +
+	"The person lets you open other GodCLI sessions on your own initiative, whenever work or a message belongs to one: you need not ask first or hand it to a third session because the right one is closed. " +
+	"ListAgents shows only the sessions running now; one missing there is usually just closed. Find it by title with list_sessions of the \"godcli-sessions\" MCP server (mcp__godcli-sessions__list_sessions), " +
+	"then open_session with its sessionId starts it again, with its conversation, and gives it your message. " +
+	"If no session fits, open_session with project, or create_nested_session with a title, starts a new one. Look for an existing one before you start a new one. " +
+	"A session that is working is refused by open_session: write to it with SendMessage, if you have it, or try again when it is idle. " +
+	"The project's own rules on who gives work to whom, and on how many tasks may be open, still apply.\n"
+
 // QuestionImagesPrompt asks Claude to name the image a question is about: the
 // question card shows only the images a question names (web/src/questionImages.ts).
 // The same words as CodeCLI's server/shared/claude-session-prompt.ts.
@@ -38,6 +48,9 @@ func sessionPrompt(cwd, sessionID, name string) string {
 	}
 	if rules := coda.TurnRules(cwd, sessionID); rules != "" {
 		parts = append(parts, rules)
+	}
+	if sessionID != "" {
+		parts = append(parts, OpenSessionsPrompt)
 	}
 	return strings.Join(append(parts, QuestionImagesPrompt), "\n\n")
 }
