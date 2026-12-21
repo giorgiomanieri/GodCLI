@@ -67,7 +67,7 @@ func New(d Deps) http.Handler {
 	if d.AssetsDir != "" {
 		(&assetRoutes{auth: a, dir: d.AssetsDir}).register(mux)
 	}
-	(&openRoutes{auth: a}).register(mux)
+	(&openRoutes{auth: a, assets: d.AssetsDir}).register(mux)
 	if d.Remote != nil {
 		(&remoteRoutes{auth: a, r: d.Remote}).register(mux)
 	}

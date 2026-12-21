@@ -23,6 +23,14 @@
 .chat-working { min-height: 28px; flex-wrap: nowrap; min-width: 0; }
 .chattools-bg.asked { color: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
 
+/* The line over the composer: state | send to background | commands in the background. */
+.work-line { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--s2); min-height: 28px; min-width: 0; }
+.work-line-state { display: flex; align-items: center; min-width: 0; justify-self: start; }
+.work-line-mid { display: flex; justify-content: center; }
+.work-line-cmds { display: flex; justify-content: flex-end; min-width: 0; justify-self: end; max-width: 100%; }
+.work-line-cmds .chattools-strip { flex-wrap: nowrap; }
+.chattools-bg.icon-only { width: 30px; margin: 0; padding: 0; justify-content: center; flex-shrink: 0; }
+
 /* The background tasks still running, over the composer (opaque: a blur blanked the chat on some screens). */
 .chattools-strip { min-width: 0; max-width: 100%; overflow: hidden; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); padding: var(--s1) var(--s3); border: 1px solid var(--border); border-radius: var(--r); background: var(--surface-2); font-size: var(--fs-xs); color: var(--text-2); }
 .chattools-strip-title { font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }

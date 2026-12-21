@@ -16,6 +16,7 @@ import type { View } from '@/tabs';
 import { sessionTitle } from '@/titles';
 import { isPerTurn, type Session } from '@/types';
 import { AgentBadge } from '@/AgentBadge';
+import { TokenBreakdown } from '@/TokenBreakdown';
 import { gaugesShown, SystemGauges, toggleGauges } from '@/SystemGauges';
 import type { Pane } from '@/workspaceState';
 
@@ -120,6 +121,8 @@ export function SessionHeader(props: {
     { id: 'usage', label: t('usage.tab'), icon: 'gauge', title: t('usage.tabTitle'), disabled: false, pressed: props.pane === 'usage', pick: () => props.onPane('usage') },
   ];
   const [editing, setEditing] = createSignal(false);
+  /** "Consumo per fonte" (with the rtk switch), beside the work queue: Claude sessions only. */
+  const [saving, setSaving] = createSignal(false);
   // "Rinomina" from the palette: its dialog gives focus back first, so wait a moment.
   createEffect(() => {
     if (renameRequest() !== props.tabKey) return;
@@ -134,6 +137,9 @@ export function SessionHeader(props: {
   };
   return (
     <header class="session-head">
+      <Show when={saving()}>
+        <TokenBreakdown sessionId={props.session.id} onClose={() => setSaving(false)} />
+      </Show>
       <Show when={sidebarHidden()}>
         <button class="icon-btn" onClick={toggleSidebar} aria-label={t('header.showSidebar')} title={t('header.showSidebarTitle')}>
           <Icon name="menu" size={18} />
@@ -188,6 +194,11 @@ export function SessionHeader(props: {
                 </Show>
               </button>
             )}
+          </Show>
+          <Show when={props.session.id && props.session.provider === 'claude'}>
+            <button type="button" class="head-link saving-toggle" aria-pressed={saving()} aria-label={t('saving.menu')} title={t('saving.menu')} onClick={() => setSaving(true)}>
+              <Icon name="gauge" size={13} />
+            </button>
           </Show>
         </div>
       </div>

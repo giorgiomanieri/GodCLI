@@ -1,5 +1,7 @@
 import { createSignal, For, Show } from 'solid-js';
 
+import { api } from '@/api';
+
 import { formatSize } from '@/attachments';
 import { annotatable, openAnnotate } from '@/dialogs';
 import { t } from '@/i18n';
@@ -76,26 +78,67 @@ function MessageFileChip(props: { file: MessageFile }) {
       setBusy(false);
     }
   };
+  /** A file that is not a PDF opens in the computer's program for it, from the window on this computer. */
+  const canOpen = () => onThisComputer() && !pdf() && (stored() || /^([a-zA-Z]:[\\/]|\\\\)/.test(props.file.path));
+  return (
+    <span class="msg-file-wrap">
+      <button
+        type="button"
+        class="file-chip msg-file"
+        classList={{ failed: failed() }}
+        onClick={() => void save()}
+        disabled={!stored() || busy()}
+        aria-label={pdf() ? t('ann.openNamed', { name: name() }) : t('images.att.download', { name: name() })}
+        title={failed() ? t('images.att.downloadFailed') : pdf() ? t('ann.open') : props.file.path}
+      >
+        <FileTile name={name()} />
+        <span class="file-text">
+          <span class="file-name">{name()}</span>
+          <span class="file-size">{failed() ? t('images.att.downloadFailed') : formatSize(props.file.size) || t('images.att.file')}</span>
+        </span>
+        <Show when={stored()}>
+          <span class="file-action" classList={{ busy: busy() }} aria-hidden="true">
+            <Icon name={pdf() ? 'note' : 'download'} size={15} />
+          </span>
+        </Show>
+      </button>
+      <Show when={canOpen()}>
+        <OpenButton file={props.file} name={name()} />
+      </Show>
+    </span>
+  );
+}
+
+/** True in the window of the computer GodCLI runs on: only there a file opens in the computer's own programs. */
+const onThisComputer = () => ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
+
+/** "Open with the default program": a DWG in AutoCAD, say. Uploads go by their stored name, other files by their path. */
+function OpenButton(props: { file: MessageFile; name: string }) {
+  const [state, setState] = createSignal<'' | 'busy' | 'failed'>('');
+  const [why, setWhy] = createSignal('');
+  const open = async () => {
+    if (state() === 'busy') return;
+    setState('busy');
+    const base = baseName(props.file.path);
+    try {
+      await api('/open-file', { method: 'POST', json: STORED.test(base) ? { asset: base } : { path: props.file.path } });
+      setState('');
+    } catch (e) {
+      setWhy(e instanceof Error ? e.message : String(e));
+      setState('failed');
+    }
+  };
   return (
     <button
       type="button"
-      class="file-chip msg-file"
-      classList={{ failed: failed() }}
-      onClick={() => void save()}
-      disabled={!stored() || busy()}
-      aria-label={pdf() ? t('ann.openNamed', { name: name() }) : t('images.att.download', { name: name() })}
-      title={failed() ? t('images.att.downloadFailed') : pdf() ? t('ann.open') : props.file.path}
+      class="icon-btn sm msg-file-open"
+      classList={{ failed: state() === 'failed' }}
+      disabled={state() === 'busy'}
+      onClick={() => void open()}
+      aria-label={t('images.att.openWithNamed', { name: props.name })}
+      title={state() === 'failed' ? t('images.att.openFailed') + (why() ? '\n' + why() : '') : t('images.att.openWith')}
     >
-      <FileTile name={name()} />
-      <span class="file-text">
-        <span class="file-name">{name()}</span>
-        <span class="file-size">{failed() ? t('images.att.downloadFailed') : formatSize(props.file.size) || t('images.att.file')}</span>
-      </span>
-      <Show when={stored()}>
-        <span class="file-action" classList={{ busy: busy() }} aria-hidden="true">
-          <Icon name={pdf() ? 'note' : 'download'} size={15} />
-        </span>
-      </Show>
+      <Icon name={state() === 'failed' ? 'alert' : 'external'} size={15} />
     </button>
   );
 }

@@ -295,15 +295,6 @@ export function Conversation(props: {
               </>
             )}
           </For>
-          <Show when={c.activity().state === 'working'}>
-            <div class="chat-working">
-              {/* The session's state sits here, above the composer, instead of in the header. */}
-              <StatePill state={{ kind: 'working', tool: c.activity().tool }} />
-              <Show when={canBg()}>
-                <BackgroundButton onSend={toBackground} />
-              </Show>
-            </div>
-          </Show>
           <LinksAfter links={props.links} cwd={props.session.cwd} />
         </div>
       </div>
@@ -401,7 +392,25 @@ export function Conversation(props: {
               </button>
             </div>
           </Show>
-          <BackgroundStrip tasks={bgTasks()} />
+          {/* One line over the composer: the state at the left, the commands in the background at the
+              right, and between them the button that sends the running one there. */}
+          <Show when={c.activity().state === 'working' || bgTasks().length}>
+            <div class="work-line">
+              <div class="work-line-state">
+                <Show when={c.activity().state === 'working'}>
+                  <StatePill state={{ kind: 'working', tool: c.activity().tool }} />
+                </Show>
+              </div>
+              <div class="work-line-mid">
+                <Show when={canBg()}>
+                  <BackgroundButton onSend={toBackground} icon />
+                </Show>
+              </div>
+              <div class="work-line-cmds">
+                <BackgroundStrip tasks={bgTasks()} />
+              </div>
+            </div>
+          </Show>
           <Show when={tab()?.handoff}>{(h) => <HandoffChip handoff={h()} onDiscard={() => updateTab(props.tabKey, { handoff: undefined })} />}</Show>
           <Composer
             sessionId={props.session.id || undefined}

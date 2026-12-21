@@ -96,6 +96,8 @@
 .file-chip.failed .file-action { color: var(--danger); }
 .msg-files { display: flex; flex-wrap: wrap; gap: var(--s2); max-width: 100%; }
 .msg-files.end { align-self: flex-end; justify-content: flex-end; }
+.msg-file-wrap { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+.msg-file-open.failed { color: var(--danger); }
 .msg-file { width: 256px; cursor: pointer; box-shadow: var(--shadow-sm); transition: background .12s; }
 .msg-file:hover:not(:disabled) { background: var(--surface-2); }
 .msg-file:hover:not(:disabled) .file-action { color: var(--text); }
