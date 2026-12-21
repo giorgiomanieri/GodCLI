@@ -12,6 +12,8 @@ type UpdateStatus = {
   state: 'idle' | 'checking' | 'downloading' | 'ready' | 'error';
   error?: string;
   enabled: boolean;
+  /** false on a phone: the restart is done from the computer. */
+  local?: boolean;
 };
 
 /**
@@ -64,7 +66,7 @@ export function UpdateNotice() {
           <Icon name="download" size={16} />
           <div class="grow">
             <strong>{t('update.ready', { version: s().latest ?? '' })}</strong>
-            <span>{restarting() ? t('update.restarting') : t('update.hint')}</span>
+            <span>{restarting() ? t('update.restarting') : s().local === false ? t('about.remoteOnly') : t('update.hint')}</span>
           </div>
           <Show when={s().url}>
             {(url) => (
@@ -73,9 +75,11 @@ export function UpdateNotice() {
               </button>
             )}
           </Show>
-          <button class="btn primary" disabled={restarting()} onClick={() => void restart()}>
-            {t('update.restart')}
-          </button>
+          <Show when={s().local !== false}>
+            <button class="btn primary" disabled={restarting()} onClick={() => void restart()}>
+              {t('update.restart')}
+            </button>
+          </Show>
         </div>
       )}
     </Show>
