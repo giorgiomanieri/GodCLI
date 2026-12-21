@@ -183,7 +183,8 @@ export function QuoteButton(props: { root: () => HTMLElement; onQuote: (text: st
 }
 
 /** "Continue in the background" beside the running Bash command or agent (Alt+B). */
-export function BackgroundButton(props: { onSend: () => Promise<void> }) {
+/** icon: the button is its icon only (its words stay in the tooltip). */
+export function BackgroundButton(props: { onSend: () => Promise<void>; icon?: boolean }) {
   const [asked, setAsked] = createSignal(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(timer));
@@ -191,7 +192,7 @@ export function BackgroundButton(props: { onSend: () => Promise<void> }) {
     <button
       type="button"
       class="btn sm ghost chattools-bg"
-      classList={{ asked: asked() }}
+      classList={{ asked: asked(), 'icon-only': !!props.icon }}
       disabled={asked()}
       title={t('chattools.bg.action') + ' (Alt+B)'}
       aria-label={t('chattools.bg.action')}
@@ -203,7 +204,9 @@ export function BackgroundButton(props: { onSend: () => Promise<void> }) {
       }}
     >
       <Icon name="download" size={14} />
-      <span class="chattools-bg-label">{asked() ? t('chattools.bg.requested') : t('chattools.bg.action')}</span>
+      <Show when={!props.icon}>
+        <span class="chattools-bg-label">{asked() ? t('chattools.bg.requested') : t('chattools.bg.action')}</span>
+      </Show>
     </button>
   );
 }
