@@ -226,8 +226,12 @@ func TestSessionsMCPTools(t *testing.T) {
 
 	// create_nested_session: depth 1 under a top-level caller, in the caller's folder.
 	fc.nextID = "child-1"
-	expect(t, mcpDo(mux, "create_nested_session", "term-a", `{"provider":"claude","message":"sub task"}`), 200, `"depth":1`, `"sessionId":"child-1"`)
-	if s := fc.sends[len(fc.sends)-1]; s.Cwd != f.project || s.SessionID != "" || s.Text != "sub task" {
+	expect(t, mcpDo(mux, "create_nested_session", "term-a", `{"provider":"claude","message":"sub task","title":" Prove "}`), 200, `"depth":1`, `"sessionId":"child-1"`)
+	var title string
+	if err := db.QueryRow("SELECT title FROM session_prefs WHERE provider = 'claude' AND session_id = 'child-1'").Scan(&title); err != nil || title != "Prove" {
+		t.Fatalf("title: %q %v", title, err)
+	}
+	if s := fc.sends[len(fc.sends)-1]; s.Cwd != f.project || s.SessionID != "" || s.Text != "sub task" || s.Name != "Prove" {
 		t.Fatalf("nested send: %+v", s)
 	}
 	var depth int

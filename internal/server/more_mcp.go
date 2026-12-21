@@ -438,6 +438,7 @@ func (m *mcpRoutes) createNested(ctx context.Context, c mcpCaller, args json.Raw
 		Provider string `json:"provider"`
 		Message  string `json:"message"`
 		Project  string `json:"project"`
+		Title    string `json:"title"`
 	}
 	if e := decodeArgs(args, &a); e != nil {
 		return nil, e
@@ -488,7 +489,11 @@ func (m *mcpRoutes) createNested(ctx context.Context, c mcpCaller, args json.Raw
 			return nil, mcpErr(http.StatusConflict, "FOLDER_MISSING", "the folder does not exist")
 		}
 	}
-	id, _, err := m.chat.Send(ctx, chat.SendRequest{Provider: a.Provider, Cwd: folder, Text: msg})
+	title := strings.TrimSpace(a.Title)
+	if r := []rune(title); len(r) > 200 {
+		title = string(r[:200])
+	}
+	id, _, err := m.chat.Send(ctx, chat.SendRequest{Provider: a.Provider, Cwd: folder, Text: msg, Name: title})
 	if err != nil {
 		return nil, sendError(err)
 	}
@@ -496,6 +501,13 @@ func (m *mcpRoutes) createNested(ctx context.Context, c mcpCaller, args json.Raw
 		(provider, session_id, parent_provider, parent_session_id, depth, created_at) VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT DO NOTHING`, a.Provider, id, c.provider, c.sessionID, depth, time.Now().UnixMilli()); err != nil {
 		return nil, internalError()
+	}
+	// The name the creator gave: kept as the user's own title (its transcript may not exist yet).
+	if title != "" {
+		if _, err := m.db.ExecContext(ctx, `INSERT INTO session_prefs (provider, session_id, title) VALUES (?, ?, ?)
+			ON CONFLICT(provider, session_id) DO UPDATE SET title = excluded.title`, a.Provider, id, title); err != nil {
+			return nil, internalError()
+		}
 	}
 	return map[string]any{"provider": a.Provider, "sessionId": id, "project": folder, "depth": depth,
 		"parent": map[string]string{"provider": c.provider, "sessionId": c.sessionID}}, nil
