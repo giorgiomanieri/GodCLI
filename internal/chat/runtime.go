@@ -11,7 +11,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/giorgiomanieri/godcli/internal/rtk"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -275,7 +277,12 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 		req.MCPConfig = mcp.ClaudeConfig
 		req.SystemPromptFile = s.systemPromptFile(r.Cwd, sessionID, r.Name)
 	} else {
-		req.CodexConfig = mcp.CodexConfig
+		req.CodexConfig = append([]string(nil), mcp.CodexConfig...)
+		// rtk's rewrite hook (internal/rtk), for the sessions started while it is on.
+		// Added only while rtk is on: Codex asks to review a new hook once (/hooks).
+		if exe, err := os.Executable(); err == nil && s.settings != "" && rtk.Enabled(filepath.Dir(s.settings)) && rtk.Installed(filepath.Dir(s.settings)) {
+			req.CodexConfig = append(req.CodexConfig, rtk.CodexConfig(shellWord(exe), shellWord(filepath.Dir(s.settings))))
+		}
 	}
 	codexHome := s.codexHome
 	if launch.CodexHome != "" {
@@ -618,7 +625,9 @@ func (s *Service) pollTranscripts(ctx context.Context) {
 }
 
 // HookSettings is the claude --settings file content that routes Claude's hooks to "godcli hook".
-func HookSettings(exe string) []byte {
+// With GodCLI's data folder, Bash commands also go to "godcli rtk-hook", which has rtk rewrite
+// them into their short-output form when the user turned it on (internal/rtk).
+func HookSettings(exe string, dataDir ...string) []byte {
 	command := hookCommand(exe)
 	entry := func(timeout int, async bool) []any {
 		h := map[string]any{"type": "command", "command": command, "timeout": timeout}
@@ -639,8 +648,27 @@ func HookSettings(exe string) []byte {
 		"StopFailure":        entry(5, true),
 		"SessionEnd":         entry(5, true),
 	}
+	if len(dataDir) > 0 && dataDir[0] != "" {
+		c := map[string]any{"type": "command", "command": rtkHookCommand(exe, dataDir[0]), "timeout": 10}
+		hooks["PreToolUse"] = append(hooks["PreToolUse"].([]any), map[string]any{"matcher": "Bash", "hooks": []any{c}})
+	}
 	out, _ := json.MarshalIndent(map[string]any{"hooks": hooks}, "", "  ")
 	return out
+}
+
+// rtkHookCommand runs "godcli rtk-hook <data dir>", written like hookCommand.
+func rtkHookCommand(exe, dataDir string) string {
+	return shellWord(exe) + " rtk-hook " + shellWord(dataDir)
+}
+
+// shellWord writes a path for Git Bash and PowerShell alike: bare, through its short 8.3 form
+// when it holds spaces, quoted only when nothing else works.
+func shellWord(p string) string {
+	p = strings.ReplaceAll(shortPath(p), "\\", "/")
+	if strings.ContainsAny(p, " \t\"'$&()|;<>`{}[]#!*?%") {
+		return `"` + p + `"`
+	}
+	return p
 }
 
 // hookCommand runs "godcli hook" in the shell Claude Code uses for hooks: Git Bash, or
