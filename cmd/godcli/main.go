@@ -216,6 +216,7 @@ func run(serverOnly, hidden bool) error {
 	}
 	assetsDir := filepath.Join(cfg.DataDir, "assets")
 	agentSvc := agents.New()
+	agentSvc.ClaudeAccounts = filepath.Join(cfg.DataDir, "accounts", "claude")
 	chatSvc := chat.New(chat.Config{
 		Catalog: cat, Terminals: terms, DB: db, CodexHome: agentSvc.CodexHome, AssetsDir: assetsDir,
 		HookURL: "http://127.0.0.1:" + portOf(listener.Addr()), HookToken: hex.EncodeToString(hookToken),
