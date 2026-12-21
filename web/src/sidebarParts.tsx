@@ -480,7 +480,7 @@ export function WorktreeBadge(props: { cwd: string }) {
 
 // --- Status dots ---
 
-/** The dot of a session row: waits for an answer (red, the row blinks), works (orange, pulsing) or free (green), with its tooltip. */
+/** Keep the state available as both a tooltip and an accessible name. */
 export function StatusDot(props: { status: RowStatus | undefined }) {
   const label = () => (props.status ? t(`sidebar.status.${props.status}` as Key) : '');
   return (
