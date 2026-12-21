@@ -335,9 +335,11 @@ export function Composer(props: {
       const choice = props.running ? undefined : modelChoice(props.provider);
       if (await props.onSend(value, images, choice)) {
         files.clear();
-      } else if (!text() && props.sessionKey === key) {
-        update(value);
-        saveDraft(key, value);
+      } else if (props.sessionKey === key) {
+        // Not sent (an error, or "Annulla" on a held message): the text comes back, before what was typed since.
+        const back = text().trim() ? value + '\n' + text() : value;
+        update(back);
+        saveDraft(key, back);
       }
     } finally {
       setSending(false);

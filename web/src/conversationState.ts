@@ -58,9 +58,14 @@ export function mergeInPlace(current: Message[], page: Message[]): Message[] {
  * first message creates it, and its tab gets the new id. Only the active tab
  * watches its session; a tab shown again catches up.
  */
+/** How long a message sent into a running turn waits before it goes, so it can be taken back. */
+export const STEER_HOLD_MS = 3000;
+
 export function useConversation(session: () => Session, active: () => boolean, tabKey: string) {
   const [messages, setMessages] = createSignal<Message[]>([]);
   const [pending, setPending] = createSignal<Message[]>([]);
+  // Messages sent into a running turn, held a few seconds so they can be taken back (cancelSteer).
+  const [holding, setHolding] = createSignal<Record<string, () => void>>({});
   const [permissions, setPermissions] = createSignal<PermissionRequest[]>([]);
   const [activity, setActivity] = createSignal<Activity>({ state: 'idle' });
   const [hasMore, setHasMore] = createSignal(false);
@@ -251,6 +256,18 @@ export function useConversation(session: () => Session, active: () => boolean, t
       steer: activity().state !== 'idle' && !!id(),
     };
     setPending((list) => [...list, echo]);
+    if (echo.steer) {
+      // Held for STEER_HOLD_MS: "Annulla" under the bubble takes it back before the agent sees it.
+      const kept = await new Promise<boolean>((resolve) => {
+        const timer = setTimeout(() => resolve(true), STEER_HOLD_MS);
+        setHolding((h) => ({ ...h, [echo.id]: () => (clearTimeout(timer), resolve(false)) }));
+      });
+      setHolding(({ [echo.id]: _, ...rest }) => rest);
+      if (!kept) {
+        setPending((list) => list.filter((m) => m.id !== echo.id));
+        return false;
+      }
+    }
     setActivity({ state: 'working' });
     // A message being edited: the server replaces it and what followed (see messageEdit).
     const edit = editFor(provider(), id());
@@ -310,7 +327,9 @@ export function useConversation(session: () => Session, active: () => boolean, t
   /** The user has something to answer: a request, a question in the terminal, or the CLI says it waits. */
   const needsYou = () => permissions().length > 0 || !!attention() || activity().state === 'waiting';
 
-  return { meta, messages, pending, permissions, activity, hasMore, loading, error, setError, attention, dismissAttention, needsYou, send, stop, answer, older };
+  const isHeld = (id: string) => !!holding()[id];
+  const cancelSteer = (id: string) => holding()[id]?.();
+  return { isHeld, cancelSteer, meta, messages, pending, permissions, activity, hasMore, loading, error, setError, attention, dismissAttention, needsYou, send, stop, answer, older };
 }
 
 export type ConversationState = ReturnType<typeof useConversation>;

@@ -188,6 +188,7 @@ const base: BaseDict = {
   'chat.newHint': 'Escribe el primer mensaje abajo: la sesión empieza al enviarlo.',
   'chat.sending': 'Enviando',
   'chat.steerNote': 'Enviado al turno en curso: {agent} lo lee en su próxima acción con una herramienta',
+  'chat.steerUndo': 'Deshacer',
   'chat.working': '{agent} está trabajando',
   'chat.jump': 'Ir a los últimos mensajes',
   'chat.needTerminal': 'Se necesita una respuesta en el terminal',

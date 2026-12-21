@@ -98,6 +98,7 @@ body.side-resizing iframe, body.side-resizing .xterm { pointer-events: none; }
 
 /* "Projects" with the sort menu */
 .tree-label-row { display: flex; align-items: center; justify-content: space-between; padding-right: 2px; }
+.tree-label-row > span:first-child { flex: 1; }
 .tree-label-row .sort-btn { width: 24px; height: 22px; color: var(--text-3); }
 .tree-label-row .sort-btn:hover, .tree-label-row .sort-btn[aria-expanded="true"] { color: var(--text); }
 .tree-label-row .row-menu { text-transform: none; letter-spacing: normal; font-weight: 400; }
