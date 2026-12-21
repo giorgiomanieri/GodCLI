@@ -40,6 +40,22 @@ func registerCoda(mux *http.ServeMux, a *authRoutes, d Deps) {
 	}
 	mux.Handle("GET /api/coda", a.RequireUser(http.HandlerFunc(cr.get)))
 	mux.Handle("POST /api/coda/task", a.RequireUser(http.HandlerFunc(cr.task)))
+	mux.Handle("GET /api/turn-plan", a.RequireUser(http.HandlerFunc(cr.turnPlan)))
+}
+
+// turnPlan answers GET /api/turn-plan?project=<path>&sessionId=<id>: the steps of the
+// session's running turn (coda.TurnPlan), empty when it keeps none.
+func (cr *codaRoutes) turnPlan(w http.ResponseWriter, r *http.Request) {
+	project, ok := cr.knownProject(r.Context(), r.URL.Query().Get("project"))
+	if !ok {
+		extrasCode(w, http.StatusNotFound, "PROJECT_NOT_FOUND", "project not found")
+		return
+	}
+	steps := coda.TurnPlan(project, r.URL.Query().Get("sessionId"))
+	if steps == nil {
+		steps = []coda.Step{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"steps": steps})
 }
 
 type codaRoutes struct {

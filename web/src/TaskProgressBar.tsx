@@ -1,12 +1,14 @@
 import { createEffect, createMemo, createSignal, createUniqueId, For, onCleanup, Show } from 'solid-js';
 
+import { api } from '@/api';
+import { useEvent } from '@/events';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { parseInput } from '@/tools';
 import type { Message } from '@/types';
 
-/** How long the full bar stays once the last activity is done. */
-const DONE_MS = 5000;
+/** How often the plan of the running turn is read again. */
+const POLL_MS = 1500;
 
 export type TodoStatus = 'pending' | 'in_progress' | 'completed';
 export type Todo = { id?: string; content: string; status: TodoStatus; activeForm?: string };
@@ -89,46 +91,61 @@ export function findTaskProgress(messages: Message[]): TaskProgress | null {
   return { todos, isFollowed };
 }
 
+const STEP_STATE: Record<string, TodoStatus> = { daFare: 'pending', inCorso: 'in_progress', fatto: 'completed' };
+
 /**
- * How far the agent is in its list of activities: one segment each, filled as
- * they are completed, and the list itself on a click. Nothing is drawn without
- * a list, nor for one already complete or left behind when the session was
- * opened; a list just completed shows for a few seconds. Rendered by
- * Conversation above the composer (keyed by session, so state starts over).
+ * The plan of the running turn, as the agent keeps it in <project>/.codecli/turno (read while
+ * the session works; empty once the turn ends, when the server deletes it).
  */
-export function TaskProgressBar(props: { messages: Message[]; working: boolean }) {
-  const listId = createUniqueId();
-  const [open, setOpen] = createSignal(false);
-  const [celebrating, setCelebrating] = createSignal(false);
-  let wasUnfinished = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  onCleanup(() => clearTimeout(timer));
-
-  const progress = createMemo(() => findTaskProgress(props.messages));
-  const todos = () => progress()?.todos ?? [];
-  const done = () => todos().filter((x) => x.status === 'completed').length;
-  const complete = () => todos().length > 0 && done() === todos().length;
-  const unfinished = () => todos().length > 0 && !complete();
-
+function useTurnPlan(props: { project: string; sessionId: string; working: boolean }) {
+  const [steps, setSteps] = createSignal<Todo[]>([]);
   createEffect(() => {
-    if (unfinished()) {
-      wasUnfinished = true;
-      clearTimeout(timer);
-      setCelebrating(false);
+    if (!props.working || !props.project || !props.sessionId) {
+      setSteps([]);
       return;
     }
-    if (!complete() || !wasUnfinished) return;
-    wasUnfinished = false;
-    setCelebrating(true);
-    clearTimeout(timer);
-    timer = setTimeout(() => setCelebrating(false), DONE_MS);
+    const project = props.project;
+    const id = props.sessionId;
+    let stopped = false;
+    const load = async () => {
+      try {
+        const r = await api<{ steps: { text: string; state: string }[] }>(
+          '/turn-plan?project=' + encodeURIComponent(project) + '&sessionId=' + encodeURIComponent(id),
+        );
+        if (!stopped) setSteps((r?.steps ?? []).map((x) => ({ content: x.text, status: STEP_STATE[x.state] ?? 'pending' })));
+      } catch {
+        // an older server, or a project it does not list: no plan
+      }
+    };
+    void load();
+    const timer = setInterval(() => void load(), POLL_MS);
+    onCleanup(() => {
+      stopped = true;
+      clearInterval(timer);
+    });
   });
+  useEvent('turn_plan', (e) => {
+    if (e.ended && e.sessionId === props.sessionId) setSteps([]);
+  });
+  return steps;
+}
 
-  const visible = () => {
-    const p = progress();
-    if (!p) return false;
-    return unfinished() ? props.working || !p.isFollowed : celebrating();
-  };
+/**
+ * How far the agent is in the steps of the turn: one segment each, filled as they are
+ * done, and the list itself on a click. The steps are the turn's plan (useTurnPlan),
+ * else a checklist the agent keeps in the transcript (TodoWrite, a Codex plan). It shows
+ * only while the turn runs: it is born and goes with it. Rendered by Conversation above
+ * the composer (keyed by session, so state starts over).
+ */
+export function TaskProgressBar(props: { messages: Message[]; working: boolean; project: string; sessionId: string }) {
+  const listId = createUniqueId();
+  const [open, setOpen] = createSignal(false);
+  const plan = useTurnPlan(props);
+  const fromTranscript = createMemo(() => findTaskProgress(props.messages));
+  const todos = () => (plan().length ? plan() : (fromTranscript()?.todos ?? []));
+  const done = () => todos().filter((x) => x.status === 'completed').length;
+  const complete = () => todos().length > 0 && done() === todos().length;
+  const visible = () => props.working && todos().length > 0;
   const current = () => todos().find((x) => x.status === 'in_progress') ?? todos().find((x) => x.status !== 'completed');
   const text = () => (complete() ? t('taskbar.allDone') : current()?.activeForm || current()?.content || '');
 

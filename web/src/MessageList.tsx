@@ -11,6 +11,7 @@ import { UsageLine } from '@/SessionMeters';
 import { MessageFiles, type MessageFile } from '@/AttachmentFiles';
 import { MessageImages } from '@/MessageImages';
 import { OutputFiles } from '@/OutputFiles';
+import { turnLeftByMessage, useTurnLeftEvents } from '@/turnLeft';
 import { fullPath } from '@/fsStat';
 import { SubagentThread } from '@/SubagentThread';
 import { toolLabel } from '@/tools';
@@ -219,7 +220,7 @@ function UserLines(props: { text: string }) {
 }
 
 /** A text message with its actions (copy, edit, fork: see MessageActions); a long press on a phone opens them. */
-function MessageView(props: { message: Message; ctx: ListContext; files?: string[] }) {
+function MessageView(props: { message: Message; ctx: ListContext; files?: string[]; left?: string[] }) {
   const m = () => props.message;
   const [sheet, setSheet] = createSignal(false);
   const press = useLongPress(() => setSheet(true));
@@ -264,6 +265,14 @@ function MessageView(props: { message: Message; ctx: ListContext; files?: string
           <MessageImages images={m().images} />
           <Show when={props.files?.length}>
             <OutputFiles paths={props.files!} cwd={props.ctx.cwd} />
+          </Show>
+          <Show when={props.left?.length}>
+            <details class="turn-left">
+              <summary>{t('turn.left', { n: props.left!.length })}</summary>
+              <ul>
+                <For each={props.left}>{(x) => <li>{x}</li>}</For>
+              </ul>
+            </details>
           </Show>
           <MessageActions message={m()} place={place} sheet={sheet} setSheet={setSheet}>
             <SpeakButton id={m().id} text={m().content ?? ''} />
@@ -310,6 +319,8 @@ export function MessageList(props: { messages: Message[]; cwd: string; sessionId
    * The files each turn wrote (its edit tools), given to the last answer of the turn: they show
    * as cards under it. A turn ends at the person's next message.
    */
+  useTurnLeftEvents();
+  const turnLeft = createMemo(() => turnLeftByMessage(props.sessionId, props.messages));
   const turnFiles = createMemo(() => {
     const out = new Map<string, string[]>();
     let files: string[] = [];
@@ -347,7 +358,7 @@ export function MessageList(props: { messages: Message[]; cwd: string; sessionId
     <For each={items()}>
       {(it, i) => (
         <ChatViewLazyRow keep={i() >= items().length - KEEP_LAST} timestamp={it.kind === 'work' ? it.messages[0]?.timestamp : it.message.timestamp}>
-          {it.kind === 'work' ? <WorkGroup item={it} ctx={ctx} open={open} /> : <MessageView message={it.message} ctx={ctx} files={turnFiles().get(it.message.id)} />}
+          {it.kind === 'work' ? <WorkGroup item={it} ctx={ctx} open={open} /> : <MessageView message={it.message} ctx={ctx} files={turnFiles().get(it.message.id)} left={turnLeft().get(it.message.id)} />}
         </ChatViewLazyRow>
       )}
     </For>

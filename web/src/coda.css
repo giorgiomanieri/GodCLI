@@ -50,6 +50,10 @@ button.coda-session-name:hover { text-decoration: underline; color: var(--accent
 .coda-count { min-width: 16px; padding: 0 5px; border-radius: var(--r-pill); background: var(--warning-soft); color: var(--warning); font-size: 10px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 
 /* Task bar above the composer. */
+/* The steps a turn's plan left undone, under its answer (MessageList). */
+.turn-left { margin-top: var(--s2); font-size: var(--fs-sm); color: var(--warning, var(--text-2)); }
+.turn-left summary { cursor: pointer; width: fit-content; }
+.turn-left ul { margin: var(--s1) 0 0; padding-left: 1.2em; color: var(--text-2); }
 .taskbar { margin-bottom: var(--s2); border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); overflow: hidden; }
 .taskbar-list { list-style: none; margin: 0; padding: var(--s2) var(--s3); max-height: 15rem; overflow-y: auto; display: grid; gap: 3px; border-bottom: 1px solid var(--border); font-size: var(--fs-sm); }
 .taskbar-item { display: flex; align-items: flex-start; gap: var(--s2); }
