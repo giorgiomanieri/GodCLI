@@ -269,6 +269,10 @@ func (a *desktopApp) run() {
 		messageLoop()
 	} else {
 		ui.w = w
+		// A way back from any other site the window may end up on.
+		if js := backLinkScript(a.url); js != "" {
+			w.Init(js)
+		}
 		w.Navigate(a.url)
 		w.Run()
 	}

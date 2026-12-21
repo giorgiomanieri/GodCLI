@@ -1,6 +1,7 @@
 import { render } from 'solid-js/web';
 
 import { App } from '@/App';
+import { installExternalLinks } from '@/externalLinks';
 import '@/settings';
 import '@/styles.css';
 import '@/workspace.css';
@@ -19,5 +20,7 @@ import '@/worktrees.css';
 import '@/chatview.css';
 import '@/chattools.css';
 import '@/mobile.css';
+
+installExternalLinks();
 
 render(() => <App />, document.getElementById('root')!);
