@@ -13,7 +13,7 @@ import (
 )
 
 // registerCoda registers the route of the work-queue panel beside the chat
-// (one project's <project>/.codecli/coda, the folder CodeCLI also reads) and
+// (one project's <project>/.godcli/coda, moved from .codecli, CodeCLI's folder) and
 // starts the watcher that tells the interfaces when that queue changes, with
 // a "coda" event. Pause, resume and hiding an item go through the extras
 // routes (/api/extras/coda/task and /hide), shared with the palette's dialog.

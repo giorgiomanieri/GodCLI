@@ -26,9 +26,9 @@ export type ServerEvent =
   | { type: 'open_session'; provider: Provider; sessionId: string }
   /** The queued or scheduled messages of a session changed. */
   | { type: 'extras'; topic: 'queue' | 'scheduled'; provider: Provider; sessionId: string; late?: boolean; sent?: boolean; error?: string }
-  /** The work queue of a project (<project>/.codecli/coda) changed. */
+  /** The work queue of a project (<project>/.godcli/coda) changed. */
   | { type: 'coda'; project: string }
-  /** A turn ended: its plan (<project>/.codecli/turno) is gone; left are the steps it did not finish. */
+  /** A turn ended: its plan (<project>/.godcli/turno) is gone; left are the steps it did not finish. */
   | { type: 'turn_plan'; provider: Provider; sessionId: string; ended: boolean; left: { text: string; state: string }[] }
   /** "Auto" effort: the level Haiku picked for a Claude prompt. */
   | { type: 'effort'; provider: Provider; sessionId: string; effort: string; why?: string };

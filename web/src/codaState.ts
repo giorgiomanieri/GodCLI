@@ -7,7 +7,7 @@ import type { Provider } from '@/types';
 /** The states a session may give a task in its file. */
 export type CodaTaskState = 'inCorso' | 'inCoda' | 'inPausa';
 export type CodaTask = { id: string; text: string; state: CodaTaskState };
-/** One session's file (<project>/.codecli/coda/<session id>.json), with the session as the catalog knows it. */
+/** One session's file (<project>/.godcli/coda/<session id>.json), with the session as the catalog knows it. */
 export type CodaEntry = {
   sessionId: string;
   name: string;

@@ -94,7 +94,7 @@ export function findTaskProgress(messages: Message[]): TaskProgress | null {
 const STEP_STATE: Record<string, TodoStatus> = { daFare: 'pending', inCorso: 'in_progress', fatto: 'completed' };
 
 /**
- * The plan of the running turn, as the agent keeps it in <project>/.codecli/turno (read while
+ * The plan of the running turn, as the agent keeps it in <project>/.godcli/turno (read while
  * the session works; empty once the turn ends, when the server deletes it).
  */
 function useTurnPlan(props: { project: string; sessionId: string; working: boolean }) {

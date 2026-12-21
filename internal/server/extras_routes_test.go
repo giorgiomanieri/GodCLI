@@ -355,7 +355,7 @@ func TestExtrasWebhookRoutes(t *testing.T) {
 
 func TestExtrasCodaRoutes(t *testing.T) {
 	e := newExtrasEnv(t)
-	dir := filepath.Join(e.project, ".codecli", "coda")
+	dir := filepath.Join(e.project, ".godcli", "coda")
 	os.MkdirAll(dir, 0o755)
 	os.WriteFile(filepath.Join(dir, "s1.json"), []byte(`{"nome":"Front","compiti":[{"id":"c1","testo":"menu","stato":"inCorso"}],"attesa":["rivedi"]}`), 0o644)
 	rec := e.req("GET", "/api/extras/coda", "", nil)
