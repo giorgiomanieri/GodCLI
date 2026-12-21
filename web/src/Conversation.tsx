@@ -395,18 +395,18 @@ export function Conversation(props: {
           {/* One line over the composer: the state at the left, the commands in the background at the
               right, and between them the button that sends the running one there. */}
           <Show when={c.activity().state === 'working' || bgTasks().length}>
-            <div class="work-line">
-              <div class="work-line-state">
+            <div class="dock-status">
+              <div class="dock-status-state">
                 <Show when={c.activity().state === 'working'}>
                   <StatePill state={{ kind: 'working', tool: c.activity().tool }} />
                 </Show>
               </div>
-              <div class="work-line-mid">
+              <div class="dock-status-mid">
                 <Show when={canBg()}>
                   <BackgroundButton onSend={toBackground} icon />
                 </Show>
               </div>
-              <div class="work-line-cmds">
+              <div class="dock-status-cmds">
                 <BackgroundStrip tasks={bgTasks()} />
               </div>
             </div>

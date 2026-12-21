@@ -10,6 +10,8 @@ import { MessageMarkdown } from '@/MessageMarkdown';
 import { UsageLine } from '@/SessionMeters';
 import { MessageFiles, type MessageFile } from '@/AttachmentFiles';
 import { MessageImages } from '@/MessageImages';
+import { OutputFiles } from '@/OutputFiles';
+import { fullPath } from '@/fsStat';
 import { SubagentThread } from '@/SubagentThread';
 import { toolLabel } from '@/tools';
 import type { Message } from '@/types';
@@ -217,7 +219,7 @@ function UserLines(props: { text: string }) {
 }
 
 /** A text message with its actions (copy, edit, fork: see MessageActions); a long press on a phone opens them. */
-function MessageView(props: { message: Message; ctx: ListContext }) {
+function MessageView(props: { message: Message; ctx: ListContext; files?: string[] }) {
   const m = () => props.message;
   const [sheet, setSheet] = createSignal(false);
   const press = useLongPress(() => setSheet(true));
@@ -260,6 +262,9 @@ function MessageView(props: { message: Message; ctx: ListContext }) {
           <MessageMarkdown class={'msg assistant markdown' + (m().isError ? ' error' : '')} text={m().content ?? ''} cwd={props.ctx.cwd} />
           <ChatViewCitations message={m()} />
           <MessageImages images={m().images} />
+          <Show when={props.files?.length}>
+            <OutputFiles paths={props.files!} cwd={props.ctx.cwd} />
+          </Show>
           <MessageActions message={m()} place={place} sheet={sheet} setSheet={setSheet}>
             <SpeakButton id={m().id} text={m().content ?? ''} />
             <UsageLine usage={m().responseUsage} />
@@ -301,6 +306,32 @@ export function MessageList(props: { messages: Message[]; cwd: string; sessionId
   };
   // Items that did not change keep their object, so their rows are not rebuilt.
   let cache = new Map<string, Item>();
+  /**
+   * The files each turn wrote (its edit tools), given to the last answer of the turn: they show
+   * as cards under it. A turn ends at the person's next message.
+   */
+  const turnFiles = createMemo(() => {
+    const out = new Map<string, string[]>();
+    let files: string[] = [];
+    let last = '';
+    const end = () => {
+      if (last && files.length) out.set(last, files);
+      files = [];
+      last = '';
+    };
+    for (const m of props.messages) {
+      if (m.kind === 'text' && m.role === 'user') end();
+      else if (m.kind === 'text') last = m.id;
+      else if (isEditTool(m)) {
+        const input = (m.toolInput ?? {}) as Record<string, unknown>;
+        const p = String(input.file_path ?? input.path ?? input.notebook_path ?? '');
+        const abs = p && fullPath(p, props.cwd);
+        if (abs && !files.includes(abs)) files.push(abs);
+      }
+    }
+    end();
+    return out;
+  });
   const items = createMemo(() => {
     const next = new Map<string, Item>();
     const out = group(props.messages).map((it) => {
@@ -316,7 +347,7 @@ export function MessageList(props: { messages: Message[]; cwd: string; sessionId
     <For each={items()}>
       {(it, i) => (
         <ChatViewLazyRow keep={i() >= items().length - KEEP_LAST} timestamp={it.kind === 'work' ? it.messages[0]?.timestamp : it.message.timestamp}>
-          {it.kind === 'work' ? <WorkGroup item={it} ctx={ctx} open={open} /> : <MessageView message={it.message} ctx={ctx} />}
+          {it.kind === 'work' ? <WorkGroup item={it} ctx={ctx} open={open} /> : <MessageView message={it.message} ctx={ctx} files={turnFiles().get(it.message.id)} />}
         </ChatViewLazyRow>
       )}
     </For>
