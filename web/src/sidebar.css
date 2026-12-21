@@ -111,3 +111,18 @@ body.side-resizing iframe, body.side-resizing .xterm { pointer-events: none; }
 .ts-subagent { display: inline-flex; flex: none; color: var(--accent); animation: ts-subagent-blink 1.2s ease-in-out infinite; }
 @keyframes ts-subagent-blink { 50% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .ts-subagent { animation: none; } }
+
+/* What a row is: a session (speech bubble) or a session nested under another (arrow and smaller bubble). */
+.ts-kind { display: inline-flex; align-items: center; gap: 1px; flex: none; color: var(--text-3); }
+.ts-kind.sub { color: var(--text-3); opacity: .85; }
+.ts-kind-arrow { font-size: 11px; line-height: 1; }
+
+/* An icon the user chose for a row. */
+.row-emoji { display: inline-flex; width: 15px; justify-content: center; font-size: 13px; line-height: 1; flex: none; }
+.row-emoji.sub { font-size: 11px; width: 12px; }
+.row-icon-dialog { width: min(100%, 30rem); }
+.row-icon-group h3 { margin: 0 0 6px; font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); }
+.row-icon-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.row-icon-btn { height: 36px; font-size: 20px; border: 1px solid transparent; border-radius: 8px; background: transparent; cursor: pointer; }
+.row-icon-btn:hover { background: var(--surface-2); }
+.row-icon-btn.on { border-color: var(--accent); background: var(--surface-2); }
