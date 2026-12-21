@@ -60,14 +60,13 @@ var installURLs = map[string]string{
 
 var claudeEfforts = []string{"low", "medium", "high", "xhigh", "max"}
 
-// claudeModels: the versions only, so the picker always names the model it starts.
+// claudeModels: the versions only, so the picker always names the model it starts. They are the
+// fallback: the list comes from Claude Code's own model catalog when it has one (claudecatalog.go).
 var claudeModels = []Model{
+	{ID: "claude-opus-5-6", Label: "Opus 5.6", Efforts: claudeEfforts},
 	{ID: "claude-fable-5-2", Label: "Fable 5.2", Efforts: claudeEfforts},
-	{ID: "claude-opus-5-5", Label: "Opus 5.5", Efforts: claudeEfforts},
-	{ID: "claude-opus-5-5[1m]", Label: "Opus 5.5 · 1M", Efforts: claudeEfforts},
-	{ID: "claude-sonnet-5-5", Label: "Sonnet 5.5", Efforts: claudeEfforts},
-	{ID: "claude-sonnet-5-5[1m]", Label: "Sonnet 5.5 · 1M", Efforts: claudeEfforts},
-	{ID: "claude-haiku-5-5", Label: "Haiku 5.5", Efforts: []string{}},
+	{ID: "claude-sonnet-5-6", Label: "Sonnet 5.6", Efforts: claudeEfforts},
+	{ID: "claude-haiku-5-5", Label: "Haiku 5.5", Efforts: claudeEfforts},
 }
 
 // npm packages the CLIs are published as, for the latest version.
@@ -77,6 +76,9 @@ var packages = map[string]string{"claude": "@anthropic-ai/claude-code", "codex":
 type Service struct {
 	// CodexHome is where Codex keeps models_cache.json and config.toml.
 	CodexHome string
+	// ClaudeAccounts is the folder of GodCLI's Claude accounts (one CLAUDE_CONFIG_DIR each), where
+	// Claude Code keeps its model catalog; ~/.claude is looked at too.
+	ClaudeAccounts string
 	lookPath  func(string) (string, error)
 	client    *http.Client
 
@@ -132,7 +134,8 @@ func (s *Service) agent(ctx context.Context, provider string) Agent {
 	a.UpdateAvailable = !a.PerTurn && a.Installed && a.Latest != "" && newer(a.Latest, a.Version)
 	switch provider {
 	case "claude":
-		a.Models, a.DefaultModel = claudeModels, s.claudeDefault()
+		models := s.claudeModels()
+		a.Models, a.DefaultModel = models, s.claudeDefault(models)
 	case "codex":
 		a.Models, a.DefaultModel = s.codexModels()
 	case "cursor":
@@ -310,13 +313,27 @@ func hasModel(ms []Model, id string) bool {
 	return false
 }
 
-// claudeAliases are the names Claude Code's settings may use, as the versions listed.
-var claudeAliases = map[string]string{"fable": "claude-fable-5-2", "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5"}
+// claudeAliases are the names Claude Code's settings may use: a family, read as its newest
+// model in the list (the first of that family).
+var claudeAliases = map[string]bool{"fable": true, "opus": true, "sonnet": true, "haiku": true}
 
-// claudeDefault is the model of ~/.claude/settings.json as a listed version ("opus[1m]" is
-// Opus 5.5 · 1M), else Opus 5.5.
-func (s *Service) claudeDefault() string {
-	def := "claude-opus-5-5"
+// familyModel is the first model of a family in the list ("" when none).
+func familyModel(models []Model, family string) string {
+	for _, m := range models {
+		if strings.HasPrefix(m.ID, "claude-"+family+"-") {
+			return m.ID
+		}
+	}
+	return ""
+}
+
+// claudeDefault is the model of ~/.claude/settings.json as a listed version ("opus" is the newest
+// Opus listed), else the newest Opus, else the first model.
+func (s *Service) claudeDefault(models []Model) string {
+	def := familyModel(models, "opus")
+	if def == "" && len(models) > 0 {
+		def = models[0].ID
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return def
@@ -332,13 +349,13 @@ func (s *Service) claudeDefault() string {
 		return def
 	}
 	name, oneM := strings.CutSuffix(strings.ToLower(strings.TrimSpace(st.Model)), "[1m]")
-	if v := claudeAliases[name]; v != "" {
-		name = v
+	if claudeAliases[name] {
+		name = familyModel(models, name)
 	}
-	if oneM {
+	if oneM && hasModel(models, name+"[1m]") {
 		name += "[1m]"
 	}
-	if hasModel(claudeModels, name) {
+	if hasModel(models, name) {
 		return name
 	}
 	return def
