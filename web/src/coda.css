@@ -42,6 +42,7 @@ button.coda-session-name:hover { text-decoration: underline; color: var(--accent
 
 /* The "Coda" button in the session header, with the count of waiting items. */
 .coda-toggle { flex: none; }
+.saving-toggle { flex: none; padding: 0 6px; }
 @media (max-width: 899px) {
   .coda-toggle { padding: 0 4px; gap: 2px; }
   .coda-toggle .coda-label { display: none; }

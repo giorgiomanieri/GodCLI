@@ -1,6 +1,7 @@
 package server
 
 import (
+	"log/slog"
 	"net/http"
 
 	"github.com/giorgiomanieri/godcli/internal/breakdown"
@@ -12,6 +13,14 @@ import (
 func registerAgentSaving(mux *http.ServeMux, a *authRoutes, d Deps) {
 	if d.DataDir != "" {
 		dir := d.DataDir
+		// On by default: it is downloaded at the first start, in the background.
+		if d.Ctx != nil {
+			go func() {
+				if err := rtk.Prepare(d.Ctx, dir); err != nil {
+					slog.Warn("rtk not downloaded", "err", err)
+				}
+			}()
+		}
 		state := func(r *http.Request) map[string]any {
 			out := map[string]any{"enabled": rtk.Enabled(dir), "installed": rtk.Installed(dir), "version": rtk.Version}
 			if rtk.Installed(dir) {

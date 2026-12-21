@@ -36,16 +36,16 @@ const (
 	zipSHA  = "21b784caca5ade58b7db59ef91cd57d6ba453fe16f4416d47351526b0f65ae37"
 )
 
-// FlagFile, in GodCLI's data folder, turns it on while it exists.
-const FlagFile = "rtk-on"
+// OffFile, in GodCLI's data folder, turns it off while it exists: rtk is on by default.
+const OffFile = "rtk-off"
 
 // Exe is where rtk is kept.
 func Exe(dataDir string) string { return filepath.Join(dataDir, "tools", "rtk", "rtk.exe") }
 
-// Enabled reports whether the user turned it on.
+// Enabled reports whether rtk is on: always, unless the user turned it off.
 func Enabled(dataDir string) bool {
-	_, err := os.Stat(filepath.Join(dataDir, FlagFile))
-	return err == nil
+	_, err := os.Stat(filepath.Join(dataDir, OffFile))
+	return errors.Is(err, os.ErrNotExist)
 }
 
 // Installed reports whether rtk is there.
@@ -56,19 +56,28 @@ func Installed(dataDir string) bool {
 
 // SetEnabled turns it on (downloading rtk first when missing) or off.
 func SetEnabled(ctx context.Context, dataDir string, on bool) error {
-	flag := filepath.Join(dataDir, FlagFile)
+	off := filepath.Join(dataDir, OffFile)
 	if !on {
-		if err := os.Remove(flag); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-		return nil
+		return os.WriteFile(off, []byte("off\n"), 0o600)
 	}
 	if !Installed(dataDir) {
 		if err := Install(ctx, dataDir, zipURL, zipSHA); err != nil {
 			return err
 		}
 	}
-	return os.WriteFile(flag, []byte("on\n"), 0o600)
+	if err := os.Remove(off); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// Prepare downloads rtk when it is on and not there yet, so that the sessions started
+// afterwards use it without anyone turning it on. Until then the hook does nothing.
+func Prepare(ctx context.Context, dataDir string) error {
+	if dataDir == "" || !Enabled(dataDir) || Installed(dataDir) {
+		return nil
+	}
+	return Install(ctx, dataDir, zipURL, zipSHA)
 }
 
 // Install downloads the release, checks its checksum and keeps rtk.exe.
