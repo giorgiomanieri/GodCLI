@@ -451,15 +451,27 @@ func (m *mcpRoutes) openSession(ctx context.Context, c mcpCaller, args json.RawM
 		from += " (" + c.provider + " " + c.sessionID + ")"
 	}
 	req.Text = "[Message from " + from + ", not typed by the user]\n" + msg
+	// A new session started by a session of GodCLI is filed under it, as create_nested_session does,
+	// so the sidebar shows where it came from; past the nesting limits it starts on its own.
+	depth, nest := 0, false
+	if a.SessionID == "" && c.known {
+		depth, nest = m.nestDepth(ctx, c)
+		if nest {
+			req.OnStarted = func(id string) { _ = m.recordNested(context.Background(), a.Provider, id, c, depth, "") }
+		}
+	}
 	id, term, err := m.chat.Send(ctx, req)
 	if errors.Is(err, chat.ErrStarting) {
 		return map[string]any{"provider": a.Provider, "sessionId": id, "new": a.SessionID == "", "wasOpen": state != "",
-			"starting": true, "terminalId": term, "note": startingNote}, nil
+			"starting": true, "terminalId": term, "note": startingNote, "nested": nest}, nil
 	}
 	if err != nil {
 		return nil, sendError(err)
 	}
-	return map[string]any{"provider": a.Provider, "sessionId": id, "new": a.SessionID == "", "wasOpen": state != ""}, nil
+	if nest && id != "" {
+		_ = m.recordNested(ctx, a.Provider, id, c, depth, "")
+	}
+	return map[string]any{"provider": a.Provider, "sessionId": id, "new": a.SessionID == "", "wasOpen": state != "", "nested": nest}, nil
 }
 
 func (m *mcpRoutes) createNested(ctx context.Context, c mcpCaller, args json.RawMessage) (any, *mcpError) {
@@ -545,6 +557,25 @@ func (m *mcpRoutes) createNested(ctx context.Context, c mcpCaller, args json.Raw
 	}
 	return map[string]any{"provider": a.Provider, "sessionId": id, "project": folder, "depth": depth,
 		"parent": parent}, nil
+}
+
+// nestDepth is the depth a session the caller creates would have, and whether it may nest there
+// (within mcpMaxDepth and mcpMaxChildren).
+func (m *mcpRoutes) nestDepth(ctx context.Context, c mcpCaller) (int, bool) {
+	var parentDepth int
+	err := m.db.QueryRowContext(ctx, "SELECT depth FROM more_nested_sessions WHERE provider = ? AND session_id = ?", c.provider, c.sessionID).Scan(&parentDepth)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return 0, false
+	}
+	depth := parentDepth + 1
+	if depth > mcpMaxDepth {
+		return depth, false
+	}
+	var children int
+	if m.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM more_nested_sessions WHERE parent_provider = ? AND parent_session_id = ?", c.provider, c.sessionID).Scan(&children) != nil || children >= mcpMaxChildren {
+		return depth, false
+	}
+	return depth, true
 }
 
 // recordNested files a nested session under its creator, with the title it was given.
