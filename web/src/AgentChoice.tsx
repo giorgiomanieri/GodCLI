@@ -1,5 +1,6 @@
 import { createEffect, createMemo, createResource, createSignal, For, on, onMount, Show } from 'solid-js';
 
+import { CloudMark } from '@/CloudMark';
 import { agentFor, installed, loadAgents } from '@/agents';
 import { loadProjects, projects } from '@/catalog';
 import { openAgents } from '@/dialogs';
@@ -151,7 +152,10 @@ function FolderStep(props: { tabKey: string; active: boolean }) {
                 <button type="button" class="np-card" classList={{ last: p.path === last, first: i() === 0 && !!query().trim() }} onClick={() => use(p.path)} title={p.path}>
                   <Icon name="folder" size={18} />
                   <span class="np-card-text">
-                    <strong>{p.name}</strong>
+                    <strong>
+                      {p.name}
+                      <CloudMark path={p.path} />
+                    </strong>
                     <small class="mono">{p.path}</small>
                     <small>{p.path === last ? t('np.last') : p.lastActivity ? ago(p.lastActivity) : ''}</small>
                   </span>
