@@ -23,9 +23,10 @@
 
 .usage-card { display: grid; gap: var(--s4); padding: var(--s4); border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); min-width: 0; container-type: inline-size; }
 .usage-card-body, .usage-card-main { display: grid; gap: var(--s4); min-width: 0; align-content: start; }
-/* Wide card: the models in a column beside the limits and the history. */
-@container (min-width: 760px) {
-  .usage-card-body { grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); align-items: start; gap: var(--s5, 24px); }
+/* The models in a column beside the limits and the history, except on a card as narrow as a phone's.
+   The width is in CSS pixels: a window scaled to 125% or 150% by Windows has fewer than it seems. */
+@container (min-width: 520px) {
+  .usage-card-body { grid-template-columns: minmax(0, 1.4fr) minmax(200px, 1fr); align-items: start; gap: var(--s5, 24px); }
   .usage-card-models { padding-left: var(--s4); border-left: 1px solid var(--border); }
 }
 .usage-card-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
