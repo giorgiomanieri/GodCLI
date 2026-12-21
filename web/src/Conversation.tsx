@@ -345,7 +345,7 @@ export function Conversation(props: {
               </p>
             </div>
           </Show>
-          <MessageList messages={c.messages()} cwd={props.session.cwd} sessionId={props.session.id || undefined} onOpenSubagent={props.onOpenSubagent} />
+          <MessageList messages={c.messages()} answered={c.answered()} cwd={props.session.cwd} sessionId={props.session.id || undefined} onOpenSubagent={props.onOpenSubagent} />
           <For each={c.pending()}>
             {(m) => (
               <>

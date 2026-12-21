@@ -79,7 +79,7 @@ func New(d Deps) http.Handler {
 	}
 	(&desktopRoutes{auth: a, svc: d.Desktop}).register(mux)
 	if d.Chat != nil {
-		(&chatRoutes{auth: a, svc: d.Chat}).register(mux)
+		(&chatRoutes{auth: a, svc: d.Chat, db: d.DB}).register(mux)
 	}
 	if d.Terminals != nil {
 		(&terminalRoutes{auth: a, mgr: d.Terminals, chat: d.Chat}).register(mux)

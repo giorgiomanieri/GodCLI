@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"crypto/subtle"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
@@ -19,6 +20,7 @@ import (
 type chatRoutes struct {
 	auth *authRoutes
 	svc  *chat.Service
+	db   *sql.DB // where answered questions are kept (nil: not kept)
 }
 
 func (c *chatRoutes) register(mux *http.ServeMux) {
@@ -26,6 +28,7 @@ func (c *chatRoutes) register(mux *http.ServeMux) {
 	mux.Handle("POST /api/chat/interrupt", c.auth.RequireUser(http.HandlerFunc(c.interrupt)))
 	mux.Handle("GET /api/chat/permissions", c.auth.RequireUser(http.HandlerFunc(c.permissions)))
 	mux.Handle("POST /api/chat/permissions/{id}", c.auth.RequireUser(http.HandlerFunc(c.answer)))
+	mux.Handle("GET /api/sessions/{provider}/{id}/questions", c.auth.RequireUser(http.HandlerFunc(c.answeredQuestions)))
 	mux.Handle("POST /api/chat/questions/{id}", c.auth.RequireUser(http.HandlerFunc(c.answerQuestion)))
 	mux.Handle("POST /api/chat/clear", c.auth.RequireUser(http.HandlerFunc(c.clear)))
 	mux.Handle("POST /api/chat/switch", c.auth.RequireUser(http.HandlerFunc(c.switchAgent)))
@@ -190,7 +193,9 @@ func (c *chatRoutes) answer(w http.ResponseWriter, r *http.Request) {
 	} else if d.Message == "" {
 		d.Message = "Negato dall'utente da GodCLI"
 	}
-	c.svc.Permissions.Answer(id, d)
+	if _, ok := c.svc.Permissions.Answer(id, d); ok && body.Allow {
+		saveAnswered(r.Context(), c.db, req, body.UpdatedInput)
+	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
