@@ -194,6 +194,7 @@ func (s *Service) Send(ctx context.Context, r SendRequest) (string, string, erro
 func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (string, string, error) {
 	provider, sessionID := r.Provider, r.SessionID
 	if sessionID != "" {
+		s.rehome(ctx, provider, sessionID)
 		s.mu.Lock()
 		k := key{provider, sessionID}
 		l := s.running[k]
