@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, Index, on, onCleanup, onMount, Show } from 'solid-js';
 
 import { attachTarget } from '@/attachments';
 import { quoteInto } from '@/chatTools';
@@ -498,34 +498,34 @@ export function Annotator(props: { kind: 'pdf' | 'image'; src: string; label: st
           </header>
           <Show when={notes().length} fallback={<p class="muted ann-empty">{props.kind === 'pdf' ? t('ann.emptyPdf') : t('ann.emptyImage')}</p>}>
             <ol class="ann-list">
-              <For each={notes()}>
+              <Index each={notes()}>
                 {(n) => (
-                  <li classList={{ on: focused() === n.id }}>
+                  <li classList={{ on: focused() === n().id }}>
                     <div class="ann-item-head">
-                      <button type="button" class="ann-where" onClick={() => reveal(n)}>
-                        {n.kind === 'general' ? t('ann.msgGeneral') : n.page ? t('ann.msgPage', { page: n.page }) : t('ann.msgImage')} ·{' '}
-                        {n.kind === 'text' ? t('ann.kindText') : n.kind === 'box' ? t('ann.kindBox') : t('ann.kindGeneral')}
+                      <button type="button" class="ann-where" onClick={() => reveal(n())}>
+                        {n().kind === 'general' ? t('ann.msgGeneral') : n().page ? t('ann.msgPage', { page: n().page }) : t('ann.msgImage')} ·{' '}
+                        {n().kind === 'text' ? t('ann.kindText') : n().kind === 'box' ? t('ann.kindBox') : t('ann.kindGeneral')}
                       </button>
                       <span class="grow" />
-                      <button type="button" class="icon-btn sm" aria-label={t('ann.remove')} title={t('ann.remove')} onClick={() => remove(n.id)}>
+                      <button type="button" class="icon-btn sm" aria-label={t('ann.remove')} title={t('ann.remove')} onClick={() => remove(n().id)}>
                         <Icon name="trash" size={13} />
                       </button>
                     </div>
-                    <Show when={n.quote}>
-                      <blockquote class="ann-quote">{n.quote}</blockquote>
+                    <Show when={n().quote}>
+                      <blockquote class="ann-quote">{n().quote}</blockquote>
                     </Show>
                     <textarea
-                      id={'ann-note-' + n.id}
+                      id={'ann-note-' + n().id}
                       class="input ann-text"
                       rows={2}
                       placeholder={t('ann.placeholder')}
-                      value={n.text}
-                      onFocus={() => setFocused(n.id)}
-                      onInput={(e) => update(n.id, e.currentTarget.value)}
+                      value={n().text}
+                      onFocus={() => setFocused(n().id)}
+                      onInput={(e) => update(n().id, e.currentTarget.value)}
                     />
                   </li>
                 )}
-              </For>
+              </Index>
             </ol>
           </Show>
           <footer class="ann-foot">

@@ -326,6 +326,9 @@ function ProviderUsage(props: { r: Report }) {
           <span class="usage-signed-out">{t('usage.notSigned')}</span>
         </Show>
       </header>
+      {/* Limits and history at the left, the models beside them when the card is wide enough. */}
+      <div class="usage-card-body">
+      <div class="usage-card-main">
       <div class="usage-block">
         <h4>{t('usage.limits')}</h4>
         <LimitsNotice provider={p()} l={l()} />
@@ -368,8 +371,9 @@ function ProviderUsage(props: { r: Report }) {
           <DailyChart h={h()} />
         </Show>
       </details>
+      </div>
       <Show when={h().models.length}>
-        <div class="usage-block">
+        <div class="usage-block usage-card-models">
           <h4>{t('usage.models')}</h4>
           <ul class="usage-models">
             <For each={h().models}>
@@ -392,6 +396,7 @@ function ProviderUsage(props: { r: Report }) {
           </ul>
         </div>
       </Show>
+      </div>
     </section>
   );
 }

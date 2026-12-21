@@ -756,7 +756,7 @@ textarea.input { resize: vertical; line-height: 1.45; }
 /* The chat keeps its bottom itself (Conversation): the browser's scroll anchoring would pull the other way. */
 .scroller { overflow-anchor: none; }
 .usage-pane { height: 100%; overflow-y: auto; padding: var(--s4, 16px); }
-.usage-pane > * { max-width: 880px; margin-inline: auto; }
+.usage-pane > * { max-width: 1400px; margin-inline: auto; }
 .subagent-done { margin-top: var(--s3); }
 .subagent-done > summary { cursor: pointer; padding: 4px 2px; color: var(--text-2); font-size: var(--fs-sm); font-weight: 600; }
 .subagent-done[open] > summary { margin-bottom: var(--s2); }
