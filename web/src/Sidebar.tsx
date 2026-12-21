@@ -93,7 +93,7 @@ const LIMIT = 8;
 type Row = { project: Project; matches?: Session[]; worktrees: string[]; only?: (s: Session) => boolean };
 
 /** Indent of one nesting level, in pixels. */
-const NEST_STEP = 14;
+const NEST_STEP = 18;
 
 /**
  * One session: a click opens it (Ctrl/Cmd+click and Shift+click select instead), the star
@@ -170,7 +170,7 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
       <div
         class="sess-row"
         classList={{ waiting: sessionStatus(s()) === 'waiting', selected: isSelected(s()), nested: depth() > 0, 'drop-over': over(), dragged: dragging() === key() }}
-        style={{ '--depth': depth(), '--indent': depth() * NEST_STEP + 'px' }}
+        style={{ '--depth': depth(), '--nest-step': NEST_STEP + 'px', '--indent': depth() * NEST_STEP + 'px' }}
         data-sess-key={key()}
         ref={menu.pop.root}
         onContextMenu={menu.atPointer}
@@ -237,11 +237,7 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
             <span class="dot-slot">
               <StatusDot status={sessionStatus(s())} />
             </span>
-            {/* A session shows a speech bubble; one nested under another, an arrow before a smaller one. */}
             <span class="ts-kind" classList={{ sub: depth() > 0 }} aria-hidden="true">
-              <Show when={depth() > 0}>
-                <span class="ts-kind-arrow">↳</span>
-              </Show>
               <Show when={rowIcon(sessionIconKey(s().provider, s().id))} fallback={<Icon name="chat" size={depth() > 0 ? 11 : 13} />}>
                 {(ic) => <span class="row-emoji" classList={{ sub: depth() > 0 }}>{ic()}</span>}
               </Show>

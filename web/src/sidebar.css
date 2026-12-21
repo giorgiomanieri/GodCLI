@@ -19,36 +19,30 @@ body.side-resizing iframe, body.side-resizing .xterm { pointer-events: none; }
 .fav-btn:hover { color: var(--warning); }
 .fav-btn.on { color: var(--warning); }
 .icon.star-on { fill: currentColor; }
-.sess-row .sess-fav { position: absolute; right: 30px; top: 50%; margin-top: -12px; opacity: 0; background: var(--surface-3); }
-.sess-row:hover .sess-fav, .sess-row:focus-within .sess-fav, .sess-row .sess-fav.on { opacity: 1; }
-.sess-row .sess-fav.on { background: transparent; }
-.sess-row:hover .sess-fav.on, .sess-row:focus-within .sess-fav.on { background: var(--surface-3); }
-.sess-row.fav .tree-session { padding-right: 30px; }
-/* A favourite's star rests where the "⋯" button shows on hover, and moves left of it then. */
-.sess-row.fav .sess-fav { right: 2px; }
-.sess-row.fav:hover .sess-fav, .sess-row.fav:focus-within .sess-fav { right: 30px; }
 .tree-row .proj-fav { opacity: 0; }
 .tree-row:hover .proj-fav, .tree-row:focus-within .proj-fav, .proj-fav.on { opacity: 1; }
-@media (max-width: 899px) {
-  /* The "⋯" button is always shown here: the star of a favourite sits left of it. */
-  .sess-row.fav .sess-fav { right: 30px; }
-  .sess-row .tree-session { padding-right: 30px; }
-  .sess-row.fav .tree-session { padding-right: 58px; }
-}
-@media (hover: none) {
-  .sess-row .sess-fav:not(.on) { display: none; }
-  .tree-row .proj-fav:not(.on) { display: none; }
-}
+@media (hover: none) { .tree-row .proj-fav { opacity: 1; } }
 
 /* Nested sessions: indented under their parent, with a chevron to fold them. */
-.sess-row .tree-session { padding-left: calc(30px + var(--indent, 0px)); }
-.nest-toggle { position: absolute; left: calc(10px + var(--indent, 0px)); top: 50%; z-index: 1; display: grid; place-items: center; width: 18px; height: 18px; margin-top: -9px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-3); }
+.sess-row .tree-session { padding-left: calc(36px + var(--indent, 0px)); padding-right: 56px; gap: 6px; }
+.nest-toggle { position: absolute; left: calc(2px + var(--indent, 0px)); top: 50%; z-index: 1; display: grid; place-items: center; width: 32px; height: 32px; margin-top: -16px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-3); }
 .nest-toggle:hover { background: var(--surface-2); color: var(--text); }
 .nest-toggle .icon { transition: transform .15s; }
 .nest-toggle[aria-expanded="true"] .icon { transform: rotate(90deg); }
-.sess-row.nested::before { content: ""; position: absolute; top: 4px; bottom: 4px; left: calc(19px + var(--indent, 0px) - 14px); width: 1px; background: var(--border-strong); }
+/* Draw one continuous guide for each ancestor, including across deeper rows. */
+.sess-row.nested::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 0 auto 0 18px;
+  width: var(--indent);
+  background: repeating-linear-gradient(to right, var(--border-strong) 0 1px, transparent 1px var(--nest-step));
+}
+.tree :is(.tree-head, .tree-session, .icon-btn, .nest-toggle):focus-visible { outline-offset: -2px; }
+.tree-row:focus-within .row-action { opacity: 1; }
+.sess-row .dot-slot { flex: none; }
 .nest-count { flex: none; min-width: 18px; padding: 0 5px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text-3); font-size: var(--fs-xs); text-align: center; font-variant-numeric: tabular-nums; }
-.wt-badge { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 5px; border-radius: var(--r-sm); border: 1px solid var(--border); color: var(--text-3); font-size: var(--fs-xs); }
+.wt-badge { flex: 0 1 auto; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 5px; border-radius: var(--r-sm); border: 1px solid var(--border); color: var(--text-3); font-size: var(--fs-xs); }
 .sess-row.drop-over, .tree-row.drop-over { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 .sess-row.dragged { opacity: .5; }
 
@@ -74,26 +68,21 @@ body.side-resizing iframe, body.side-resizing .xterm { pointer-events: none; }
 .sess-row.selected .tree-session.active { background: var(--accent-soft); }
 .bulk-list { margin: 0; padding-left: 1.2em; display: grid; gap: 2px; font-size: var(--fs-sm); color: var(--text-2); max-height: 12rem; overflow-y: auto; }
 
-/* Status dots: waiting for an answer (red, and the whole row blinks), working (orange, pulsing), free (green) */
+/* Stable shapes distinguish waiting, working and idle. */
 .status-dot { flex: 0 0 8px; align-self: center; box-sizing: border-box; width: 8px; height: 8px; min-width: 8px; max-width: 8px; min-height: 8px; max-height: 8px; aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; line-height: 0; }
-.status-dot.waiting { background: var(--danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 25%, transparent); }
-.status-dot.working { background: var(--claude-orange, #e8833a); animation: dot-blink 1s ease-in-out infinite; }
-@keyframes dot-blink { 50% { opacity: .15; } }
-/* The blink says the session works: it stays even when animations are reduced (styles.css turns them all off). */
-@media (prefers-reduced-motion: reduce) { .status-dot.working { animation-duration: 1.6s !important; animation-iteration-count: infinite !important; } }
-.sess-row.waiting .tree-session { animation: row-blink 1.4s ease-in-out infinite; }
-@keyframes row-blink { 50% { background: color-mix(in srgb, var(--danger) 22%, transparent); } }
-@media (prefers-reduced-motion: reduce) { .sess-row.waiting .tree-session { animation: none; background: color-mix(in srgb, var(--danger) 16%, transparent); } }
-.status-dot.idle { background: var(--success); }
+.status-dot.waiting { background: var(--danger); border-radius: 2px; transform: rotate(45deg); }
+.status-dot.working { background: var(--warning); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warning) 18%, transparent); }
+.sess-row.waiting:not(.selected) .tree-session:not(.active):not(:hover) { background: color-mix(in srgb, var(--danger) 9%, transparent); }
+.status-dot.idle { border: 2px solid var(--success); }
 .tree-head .status-dot.proj { margin: 0 2px 0 4px; }
 
 /* Tabs All / Favourites / Running */
 .side-filters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; border-radius: var(--r); background: var(--surface-2, var(--surface)); border: 1px solid var(--border); }
-.side-filter { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; height: 26px; padding: 0 6px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-3); font-size: var(--fs-sm); }
+.side-filter { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; height: 26px; padding: 0 5px; border: 1px solid transparent; border-radius: var(--r-sm); background: none; color: var(--text-3); font-size: var(--fs-sm); }
 .side-filter:hover { color: var(--text); }
-.side-filter[aria-pressed="true"] { background: var(--surface-3); color: var(--text); font-weight: 600; }
+.side-filter[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-soft-text); font-weight: 600; }
 .side-filter-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.side-filter-count { flex: none; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--success); }
+.side-filter-count { flex: none; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--accent); }
 @media (max-width: 899px) { .side-filter { height: 36px; } }
 
 /* "Projects" with the sort menu */
@@ -107,15 +96,9 @@ body.side-resizing iframe, body.side-resizing .xterm { pointer-events: none; }
 .tree-head .chev-hit { display: inline-flex; align-items: center; justify-content: center; margin: -6px -2px -6px -6px; padding: 6px 2px 6px 6px; border-radius: var(--r-sm, 6px); cursor: pointer; }
 .tree-head .chev-hit:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
 
-/* A session with a subagent at work: its mark blinks. */
-.ts-subagent { display: inline-flex; flex: none; color: var(--accent); animation: ts-subagent-blink 1.2s ease-in-out infinite; }
-@keyframes ts-subagent-blink { 50% { opacity: .25; } }
-@media (prefers-reduced-motion: reduce) { .ts-subagent { animation: none; } }
-
-/* What a row is: a session (speech bubble) or a session nested under another (arrow and smaller bubble). */
+.ts-subagent { display: inline-flex; flex: none; color: var(--accent); }
 .ts-kind { display: inline-flex; align-items: center; gap: 1px; flex: none; color: var(--text-3); }
-.ts-kind.sub { color: var(--text-3); opacity: .85; }
-.ts-kind-arrow { font-size: 11px; line-height: 1; }
+.ts-kind.sub { color: var(--text-2); }
 
 /* An icon the user chose for a row. */
 .row-emoji { display: inline-flex; width: 15px; justify-content: center; font-size: 13px; line-height: 1; flex: none; }

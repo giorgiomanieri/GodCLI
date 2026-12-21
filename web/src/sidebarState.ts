@@ -359,7 +359,7 @@ export function setSidebarWidth(w: number | undefined, save = true) {
 }
 
 /** The width the sidebar has now, in pixels. */
-export const currentWidth = (el?: Element | null) => width() ?? Math.round(el?.getBoundingClientRect().width ?? 280);
+export const currentWidth = (el?: Element | null) => width() ?? Math.round(el?.getBoundingClientRect().width ?? 320);
 
 if (typeof window !== 'undefined') {
   apply();
