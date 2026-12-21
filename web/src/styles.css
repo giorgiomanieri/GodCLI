@@ -1069,3 +1069,38 @@ mark { padding: 0 1px; border-radius: 2px; background: color-mix(in srgb, var(--
 /* A new conversation whose agent is still to be chosen. */
 .agent-choice { overflow: auto; padding: var(--s5) var(--s4); }
 .agent-choice .new-hero { margin-top: 4vh; margin-bottom: var(--s3); }
+
+/* The "new session" page: folder, then agent. */
+.agent-choice .home-inner { max-width: 56rem; margin: 0 auto; }
+.np-steps { display: flex; gap: var(--s3); justify-content: center; list-style: none; padding: 0; margin: 0 0 var(--s2); font-size: var(--fs-xs); color: var(--text-3); }
+.np-steps li.on { color: var(--text); font-weight: 600; }
+.np-steps li.done { color: var(--text-2); }
+.np-tools { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin: var(--s3) 0; }
+.np-search { display: flex; align-items: center; gap: 6px; flex: 1 1 14rem; min-width: 0; padding: 0 10px; height: 34px; border: 1px solid var(--border-strong); border-radius: var(--r-md); background: var(--surface); color: var(--text-3); }
+.np-search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); outline: none; }
+.np-search:focus-within { border-color: var(--accent, var(--claude)); }
+.np-section { margin: var(--s4) 0 var(--s2); font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); }
+.np-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--s2); }
+.np-grid.small { grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); }
+.np-card { display: flex; align-items: flex-start; gap: var(--s2); padding: var(--s3); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); text-align: left; color: var(--text-2); min-width: 0; transition: border-color .12s, box-shadow .12s; }
+.np-card:hover, .np-card:focus-visible { border-color: var(--border-strong); box-shadow: var(--shadow-sm); color: var(--text); }
+.np-card.last, .np-card.first { border-color: var(--claude); box-shadow: 0 0 0 1px var(--claude-soft); }
+.np-card-text { display: grid; gap: 2px; min-width: 0; }
+.np-card-text strong { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-card-text small { color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); }
+.np-hint { font-size: var(--fs-xs); margin: var(--s2) 0 0; }
+.np-branch { display: inline-flex; align-items: center; gap: 3px; margin-left: var(--s2); padding: 1px 6px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); font-size: var(--fs-xs); font-family: inherit; }
+.np-browser-head { display: grid; gap: var(--s2); }
+.np-browser-head .link-btn { justify-self: start; }
+.np-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; font-size: var(--fs-sm); }
+.np-crumb { padding: 2px 6px; border-radius: var(--r-sm); background: none; border: 0; color: var(--text-2); }
+.np-crumb:hover { background: var(--surface-2); color: var(--text); }
+.np-crumb[aria-current="page"] { color: var(--text); font-weight: 600; }
+.np-crumb-sep { color: var(--text-3); }
+.np-new { display: flex; gap: var(--s2); margin-bottom: var(--s3); }
+.np-new input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--r-md); background: var(--surface); color: var(--text); }
+.np-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; max-height: 55vh; overflow-y: auto; }
+.np-row { display: flex; align-items: center; gap: var(--s2); width: 100%; padding: 8px 12px; border: 0; border-bottom: 1px solid var(--border); background: var(--surface); color: var(--text); text-align: left; }
+.np-list li:last-child .np-row { border-bottom: 0; }
+.np-row:hover, .np-row:focus-visible { background: var(--surface-2); }
+.np-row-chev { transform: rotate(-90deg); color: var(--text-3); }

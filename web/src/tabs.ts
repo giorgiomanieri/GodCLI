@@ -8,7 +8,7 @@ export type View = 'chat' | 'terminal';
 /** A handoff written for the next agent, sent with the first message of the tab's new conversation. */
 export type Handoff = { id: string; text: string; fromProvider: Provider; fromSessionId: string };
 /** One open conversation. The key stays when the session id changes (new session, /clear, agent switch). */
-export type Tab = { key: string; session: Session; view: View; handoff?: Handoff; launch?: ModelChoice; choose?: boolean };
+export type Tab = { key: string; session: Session; view: View; handoff?: Handoff; launch?: ModelChoice; choose?: boolean; preset?: Provider };
 export type TabStatus = 'idle' | 'working' | 'waiting';
 
 const STORE_KEY = 'godcli.tabs';
@@ -88,14 +88,15 @@ export function openSession(s: Session): string {
  * Shows a new conversation for a folder whose agent is still to be chosen (the chat page
  * shows a card per agent), reusing one already open. provider is only a placeholder.
  */
-export function openChooser(cwd: string, provider: Provider): string {
+export function openChooser(cwd: string, provider: Provider, preset?: Provider): string {
   const found = tabs().find((t) => t.choose && !t.session.id && t.session.cwd === cwd);
   if (found) {
     focusTab(found.key);
+    updateTab(found.key, { preset });
     return found.key;
   }
   const key = addTab({ provider, id: '', title: '', cwd, model: '', firstTimestamp: '', lastActivity: '' });
-  updateTab(key, { choose: true });
+  updateTab(key, { choose: true, preset });
   return key;
 }
 

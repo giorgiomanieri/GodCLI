@@ -88,6 +88,14 @@ func (s *Service) Info() Info {
 		StartWithWindows: s.StartWithWindows()}
 }
 
+// PickFolder shows the system's "choose a folder" window, opened at start; "" when cancelled.
+func (s *Service) PickFolder(start string) (string, error) {
+	if !s.available {
+		return "", ErrUnavailable
+	}
+	return pickFolder(start)
+}
+
 // Reveal shows a file or folder in Explorer, selected and never opened.
 func (s *Service) Reveal(path string) error {
 	if !s.available {

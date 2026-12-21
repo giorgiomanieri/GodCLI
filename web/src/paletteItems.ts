@@ -5,7 +5,7 @@ import { fuzzy } from '@/fuzzy';
 import type { IconName } from '@/icons';
 import { canClear, openDialog, openAgents, openArchived, openRemote, openSettings, requestClear } from '@/dialogs';
 import { archiveSession, liveSession, pinSession, requestRename } from '@/sessionActions';
-import { controls, goHome, logout, openPalette, session, setHelp, startNew, toggleSidebar, toggleView, view } from '@/store';
+import { controls, goHome, logout, openPalette, session, setHelp, startChoosing, startNew, toggleSidebar, toggleView, view } from '@/store';
 import { activeKey, closeTab, tabs } from '@/tabs';
 import { openWorktrees } from '@/worktreesApi';
 import { PROVIDERS, providerLabel, type Project, type Provider, type Session } from '@/types';
@@ -32,7 +32,7 @@ export function actionItems(): PaletteItem[] {
   const s = session();
   const act = t('palette.actions');
   const items: PaletteItem[] = [
-    { id: 'a:new', section: act, label: t('palette.newEllipsis'), detail: t('palette.newDetail'), icon: 'plus', shortcut: 'Ctrl+N', run: () => openPalette({ mode: 'new' }) },
+    { id: 'a:new', section: act, label: t('palette.newEllipsis'), detail: t('palette.newDetail'), icon: 'plus', shortcut: 'Ctrl+N', run: () => startChoosing() },
   ];
   if (s) {
     for (const p of PROVIDERS)

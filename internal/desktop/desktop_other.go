@@ -27,3 +27,5 @@ func (s *Service) RefreshEntry() {}
 func Uninstall(string) error { return errUnsupported }
 
 func reveal(string) error { return ErrUnavailable }
+
+func pickFolder(string) (string, error) { return "", ErrUnavailable }
