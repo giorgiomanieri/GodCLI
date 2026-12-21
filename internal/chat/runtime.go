@@ -213,6 +213,9 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 				if sw != "" {
 					s.switchEffort(l, sw)
 				}
+				if provider == "claude" {
+					go s.watchAccountQuestion(k, l.terminalID, l.cwd)
+				}
 				return sessionID, l.terminalID, s.paste(l.terminalID, text)
 			}
 			if sw != "" {
@@ -382,8 +385,11 @@ func (s *Service) markReady(k key) {
 	l.ready = true
 	queue := l.queue
 	l.queue = nil
-	id := l.terminalID
+	id, cwd := l.terminalID, l.cwd
 	s.mu.Unlock()
+	if k.provider == "claude" && len(queue) > 0 {
+		go s.watchAccountQuestion(k, id, cwd)
+	}
 	for _, text := range queue {
 		_ = s.paste(id, text)
 		time.Sleep(300 * time.Millisecond)
