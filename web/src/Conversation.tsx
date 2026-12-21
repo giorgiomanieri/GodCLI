@@ -26,6 +26,9 @@ import type { Asset, ModelChoice, Provider, Session, SessionLinks } from '@/type
 import { providerLabel } from '@/types';
 import { ProviderBadge } from '@/ui';
 
+/** How long the status line over the composer outlives the work (see statusHeld). */
+const STATUS_HOLD_MS = 4000;
+
 /** The chat of a session: messages in a reading column, and the requests, banners and composer pinned under them. */
 export function Conversation(props: {
   c: ConversationState;
@@ -202,6 +205,20 @@ export function Conversation(props: {
   };
   const canBg = () => canBackground(props.session.provider, running(), c.activity().state, c.activity().tool);
   const bgTasks = createMemo(() => (props.session.provider === 'claude' && running() ? backgroundTasks(c.messages()) : []));
+  /**
+   * The status line over the composer stays through a short idle moment: between two parts of a
+   * turn (an answer written, then the next tool) the agent is idle for an instant, and a line that
+   * went and came back moved the dock, and with it the whole chat, down and up.
+   */
+  const [statusHeld, setStatusHeld] = createSignal(false);
+  let statusTimer: ReturnType<typeof setTimeout> | undefined;
+  createEffect(() => {
+    const on = c.activity().state === 'working' || bgTasks().length > 0;
+    clearTimeout(statusTimer);
+    if (on) setStatusHeld(true);
+    else statusTimer = setTimeout(() => setStatusHeld(false), STATUS_HOLD_MS);
+  });
+  onCleanup(() => clearTimeout(statusTimer));
   createEffect(
     on(
       chatToolRequest,
@@ -427,7 +444,7 @@ export function Conversation(props: {
           </Show>
           {/* One line over the composer: the state at the left, the commands in the background at the
               right, and between them the button that sends the running one there. */}
-          <Show when={c.activity().state === 'working' || bgTasks().length}>
+          <Show when={statusHeld()}>
             <div class="dock-status">
               <div class="dock-status-state">
                 <Show when={c.activity().state === 'working'}>
