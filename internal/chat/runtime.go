@@ -581,12 +581,16 @@ func (s *Service) pollTranscripts(ctx context.Context) {
 		s.mu.Lock()
 		s.totals[k] = total
 		s.mu.Unlock()
-		if !seen || total == last {
+		if seen && total == last {
 			continue
 		}
 		// A couple more than the new ones: a tool result fills in the call shown before.
 		n := total - last + 2
-		if n > 50 || n < 1 {
+		if !seen {
+			// Just watched (a tab shown, a socket back): rows written since the view loaded
+			// its page would otherwise never come live. The view merges them by id.
+			n = 8
+		} else if n > 50 || n < 1 {
 			n = 50
 		}
 		page, err := s.cat.Tail(path, k.provider, k.session, n)

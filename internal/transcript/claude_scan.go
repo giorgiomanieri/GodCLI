@@ -24,6 +24,8 @@ var internalPrefixes = [][]byte{
 	[]byte("Caveat:"),
 	[]byte("[Request interrupted"),
 	[]byte("Base directory for this skill:"),
+	// A message another session sent through Claude Code (cross-session messaging): not the person's.
+	[]byte("<cross-session-message"),
 }
 
 var (

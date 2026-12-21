@@ -113,6 +113,10 @@ func (s *Service) watchClaude(t *terminals.Terminal, fallback key, cwd string, r
 					}
 					_ = chooseIndex(t, i)
 				}
+			} else if s.hookAsks(k) {
+				// The same question already came through Claude's hook as a card: the screen's copy would double it.
+				lastAsked = key
+				s.dropQuestions(t.ID)
 			} else if key != lastAsked || !s.hasQuestion(t.ID) {
 				lastAsked = key
 				s.askPrompt(t, k, cwd, p)
@@ -132,6 +136,11 @@ func (s *Service) watchClaude(t *terminals.Terminal, fallback key, cwd string, r
 		}
 		s.settled(t.ID)
 	}
+}
+
+// hookAsks reports whether a card of Claude's hook waits for an answer in the session.
+func (s *Service) hookAsks(k key) bool {
+	return s.Permissions != nil && len(s.Permissions.ForSession(k.provider, publicID(k.session))) > 0
 }
 
 // terminalState is the session a terminal runs now (it changes after /clear

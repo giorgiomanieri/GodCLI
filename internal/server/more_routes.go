@@ -21,6 +21,7 @@ func registerMore(mux *http.ServeMux, a *authRoutes, d Deps) {
 	registerSessionsMCP(mux, a, d)
 	registerPlugins(mux, a, d)
 	registerLocalAgentRuns(mux, a)
+	registerSystemLoad(mux, a)
 	registerOllama(mux, a)
 	registerLLMAPI(mux, a, d.DataDir)
 	if d.DataDir == "" || d.Chat == nil || d.Catalog == nil {
