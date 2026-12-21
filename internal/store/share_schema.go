@@ -25,4 +25,6 @@ func init() {
 		name TEXT NOT NULL,
 		sha TEXT NOT NULL,
 		PRIMARY KEY (scope, name))`)
+	// assets: what happens to a chat attachment of the project, "ask" or "always" (copied to its folder).
+	Register("share-004-assets", `ALTER TABLE share_projects ADD COLUMN assets TEXT NOT NULL DEFAULT 'ask'`)
 }

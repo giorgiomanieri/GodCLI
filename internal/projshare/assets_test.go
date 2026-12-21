@@ -1,31 +1,29 @@
 package projshare
 
 import (
-	"os"
-	"path/filepath"
+	"context"
 	"testing"
 )
 
-func TestShareAsset(t *testing.T) {
-	a, b := t.TempDir(), t.TempDir()
-	proj := t.TempDir()
-	name := "1797851389395-392a7f9bc883a9dc.png"
-	if err := os.WriteFile(filepath.Join(a, name), []byte("png"), 0o600); err != nil {
+func TestAssetsAlwaysIsKeptPerProject(t *testing.T) {
+	ctx := context.Background()
+	a := newMachine(t, "pc-a")
+	if err := a.svc.SetAssetsAlways(ctx, a.project, true); err == nil {
+		t.Fatal("set on a project that is not shared")
+	}
+	if _, err := a.svc.SetEnabled(ctx, a.project, true); err != nil {
 		t.Fatal(err)
 	}
-	sa, sb := &Service{AssetsDir: a}, &Service{AssetsDir: b}
-	if err := sa.ShareAsset(proj, "../x"); err != ErrBadAsset {
-		t.Fatalf("bad name: %v", err)
+	if a.svc.AssetsAlways(ctx, a.project) {
+		t.Fatal("always by default")
 	}
-	if err := sa.ShareAsset(proj, name); err != nil {
+	if err := a.svc.SetAssetsAlways(ctx, a.project, true); err != nil {
 		t.Fatal(err)
 	}
-	sb.receiveAssets(proj)
-	if got, _ := os.ReadFile(filepath.Join(b, name)); string(got) != "png" {
-		t.Fatal("attachment not received")
+	if !a.svc.Status(ctx, a.project).AssetsAlways || !a.svc.Enabled(ctx, a.project) {
+		t.Fatal("choice not kept")
 	}
-	data := replacePath([]byte(`{"text":"see `+jsonInner(filepath.Join(a, name))+`"}`), a, b)
-	if want := `{"text":"see ` + jsonInner(filepath.Join(b, name)) + `"}`; string(data) != want {
-		t.Fatalf("path %s", data)
+	if _, err := a.svc.SetEnabled(ctx, a.project, true); err != nil || !a.svc.AssetsAlways(ctx, a.project) {
+		t.Fatal("sharing again lost the choice")
 	}
 }

@@ -54,6 +54,7 @@ func registerShare(mux *http.ServeMux, a *authRoutes, d Deps, acc *agentcfg.Serv
 	mux.Handle("GET /api/projects/share", h(r.project))
 	mux.Handle("PUT /api/projects/share", h(r.setProject))
 	mux.Handle("POST /api/projects/share/sync", h(r.sync))
+	mux.Handle("PUT /api/projects/share/assets", h(r.setAssets))
 	mux.Handle("POST /api/projects/share/asset", a.RequireUser(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		var body struct{ Project, Name string }
 		if !readJSON(w, req, &body, 16<<10) {
@@ -187,6 +188,25 @@ func (r *shareRoutes) setProject(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, st)
+}
+
+func (r *shareRoutes) setAssets(w http.ResponseWriter, req *http.Request) {
+	var body struct {
+		Path   string `json:"path"`
+		Always bool   `json:"always"`
+	}
+	if !readJSON(w, req, &body, 8<<10) {
+		return
+	}
+	if !filepath.IsAbs(body.Path) {
+		writeCoded(w, http.StatusBadRequest, "INVALID_PATH", "The project must be an absolute path.")
+		return
+	}
+	if err := r.svc.SetAssetsAlways(req.Context(), body.Path, body.Always); err != nil {
+		writeCoded(w, http.StatusBadRequest, "NOT_SHARED", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, r.svc.Status(req.Context(), body.Path))
 }
 
 func (r *shareRoutes) sync(w http.ResponseWriter, req *http.Request) {

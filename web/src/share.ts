@@ -5,7 +5,7 @@ import type { CloudFolder } from '@/folders';
 
 /** One project that keeps its conversations in its folder (docs/SHARE.md). */
 export type ShareReport = { at: string; exported: number; imported: number; conflicts: number; waiting: number; errors?: string[] };
-export type ShareStatus = { path: string; enabled: boolean; found: boolean; count: number; last?: ShareReport };
+export type ShareStatus = { path: string; enabled: boolean; found: boolean; count: number; last?: ShareReport; assetsAlways?: boolean };
 export type ShareOverview = { cloudRoot: string; shareAll: boolean; shareGlobal: boolean; clouds: CloudFolder[]; projects: ShareStatus[] };
 
 const [overview, setOverview] = createSignal<ShareOverview>();
@@ -64,16 +64,38 @@ export type AssetQuestion = { project: string; name: string; original: string };
 const [assetQuestions, setAssetQuestions] = createSignal<AssetQuestion[]>([]);
 export { assetQuestions };
 
+/** The project's attachments go to the cloud without asking (its cloud settings). */
+const alwaysFor = (project: string) => !!overview()?.projects.some((p) => norm(p.path) === norm(project) && p.assetsAlways);
+
+/** Chooses whether a shared project's attachments go to the cloud without asking. */
+export async function setAssetsAlways(path: string, always: boolean) {
+  await api('/projects/share/assets', { method: 'PUT', json: { path, always } });
+  await loadShare();
+}
+const copyAsset = (project: string, name: string) => api('/projects/share/asset', { method: 'POST', json: { project, name } });
+
 /** After an upload in a shared project's chat: ask whether the file goes to the cloud too. */
 export function askShareAsset(project: string, name: string, original: string) {
   if (!project || !isShared(project)) return;
+  if (alwaysFor(project)) {
+    void copyAsset(project, name).catch(() => undefined);
+    return;
+  }
   setAssetQuestions((q) => [...q, { project, name, original }]);
 }
 
-/** Answers the oldest question: yes copies the file into the project's .godcli/assets. */
-export async function answerShareAsset(yes: boolean) {
+/** Answers the oldest question: once copies this file into the project's .godcli/assets; always
+ * copies it, the others waiting for the same project, and every later one without asking. */
+export async function answerShareAsset(answer: 'no' | 'once' | 'always') {
   const [first, ...rest] = assetQuestions();
   if (!first) return;
-  setAssetQuestions(rest);
-  if (yes) await api('/projects/share/asset', { method: 'POST', json: { project: first.project, name: first.name } });
+  if (answer !== 'always') {
+    setAssetQuestions(rest);
+    if (answer === 'once') await copyAsset(first.project, first.name);
+    return;
+  }
+  await setAssetsAlways(first.project, true);
+  const same = (q: AssetQuestion) => q.project.toLowerCase() === first.project.toLowerCase();
+  setAssetQuestions(rest.filter((q) => !same(q)));
+  await Promise.all([first, ...rest.filter(same)].map((q) => copyAsset(q.project, q.name)));
 }

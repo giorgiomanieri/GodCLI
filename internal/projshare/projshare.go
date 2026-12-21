@@ -106,6 +106,8 @@ type Status struct {
 	Found bool    `json:"found"`
 	Count int     `json:"count"`
 	Last  *Report `json:"last,omitempty"`
+	// AssetsAlways: chat attachments go into the project folder without asking.
+	AssetsAlways bool `json:"assetsAlways"`
 }
 
 // Ref names a session in a manifest.
@@ -283,7 +285,7 @@ func (s *Service) SetEnabledCopy(ctx context.Context, project string, on, all bo
 // Status is project's sharing now.
 func (s *Service) Status(ctx context.Context, project string) Status {
 	project = cleanPath(project)
-	st := Status{Path: project, Enabled: s.Enabled(ctx, project)}
+	st := Status{Path: project, Enabled: s.Enabled(ctx, project), AssetsAlways: s.AssetsAlways(ctx, project)}
 	if info, err := os.Stat(sharedDir(project)); err == nil && info.IsDir() {
 		st.Found = true
 		st.Count = len(readManifests(sharedDir(project)))
@@ -294,6 +296,29 @@ func (s *Service) Status(ctx context.Context, project string) Status {
 	}
 	s.mu.Unlock()
 	return st
+}
+
+// AssetsAlways says whether the project's chat attachments are copied into it without asking.
+func (s *Service) AssetsAlways(ctx context.Context, project string) bool {
+	var v string
+	_ = s.DB.QueryRowContext(ctx, "SELECT assets FROM share_projects WHERE path = ?", cleanPath(project)).Scan(&v)
+	return v == "always"
+}
+
+// SetAssetsAlways chooses whether a shared project's attachments are copied without asking.
+func (s *Service) SetAssetsAlways(ctx context.Context, project string, always bool) error {
+	project = cleanPath(project)
+	if !s.Enabled(ctx, project) {
+		return errors.New("the project is not shared")
+	}
+	v := "ask"
+	if always {
+		v = "always"
+	}
+	// A shared project with no row of its own (cloud folder, share all) gets one, shared.
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO share_projects (path, mode, updated_at, assets) VALUES (?, 'on', ?, ?)
+		ON CONFLICT(path) DO UPDATE SET assets = excluded.assets, updated_at = excluded.updated_at`, project, time.Now().Unix(), v)
+	return err
 }
 
 // SharedProjects lists the known projects that share their sessions.

@@ -6,7 +6,7 @@ import { pickFolder } from '@/folders';
 import { ago, errorText, folderName } from '@/format';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
-import { loadShare, setCloudRoot, setProjectShared, setShareAll, setShareGlobal, shareOverview, syncProject } from '@/share';
+import { loadShare, setAssetsAlways, setCloudRoot, setProjectShared, setShareAll, setShareGlobal, shareOverview, syncProject } from '@/share';
 
 /**
  * The Cloud section of the settings: the cloud folder whose projects keep their conversations
@@ -131,6 +131,21 @@ export function CloudSettings() {
                       <Show when={p.last && p.last.conflicts > 0}> · {t('share.conflicts', { count: p.last?.conflicts ?? 0 })}</Show>
                       <Show when={p.last?.errors?.length}> · <span class="error-text">{t('share.errors')}</span></Show>
                     </small>
+                    <label class="set-check share-assets">
+                      <input
+                        type="checkbox"
+                        checked={!!p.assetsAlways}
+                        disabled={!!busy()}
+                        onChange={(e) => {
+                          const on = e.currentTarget.checked;
+                          void run('assets:' + p.path, () => setAssetsAlways(p.path, on));
+                        }}
+                      />
+                      <span>
+                        <strong>{t('share.assetsAlways')}</strong>
+                        <small class="muted">{t('share.assetsAlwaysHint')}</small>
+                      </span>
+                    </label>
                   </span>
                   <button type="button" class="btn sm" disabled={!!busy()} onClick={() => void run('sync:' + p.path, () => syncProject(p.path))}>
                     <Show when={busy() === 'sync:' + p.path} fallback={<Icon name="refresh" size={14} />}>

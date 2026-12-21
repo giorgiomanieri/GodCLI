@@ -9,7 +9,7 @@ import { answerShareAsset, assetQuestions } from '@/share';
 /** One question per attachment of a shared project: copy it into the cloud as well? */
 export function ShareAssetPrompt() {
   const q = () => assetQuestions()[0];
-  const answer = (yes: boolean) => void answerShareAsset(yes).catch((e) => showNotice(errorText(e), 'error'));
+  const answer = (a: 'no' | 'once' | 'always') => void answerShareAsset(a).catch((e) => showNotice(errorText(e), 'error'));
   return (
     <Show when={q()}>
       {(x) => (
@@ -21,8 +21,9 @@ export function ShareAssetPrompt() {
               <small class="muted"> {t('shareAsset.more', { count: assetQuestions().length - 1 })}</small>
             </Show>
           </span>
-          <button type="button" class="btn sm" onClick={() => answer(false)}>{t('shareAsset.no')}</button>
-          <button type="button" class="btn sm primary" onClick={() => answer(true)}>{t('shareAsset.yes')}</button>
+          <button type="button" class="btn sm" onClick={() => answer('no')}>{t('shareAsset.no')}</button>
+          <button type="button" class="btn sm" onClick={() => answer('once')}>{t('shareAsset.once')}</button>
+          <button type="button" class="btn sm primary" onClick={() => answer('always')}>{t('shareAsset.always')}</button>
         </div>
       )}
     </Show>
