@@ -45,6 +45,7 @@ var Tools = []Tool{
 	{
 		Name: "open_session",
 		Description: "Gives a message to a GodCLI session, starting its agent if it is closed and resuming its conversation. " +
+			"Use it on your own initiative when work or a message belongs to another session: a closed session is not out of reach. " +
 			"Without sessionId it starts a new session in project. The message reaches it as a prompt marked as coming from another session, not from the user. " +
 			"Refused for the session you run in and for a session that is working or waiting. It can take up to a minute; " +
 			"an agent still starting after that answers starting: true, and the message reaches it once it is ready (do not send it again).",
@@ -77,7 +78,7 @@ var Tools = []Tool{
 	{
 		Name: "create_nested_session",
 		Description: "Creates an autonomous GodCLI session nested under this one and starts it on message. It is a full, independent session the user can open and write to: " +
-			"NOT a subagent, and its result does not come back here. Use it when the user asks for a nested or separate session. " +
+			"NOT a subagent, and its result does not come back here. Use it when the user asks for a nested or separate session, or on your own initiative when work needs a session of its own and none that exists fits. " +
 			"It knows nothing of this conversation, so the message must stand alone. Sessions nest 2 levels deep at most. " +
 			"An agent still starting after about a minute answers starting: true; it is filed under this session once it has an id.",
 		InputSchema: obj(map[string]any{

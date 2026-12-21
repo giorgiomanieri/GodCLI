@@ -172,6 +172,9 @@ func TestSessionPrompt(t *testing.T) {
 	if !strings.HasPrefix(got, "# Work queue\n") || !strings.HasSuffix(got, "\n\n"+QuestionImagesPrompt) {
 		t.Errorf("with a session: %q", got)
 	}
+	if !strings.Contains(got, "\n\n"+OpenSessionsPrompt) {
+		t.Errorf("no word on opening other sessions: %q", got)
+	}
 	if got := sessionPrompt(t.TempDir(), "0123456789abcdef", "Prove"); !strings.Contains(got, `You are the session "Prove"`) {
 		t.Errorf("named: %q", got)
 	}
