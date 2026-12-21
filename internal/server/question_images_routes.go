@@ -36,6 +36,9 @@ func sessionPrompt(cwd, sessionID, name string) string {
 	if rules := coda.Rules(cwd, sessionID, name); rules != "" {
 		parts = append(parts, rules)
 	}
+	if rules := coda.TurnRules(cwd, sessionID); rules != "" {
+		parts = append(parts, rules)
+	}
 	return strings.Join(append(parts, QuestionImagesPrompt), "\n\n")
 }
 

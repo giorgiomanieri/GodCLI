@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/giorgiomanieri/godcli/internal/catalog"
+	"github.com/giorgiomanieri/godcli/internal/coda"
 	"github.com/giorgiomanieri/godcli/internal/hookcli"
 	"github.com/giorgiomanieri/godcli/internal/terminals"
 )
@@ -516,12 +517,32 @@ func (s *Service) HandleHook(ctx context.Context, event string, input map[string
 		activity("working", "")
 	case "Stop", "StopFailure", "SessionEnd":
 		activity("idle", "")
+		s.endTurnPlan(k, input)
 		msg, _ := input["last_assistant_message"].(string)
 		s.endTurn(k, msg)
 	case "PermissionRequest":
 		return s.holdPermission(ctx, k, input, activity)
 	}
 	return nil
+}
+
+// endTurnPlan deletes the plan the turn kept (coda.TurnPlan) and tells the interfaces which
+// steps it left undone: the bar above the composer goes, and the steps show under the answer.
+func (s *Service) endTurnPlan(k key, input map[string]any) {
+	s.mu.Lock()
+	cwd := ""
+	if l := s.running[k]; l != nil {
+		cwd = l.cwd
+	}
+	s.mu.Unlock()
+	if cwd == "" {
+		cwd, _ = input["cwd"].(string)
+	}
+	if cwd == "" {
+		return
+	}
+	left := coda.EndTurn(cwd, k.session)
+	s.Bus.Broadcast(Event{"type": "turn_plan", "provider": k.provider, "sessionId": k.session, "ended": true, "left": left})
 }
 
 func (s *Service) holdPermission(ctx context.Context, k key, input map[string]any, activity func(string, string)) []byte {

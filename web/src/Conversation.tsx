@@ -380,7 +380,7 @@ export function Conversation(props: {
             </div>
           </Show>
           <Show when={props.session.id} keyed>
-            {(_id) => <TaskProgressBar messages={c.messages()} working={working()} />}
+            {(_id) => <TaskProgressBar messages={c.messages()} working={working()} project={props.session.cwd} sessionId={props.session.id} />}
           </Show>
           <PermissionDock requests={c.permissions()} messages={c.messages()} active={props.active} onRespond={c.answer} />
           <Show when={(props.subagentsRunning ?? 0) > 0}>

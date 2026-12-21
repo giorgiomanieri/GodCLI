@@ -127,11 +127,13 @@ func validProject(project string) bool {
 
 // safeDir returns the project's queue folder when it is a real folder inside
 // the project (no link or junction leading elsewhere); "" when there is none.
-func safeDir(project string) (string, error) {
+func safeDir(project string) (string, error) { return safeSub(project, Dir(project)) }
+
+// safeSub is safeDir for any folder of the project's .codecli.
+func safeSub(project, dir string) (string, error) {
 	if !validProject(project) {
 		return "", errors.New("invalid project path")
 	}
-	dir := Dir(project)
 	info, err := os.Lstat(dir)
 	if err != nil {
 		return "", nil
@@ -397,11 +399,13 @@ func TaskOf(project, sessionID, taskID string) (Task, bool) {
 // queue never reaches a commit; "" when it cannot be written.
 // The folders it makes must stay inside the project: what exists of the path
 // is resolved first (links and junctions), and checked again once made.
-func Ensure(project string) string {
+func Ensure(project string) string { return ensureSub(project, Dir(project)) }
+
+// ensureSub is Ensure for any folder of the project's .codecli.
+func ensureSub(project, dir string) string {
 	if !validProject(project) {
 		return ""
 	}
-	dir := Dir(project)
 	realProject, err := safepath.Real(project)
 	if err != nil {
 		return ""
@@ -412,7 +416,7 @@ func Ensure(project string) string {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return ""
 	}
-	if d, err := safeDir(project); err != nil || d == "" {
+	if d, err := safeSub(project, dir); err != nil || d == "" {
 		return ""
 	}
 	ignore := filepath.Join(dir, ".gitignore")
