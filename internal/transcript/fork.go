@@ -112,7 +112,7 @@ var claudeIDFields = []string{"uuid", "parentUuid", "logicalParentUuid", "messag
 // session id newID. With upTo set the copy is the conversation that leads to
 // that row (its parentUuid chain, compactions followed), ending with it; with
 // upTo empty it is the whole file (a duplicate).
-func ClaudeFork(src, dst, newID, upTo string) error {
+func ClaudeFork(src, dst, newID, upTo string, move ...Move) error {
 	lines, _, err := readRows(src)
 	if err != nil {
 		return err
@@ -196,7 +196,7 @@ func ClaudeFork(src, dst, newID, upTo string) error {
 	if len(out) == 0 {
 		return ErrAnchorNotFound
 	}
-	return writeNew(dst, out)
+	return writeNew(dst, moveRows(out, move))
 }
 
 // ClaudeEditPoint is the row to resume through so that the user row anchor is
@@ -348,7 +348,7 @@ func CodexTurnOf(src string, offset int64) (turn, previous string, err error) {
 // that turn (inclusive, as thread/fork's lastTurnId): at its task_complete, or
 // before the first row of a turn that started after it; with through empty it
 // is the whole rollout.
-func CodexFork(src, dst, newID, through string) error {
+func CodexFork(src, dst, newID, through string, move ...Move) error {
 	lines, _, err := readRows(src)
 	if err != nil {
 		return err
@@ -403,7 +403,7 @@ func CodexFork(src, dst, newID, through string) error {
 	if through != "" && !inside {
 		return ErrAnchorNotFound
 	}
-	return writeNew(dst, out)
+	return writeNew(dst, moveRows(out, move))
 }
 
 // rawJSON is v as a JSON value for a row being rewritten.

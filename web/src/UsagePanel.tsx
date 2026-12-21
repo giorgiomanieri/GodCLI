@@ -285,6 +285,26 @@ function DailyChart(props: { h: History }) {
   );
 }
 
+/** Whether "the last days" is unfolded: the same for both agents, kept in this browser. */
+const HISTORY_KEY = 'godcli-usage-history-open';
+const [historyOpen, setHistoryOpenSignal] = createSignal(readHistoryOpen());
+function readHistoryOpen(): boolean {
+  try {
+    return localStorage.getItem(HISTORY_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+function setHistoryOpen(open: boolean) {
+  if (open === historyOpen()) return;
+  setHistoryOpenSignal(open);
+  try {
+    localStorage.setItem(HISTORY_KEY, open ? '1' : '0');
+  } catch {
+    // storage blocked: it stays as chosen until the page reloads
+  }
+}
+
 /** One agent: plan, limits, the last days and the models. */
 function ProviderUsage(props: { r: Report }) {
   const p = () => props.r.provider;
@@ -318,8 +338,10 @@ function ProviderUsage(props: { r: Report }) {
           <p class="field-hint">{observed()}</p>
         </Show>
       </div>
-      <div class="usage-block">
-        <h4>{t('usage.history', { days: h().days })}</h4>
+      <details class="usage-block usage-fold" open={historyOpen()} onToggle={(e) => setHistoryOpen(e.currentTarget.open)}>
+        <summary>
+          <h4>{t('usage.history', { days: h().days })}</h4>
+        </summary>
         <Show when={total() > 0} fallback={<p class="muted">{t('usage.noHistory', { days: h().days })}</p>}>
           <dl class="usage-stats">
             <div>
@@ -345,7 +367,7 @@ function ProviderUsage(props: { r: Report }) {
           </dl>
           <DailyChart h={h()} />
         </Show>
-      </div>
+      </details>
       <Show when={h().models.length}>
         <div class="usage-block">
           <h4>{t('usage.models')}</h4>

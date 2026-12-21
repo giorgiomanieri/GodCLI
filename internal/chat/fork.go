@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
+	"regexp"
 	"time"
 
 	"github.com/giorgiomanieri/godcli/internal/transcript"
@@ -16,7 +18,10 @@ import (
 // message id (the cut keeps that message's whole turn, Codex's unit). With no
 // anchor the whole conversation is copied (a duplicate). The source is left as
 // it was; the new session is indexed at once and linked to it.
-func (s *Service) Fork(ctx context.Context, provider, sessionID, anchor string) (string, error) {
+//
+// cwd is the folder of the tab the fork was asked from: the copy goes on there,
+// filed under that project, when it is not the folder the source ran in.
+func (s *Service) Fork(ctx context.Context, provider, sessionID, anchor, cwd string) (string, error) {
 	if !validID(sessionID) {
 		return "", errors.New("invalid session id")
 	}
@@ -26,7 +31,7 @@ func (s *Service) Fork(ctx context.Context, provider, sessionID, anchor string) 
 	}
 	switch provider {
 	case "claude":
-		return s.forkClaude(ctx, key{provider, sessionID}, src, anchor, "fork")
+		return s.forkClaude(ctx, key{provider, sessionID}, src, anchor, "fork", cwd)
 	case "codex":
 		through := ""
 		if anchor != "" {
@@ -40,7 +45,7 @@ func (s *Service) Fork(ctx context.Context, provider, sessionID, anchor string) 
 			}
 			through = turn
 		}
-		return s.forkCodex(ctx, key{provider, sessionID}, src, through, "fork")
+		return s.forkCodex(ctx, key{provider, sessionID}, src, through, "fork", cwd)
 	}
 	return "", fmt.Errorf("%s conversations cannot be forked", agentName[provider])
 }
@@ -95,9 +100,9 @@ func (s *Service) Edit(ctx context.Context, r EditRequest) (string, string, erro
 	target := ""
 	if through != "" {
 		if r.Provider == "claude" {
-			target, err = s.forkClaude(ctx, from, src, through, "")
+			target, err = s.forkClaude(ctx, from, src, through, "", r.Cwd)
 		} else {
-			target, err = s.forkCodex(ctx, from, src, through, "")
+			target, err = s.forkCodex(ctx, from, src, through, "", r.Cwd)
 		}
 		if err != nil {
 			return "", "", err
@@ -121,10 +126,16 @@ func (s *Service) transcriptPath(ctx context.Context, provider, sessionID string
 
 // forkClaude writes the copy beside the source (the CLI finds a session by its
 // project folder), indexes it and links it when reason is set.
-func (s *Service) forkClaude(ctx context.Context, from key, src, upTo, reason string) (string, error) {
+func (s *Service) forkClaude(ctx context.Context, from key, src, upTo, reason, cwd string) (string, error) {
 	id := transcript.NewUUID()
-	dst := filepath.Join(filepath.Dir(src), id+".jsonl")
-	if err := transcript.ClaudeFork(src, dst, id, upTo); err != nil {
+	dir := filepath.Dir(src)
+	move := moveTo(src, cwd)
+	if move != nil {
+		// Claude finds a session in the folder named after the project it runs in.
+		dir = filepath.Join(filepath.Dir(dir), claudeProjectName(cwd))
+	}
+	dst := filepath.Join(dir, id+".jsonl")
+	if err := transcript.ClaudeFork(src, dst, id, upTo, move...); err != nil {
 		return "", err
 	}
 	s.forked(ctx, from, key{"claude", id}, dst, reason)
@@ -133,17 +144,38 @@ func (s *Service) forkClaude(ctx context.Context, from key, src, upTo, reason st
 
 // forkCodex writes the copy in today's folder of the source's sessions root,
 // named as Codex names a rollout, so `codex resume <id>` finds it.
-func (s *Service) forkCodex(ctx context.Context, from key, src, through, reason string) (string, error) {
+func (s *Service) forkCodex(ctx context.Context, from key, src, through, reason, cwd string) (string, error) {
 	now := time.Now()
 	id := transcript.NewUUIDv7(now)
 	dst := filepath.Join(transcript.CodexSessionsRoot(src), now.Format("2006"), now.Format("01"), now.Format("02"),
 		"rollout-"+now.Format("2006-01-02T15-04-05")+"-"+id+".jsonl")
-	if err := transcript.CodexFork(src, dst, id, through); err != nil {
+	if err := transcript.CodexFork(src, dst, id, through, moveTo(src, cwd)...); err != nil {
 		return "", err
 	}
 	s.forked(ctx, from, key{"codex", id}, dst, reason)
 	return id, nil
 }
+
+// moveTo is the move of a fork into cwd: none when cwd is empty, is not a folder,
+// or is the folder the source ran in.
+func moveTo(src, cwd string) []transcript.Move {
+	if cwd == "" || !filepath.IsAbs(cwd) {
+		return nil
+	}
+	if info, err := os.Stat(cwd); err != nil || !info.IsDir() {
+		return nil
+	}
+	meta, err := transcript.ReadMeta(src)
+	if err != nil || meta.Cwd == "" || transcript.SamePath(meta.Cwd, cwd) {
+		return nil
+	}
+	return []transcript.Move{{From: meta.Cwd, To: filepath.Clean(cwd)}}
+}
+
+var nonAlnum = regexp.MustCompile(`[^a-zA-Z0-9]`)
+
+// claudeProjectName is the folder Claude Code keeps a project's sessions in.
+func claudeProjectName(cwd string) string { return nonAlnum.ReplaceAllString(filepath.Clean(cwd), "-") }
 
 func (s *Service) forked(ctx context.Context, from, to key, path, reason string) {
 	if s.cat != nil {

@@ -66,7 +66,7 @@ export function editSent(target: EditTarget, res: EditResult) {
 
 /** Branches the conversation into a new session that ends at the message (or a whole copy, with no anchor), and opens it. */
 export async function forkFrom(provider: string, sessionId: string, cwd: string, anchorId?: string): Promise<void> {
-  const res = await api<{ provider: Provider; sessionId: string }>('/chat/fork', { method: 'POST', json: { provider, sessionId, anchorId } });
+  const res = await api<{ provider: Provider; sessionId: string }>('/chat/fork', { method: 'POST', json: { provider, sessionId, anchorId, cwd } });
   refreshCatalog();
   selectSession({ provider: res.provider, id: res.sessionId, title: '', cwd, model: '', firstTimestamp: '', lastActivity: new Date().toISOString() });
 }
