@@ -51,6 +51,9 @@ const dir = path.join(root, 'release', tag);
 fs.mkdirSync(dir, { recursive: true });
 console.log('· interface');
 run('npm', ['ci'], { cwd: path.join(root, 'web'), shell: true });
+// The interface's build folder keeps the files of earlier builds (emptyOutDir: false, for the
+// dev server): a release starts from an empty one, or every old build ends up in the executable.
+fs.rmSync(path.join(root, 'web', 'dist', 'assets'), { recursive: true, force: true });
 run('npm', ['run', 'build'], { cwd: path.join(root, 'web'), shell: true });
 console.log('· tests');
 run(GO, ['vet', './...']);
@@ -61,6 +64,8 @@ run(GO, ['build', '-trimpath', '-ldflags', `-s -w -H windowsgui -X main.version=
   env: { ...process.env, GOOS: 'windows', GOARCH: 'amd64', CGO_ENABLED: '0' },
 });
 const data = fs.readFileSync(exe);
+// The updater takes at most 256 MB (internal/update): a larger program could never be installed.
+if (data.length > 200 * 1024 * 1024) throw new Error(`the program is ${Math.round(data.length / 1048576)} MB: something unexpected was embedded`);
 const sum = createHash('sha256').update(data).digest();
 fs.writeFileSync(exe + '.sig', sign(null, sum, key).toString('base64') + '\n');
 const files = [exe, exe + '.sig'];
