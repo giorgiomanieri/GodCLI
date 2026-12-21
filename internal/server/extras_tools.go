@@ -215,7 +215,8 @@ func (ex *extrasServices) codaList(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		cp := codaProject{Path: p.Path, Name: p.Name, UpdatedAt: snap.UpdatedAt, User: snap.User, Later: snap.Later, Entries: []codaEntry{}}
-		for _, e := range snap.Entries {
+		for _, e := range coda.Unify(snap.Entries, func(e coda.Entry) string { return codaName(e, known) }) {
+			e.Name = codaName(e, known)
 			ce := codaEntry{Entry: e}
 			if s, ok := known[e.SessionID]; ok {
 				ce.Provider, ce.Title = s.Provider, s.Title

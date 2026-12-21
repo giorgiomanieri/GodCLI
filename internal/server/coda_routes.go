@@ -1,6 +1,7 @@
 package server
 
 import (
+	"strings"
 	"context"
 	"net/http"
 	"time"
@@ -92,6 +93,15 @@ func (cr *codaRoutes) knownProject(ctx context.Context, path string) (string, bo
 	return "", false
 }
 
+// codaName is the name a queue entry goes by: the title the user (or the session that created it)
+// gave its session, else the name its file says.
+func codaName(e coda.Entry, known map[string]catalog.Session) string {
+	if s, ok := known[e.SessionID]; ok && strings.TrimSpace(s.CustomTitle) != "" {
+		return strings.TrimSpace(s.CustomTitle)
+	}
+	return e.Name
+}
+
 // get answers GET /api/coda?project=<path>: the project's queue, and keeps
 // it watched for a while so a change reaches the interface as an event.
 func (cr *codaRoutes) get(w http.ResponseWriter, r *http.Request) {
@@ -116,7 +126,8 @@ func (cr *codaRoutes) get(w http.ResponseWriter, r *http.Request) {
 				known[s.ID] = s
 			}
 		}
-		for _, e := range snap.Entries {
+		for _, e := range coda.Unify(snap.Entries, func(e coda.Entry) string { return codaName(e, known) }) {
+			e.Name = codaName(e, known)
 			row := codaRow{Entry: e}
 			if s, ok := known[e.SessionID]; ok {
 				row.Provider, row.Title, row.Archived = s.Provider, s.Title, s.Archived

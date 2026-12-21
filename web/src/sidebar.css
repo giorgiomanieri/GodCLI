@@ -106,3 +106,8 @@ body.side-resizing iframe, body.side-resizing .xterm { pointer-events: none; }
 /* The arrow of a project opens it; a click elsewhere on the row chooses it. */
 .tree-head .chev-hit { display: inline-flex; align-items: center; justify-content: center; margin: -6px -2px -6px -6px; padding: 6px 2px 6px 6px; border-radius: var(--r-sm, 6px); cursor: pointer; }
 .tree-head .chev-hit:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
+
+/* A session with a subagent at work: its mark blinks. */
+.ts-subagent { display: inline-flex; flex: none; color: var(--accent); animation: ts-subagent-blink 1.2s ease-in-out infinite; }
+@keyframes ts-subagent-blink { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .ts-subagent { animation: none; } }
