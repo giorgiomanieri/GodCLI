@@ -2,6 +2,7 @@ import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Sh
 
 import { byPinnedRecent, hasSessions, loadMany, loadSessions, projects, projectsError, refreshCatalog, sessionsOf } from '@/catalog';
 import { ApiError } from '@/api';
+import { CloudMark } from '@/CloudMark';
 import { ago } from '@/format';
 import { openArchived, openContext, openDialog, openSettings, requestDelete } from '@/dialogs';
 import { fuzzy } from '@/fuzzy';
@@ -450,11 +451,7 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
             </span>
             <Icon name="folder" size={15} class="folder" />
             <span class="tree-name">{props.project.name}</span>
-            <Show when={isShared(path())}>
-              <span class="proj-cloud" title={t('share.badge')}>
-                <Icon name="cloud" size={13} />
-              </span>
-            </Show>
+            <CloudMark path={path()} />
             <Show when={!open()}>
               <ProjectStatusDot status={status()} />
             </Show>

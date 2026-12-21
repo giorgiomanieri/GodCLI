@@ -1,5 +1,6 @@
 import { createEffect, createSignal, For, Show } from 'solid-js';
 
+import { CloudMark } from '@/CloudMark';
 import type { PageMeta } from '@/conversationState';
 import { folderName } from '@/format';
 import { HeaderMenu } from '@/HeaderMenu';
@@ -154,6 +155,7 @@ export function SessionHeader(props: {
           <span class="folder-chip" title={props.session.cwd}>
             <Icon name="folder" size={13} />
             {folderName(props.session.cwd)}
+            <CloudMark path={props.session.cwd} />
           </span>
           <Show when={props.session.model}>
             <span class="head-model">{props.session.model}</span>

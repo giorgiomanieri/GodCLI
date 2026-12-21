@@ -1,5 +1,6 @@
 import { For, onMount, Show } from 'solid-js';
 
+import { CloudMark } from '@/CloudMark';
 import { agentFor, installed, loadAgents } from '@/agents';
 import { loadingMany, loadMany, projects, recentSessions } from '@/catalog';
 import { openAgents } from '@/dialogs';
@@ -78,6 +79,7 @@ export function EmptyState() {
                       <span class="recent-project" title={s.cwd}>
                         <Icon name="folder" size={13} />
                         {projects()?.find((p) => p.path === s.cwd)?.name || folderName(s.cwd)}
+                        <CloudMark path={s.cwd} />
                       </span>
                       <span class="recent-ago">{ago(s.lastActivity)}</span>
                     </button>
