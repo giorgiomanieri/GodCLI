@@ -609,6 +609,9 @@ textarea.input { resize: vertical; line-height: 1.45; }
 .tabs::-webkit-scrollbar { display: none; }
 .tab { position: relative; display: flex; align-items: center; flex: 0 1 13rem; min-width: 7.5rem; border-radius: var(--r) var(--r) 0 0; color: var(--text-2); transition: background-color .12s, color .12s; }
 .tab:hover { background: var(--surface-3); color: var(--text); }
+/* Dragged to another place in the bar: the tab goes faint, the one it is over shows where it lands. */
+.tab.dragging { opacity: .45; }
+.tab.drop-on { box-shadow: inset 2px 0 0 var(--accent); background: var(--accent-soft); }
 .tab.active { background: var(--surface); color: var(--text); box-shadow: 0 -1px 0 var(--border) inset, 1px 0 0 var(--border), -1px 0 0 var(--border); margin-bottom: -1px; }
 .tab.active::before { content: ''; position: absolute; inset: 0 0 auto; height: 2px; border-radius: 2px 2px 0 0; background: var(--accent); }
 .tab-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; height: 33px; padding: 0 4px 0 10px; border: 0; background: none; color: inherit; font-size: var(--fs-sm); text-align: left; border-radius: var(--r) var(--r) 0 0; }
