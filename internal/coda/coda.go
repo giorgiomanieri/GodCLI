@@ -1,5 +1,5 @@
 // Package coda reads the work queue the agents keep in each project
-// (<project>/.codecli/coda/*.json, the format CodeCLI also uses) and writes
+// (<project>/.godcli/coda/*.json, the format CodeCLI also uses) and writes
 // the rules that tell a Claude session how to keep its part of it.
 package coda
 
@@ -41,8 +41,16 @@ var stemRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 // ValidStem reports whether s can name a session file.
 func ValidStem(s string) bool { return stemRe.MatchString(s) && !strings.Contains(s, "..") }
 
+// Folder is GodCLI's folder in a project; OldFolder is where the queue and the turn plans
+// were kept before (the folder of CodeCLI, which GodCLI comes from): what sessions still
+// write there is moved into Folder (Adopt).
+const (
+	Folder    = ".godcli"
+	OldFolder = ".codecli"
+)
+
 // Dir is a project's queue folder.
-func Dir(project string) string { return filepath.Join(project, ".codecli", "coda") }
+func Dir(project string) string { return filepath.Join(project, Folder, "coda") }
 
 // Task is one item of a session's queue.
 type Task struct {
@@ -129,7 +137,7 @@ func validProject(project string) bool {
 // the project (no link or junction leading elsewhere); "" when there is none.
 func safeDir(project string) (string, error) { return safeSub(project, Dir(project)) }
 
-// safeSub is safeDir for any folder of the project's .codecli.
+// safeSub is safeDir for any folder of the project's .godcli.
 func safeSub(project, dir string) (string, error) {
 	if !validProject(project) {
 		return "", errors.New("invalid project path")
@@ -228,6 +236,7 @@ func writeHidden(dir string, hidden map[string][]string) error {
 // Read returns a project's queue; nil when it has none. It never writes:
 // hidden items their source dropped are forgotten by the next Hide.
 func Read(project string) (*Snapshot, error) {
+	Adopt(project)
 	dir, err := safeDir(project)
 	if err != nil || dir == "" {
 		return nil, err
@@ -401,7 +410,7 @@ func TaskOf(project, sessionID, taskID string) (Task, bool) {
 // is resolved first (links and junctions), and checked again once made.
 func Ensure(project string) string { return ensureSub(project, Dir(project)) }
 
-// ensureSub is Ensure for any folder of the project's .codecli.
+// ensureSub is Ensure for any folder of the project's .godcli.
 func ensureSub(project, dir string) string {
 	if !validProject(project) {
 		return ""

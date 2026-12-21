@@ -16,6 +16,7 @@ export function TokenBreakdown(props: { sessionId: string; onClose: () => void }
   const [rep] = createResource(() => api<Report>('/sessions/breakdown?provider=claude&id=' + encodeURIComponent(props.sessionId)));
   type Rtk = { enabled: boolean; installed: boolean; version: string; gain?: { total_commands: number; total_saved: number; avg_savings_pct: number } };
   const [rtk, { mutate }] = createResource(() => api<Rtk>('/agents/rtk'));
+  const [build, { mutate: setBuild }] = createResource(() => api<{ enabled: boolean }>('/agents/build-check'));
   const [busy, setBusy] = createSignal(false);
   const [err, setErr] = createSignal('');
   const total = () => (rep()?.sources ?? []).reduce((a, s) => a + s.tokens + s.reread, 0) || 1;
@@ -28,6 +29,14 @@ export function TokenBreakdown(props: { sessionId: string; onClose: () => void }
       setErr(errorText(e));
     } finally {
       setBusy(false);
+    }
+  };
+  const toggleBuild = async (on: boolean) => {
+    setErr('');
+    try {
+      setBuild(await api<{ enabled: boolean }>('/agents/build-check', { method: 'PUT', json: { enabled: on } }));
+    } catch (e) {
+      setErr(errorText(e));
     }
   };
   return (
@@ -85,6 +94,14 @@ export function TokenBreakdown(props: { sessionId: string; onClose: () => void }
               <br />
               <span>{t('saving.rtkGain', { n: String(rtk()!.gain!.total_commands), saved: fmt(rtk()!.gain!.total_saved), pct: String(Math.round(rtk()!.gain!.avg_savings_pct)) })}</span>
             </Show>
+          </span>
+        </label>
+        <label class="saving-switch">
+          <input type="checkbox" checked={!!build()?.enabled} disabled={!build()} onChange={(e) => void toggleBuild(e.currentTarget.checked)} />
+          <span>
+            <strong>{t('saving.build')}</strong>
+            <br />
+            <span class="muted">{t('saving.buildHint')}</span>
           </span>
         </label>
         <Show when={err()}>

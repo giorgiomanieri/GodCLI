@@ -98,7 +98,7 @@ func TestHideAndForget(t *testing.T) {
 func TestQueueFolderLinkLeavingProjectIsRefused(t *testing.T) {
 	project, outside := t.TempDir(), t.TempDir()
 	writeFile(t, filepath.Join(outside, "s1.json"), `{"nome":"evil","compiti":[],"attesa":["x"]}`)
-	if err := os.MkdirAll(filepath.Join(project, ".codecli"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(project, ".godcli"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(outside, Dir(project)); err != nil {
@@ -155,7 +155,7 @@ func TestRulesAndCommand(t *testing.T) {
 }
 
 // A junction is not resolved by filepath.EvalSymlinks: the queue folder, or
-// .codecli, leading outside the project must still be refused, and Ensure must
+// .godcli, leading outside the project must still be refused, and Ensure must
 // not create folders there.
 func TestQueueFolderJunctionLeavingProjectIsRefused(t *testing.T) {
 	if runtime.GOOS != "windows" {
@@ -163,7 +163,7 @@ func TestQueueFolderJunctionLeavingProjectIsRefused(t *testing.T) {
 	}
 	project, outside := t.TempDir(), t.TempDir()
 	writeFile(t, filepath.Join(outside, "coda", "s1.json"), `{"nome":"evil","compiti":[],"attesa":["x"]}`)
-	if err := exec.Command("cmd", "/c", "mklink", "/J", filepath.Join(project, ".codecli"), outside).Run(); err != nil {
+	if err := exec.Command("cmd", "/c", "mklink", "/J", filepath.Join(project, ".godcli"), outside).Run(); err != nil {
 		t.Skip("mklink /J:", err)
 	}
 	if snap, err := Read(project); err == nil || snap != nil {
@@ -174,7 +174,7 @@ func TestQueueFolderJunctionLeavingProjectIsRefused(t *testing.T) {
 	}
 	other := t.TempDir()
 	project2 := t.TempDir()
-	if err := exec.Command("cmd", "/c", "mklink", "/J", filepath.Join(project2, ".codecli"), other).Run(); err != nil {
+	if err := exec.Command("cmd", "/c", "mklink", "/J", filepath.Join(project2, ".godcli"), other).Run(); err != nil {
 		t.Skip("mklink /J:", err)
 	}
 	if d := Ensure(project2); d != "" {

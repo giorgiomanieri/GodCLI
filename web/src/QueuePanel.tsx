@@ -19,7 +19,7 @@ const STATE_KEY: Record<TaskState, Key> = { inCorso: 'extras.coda.state.inCorso'
 const REFRESH_MS = 10000;
 
 /**
- * The work queue of the open projects (<project>/.codecli/coda): what waits
+ * The work queue of the open projects (<project>/.godcli/coda): what waits
  * for the user first, then each session's tasks, which can be paused and
  * resumed (the session is sent "[GodCLI queue] pause|resume <id>").
  */

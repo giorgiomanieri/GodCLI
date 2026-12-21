@@ -29,6 +29,7 @@ import (
 	"github.com/giorgiomanieri/godcli/internal/envpath"
 	"github.com/giorgiomanieri/godcli/internal/hookcli"
 	"github.com/giorgiomanieri/godcli/internal/rtk"
+	"github.com/giorgiomanieri/godcli/internal/buildcheck"
 	"github.com/giorgiomanieri/godcli/internal/mcpbrowser"
 	"github.com/giorgiomanieri/godcli/internal/mcpsessions"
 	"github.com/giorgiomanieri/godcli/internal/phones"
@@ -63,6 +64,10 @@ func main() {
 	}
 	if len(os.Args) > 1 && os.Args[1] == rtk.Subcommand {
 		rtk.HookMain()
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == buildcheck.Subcommand {
+		buildcheck.HookMain()
 		return
 	}
 	if len(os.Args) > 1 && os.Args[1] == mcpsessions.Subcommand {

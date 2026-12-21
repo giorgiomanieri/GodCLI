@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/giorgiomanieri/godcli/internal/buildcheck"
 )
 
 // LaunchRequest is what a Launcher is told about a CLI GodCLI is starting.
@@ -186,6 +188,12 @@ func (s *Service) systemPromptFile(cwd, sessionID, name string) string {
 		return ""
 	}
 	text := f(cwd, sessionID, s.sessionName(sessionID, name))
+	if rules := buildcheck.Rules(filepath.Dir(s.settings), cwd); rules != "" {
+		if text != "" {
+			text += "\n\n"
+		}
+		text += rules
+	}
 	if text == "" {
 		return ""
 	}

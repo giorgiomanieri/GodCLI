@@ -18,6 +18,7 @@ const maxWatched = 64
 // removed; "" when the project has no usable queue folder. Only *.json files
 // with a valid name directly in the folder count, as in Read.
 func Signature(project string) string {
+	Adopt(project)
 	dir, err := safeDir(project)
 	if err != nil || dir == "" {
 		return ""

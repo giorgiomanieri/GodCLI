@@ -25,7 +25,7 @@ const nameOf = (e: CodaEntry) => e.name || e.title || e.sessionId.slice(0, 8);
 
 /**
  * Rendered by SessionView beside the chat: what each session of the project
- * does, has queued and waits for, read from <project>/.codecli/coda (the
+ * does, has queued and waits for, read from <project>/.godcli/coda (the
  * folder CodeCLI also uses). Pause and resume send the session a
  * "[GodCLI queue]" message through the chat; ✕ hides a waiting item. On a
  * wide screen its left edge is dragged (or moved with the arrow keys) to

@@ -6,7 +6,7 @@ import (
 )
 
 // The plan of a turn: the steps an agent means to take for one request, kept in
-// <project>/.codecli/turno/<session id>.json while the turn runs. GodCLI shows
+// <project>/.godcli/turno/<session id>.json while the turn runs. GodCLI shows
 // it as the bar above the composer and deletes it when the turn ends, so it
 // never outlives its turn (unlike the work queue, which spans many).
 
@@ -26,12 +26,13 @@ type Step struct {
 }
 
 // TurnDir is a project's folder of turn plans.
-func TurnDir(project string) string { return filepath.Join(project, ".codecli", "turno") }
+func TurnDir(project string) string { return filepath.Join(project, Folder, "turno") }
 
 func turnFile(project, sessionID string) string {
 	if !ValidStem(sessionID) {
 		return ""
 	}
+	Adopt(project)
 	dir, err := safeSub(project, TurnDir(project))
 	if err != nil || dir == "" {
 		return ""
