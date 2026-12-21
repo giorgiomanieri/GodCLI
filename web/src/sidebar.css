@@ -109,3 +109,8 @@ body.side-resizing iframe, body.side-resizing .xterm { pointer-events: none; }
 .row-icon-btn { height: 36px; font-size: 20px; border: 1px solid transparent; border-radius: 8px; background: transparent; cursor: pointer; }
 .row-icon-btn:hover { background: var(--surface-2); }
 .row-icon-btn.on { border-color: var(--accent); background: var(--surface-2); }
+
+/* The mark of each session's agent, beside the time. */
+.ts-agent { display: inline-flex; flex: none; }
+.ts-agent :is(.agent-badge, .agent-badge-letter, .agent-mark) { position: static; width: 15px; height: 15px; border-radius: 4px; }
+.ts-agent .agent-badge-letter { font-size: 9px; }

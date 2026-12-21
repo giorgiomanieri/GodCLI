@@ -311,18 +311,40 @@ func (s *Service) Stop(provider, sessionID string) bool {
 		s.mu.Unlock()
 		return false
 	}
+	s.endLocked(k, l)
+	return true
+}
+
+// End ends the CLI of a session now, even in the middle of a turn, for a session about to be
+// deleted. It returns false when the CLI did not exit in time; a session not running is ended.
+func (s *Service) End(provider, sessionID string) bool {
+	s.mu.Lock()
+	k := key{provider, sessionID}
+	l := s.running[k]
+	if l == nil {
+		s.mu.Unlock()
+		return true
+	}
+	return s.endLocked(k, l)
+}
+
+// endLocked forgets a running session, ends its CLI and waits a few seconds for it to exit; it
+// reports whether it did. Called with s.mu held, which it releases.
+func (s *Service) endLocked(k key, l *live) bool {
 	delete(s.running, k)
 	delete(s.byTerminal, l.terminalID)
 	s.mu.Unlock()
+	ended := true
 	if t, err := s.terms.Get(l.terminalID); err == nil {
 		_ = s.terms.Kill(l.terminalID)
 		select {
 		case <-t.Hub.Done():
 		case <-time.After(5 * time.Second):
+			ended = false
 		}
 	}
-	s.Bus.Broadcast(Event{"type": "activity", "provider": provider, "sessionId": sessionID, "state": "idle", "closed": true})
-	return true
+	s.Bus.Broadcast(Event{"type": "activity", "provider": k.provider, "sessionId": k.session, "state": "idle", "closed": true})
+	return ended
 }
 
 // RestartAll does Restart for every running session of an agent; it returns how many wait.

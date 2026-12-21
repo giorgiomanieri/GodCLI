@@ -20,6 +20,7 @@ import { WorktreesHost } from '@/WorktreesDialog';
 import { askChoice } from '@/WorkspaceDialogs';
 import { openWorktrees } from '@/worktreesApi';
 import { AccountMenus } from '@/AccountSwitch';
+import { AgentBadge } from '@/AgentBadge';
 import { providerLabel, type Project, type SearchHit, type Session } from '@/types';
 import { activeTab } from '@/tabs';
 import { Kbd, ProviderDot } from '@/ui';
@@ -233,7 +234,7 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
             }}
             title={`${s().title} · ${providerLabel[s().provider]}`}
           >
-            {/* One dot per row: the session's state (the agent is in the tooltip). */}
+            {/* One dot per row: the session's state (the agent's mark is beside the time). */}
             <span class="dot-slot">
               <StatusDot status={sessionStatus(s())} />
             </span>
@@ -256,6 +257,10 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
                 {props.row.children}
               </span>
             </Show>
+            {/* The session's agent, beside the time. */}
+            <span class="ts-agent">
+              <AgentBadge provider={s().provider} model={s().model} />
+            </span>
             <span class="ts-ago">{ago(s().lastActivity)}</span>
           </button>
           <button

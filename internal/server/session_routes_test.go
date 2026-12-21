@@ -44,9 +44,17 @@ func TestSessionManagementRoutes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	running := true
+	running, ends, ended := true, false, 0
 	mux := http.NewServeMux()
-	(&catalogRoutes{auth: &authRoutes{svc: svc}, cat: cat, running: func(p, id string) bool { return running && p == "claude" && id == sid }}).register(mux)
+	(&catalogRoutes{auth: &authRoutes{svc: svc}, cat: cat, running: func(p, id string) bool { return running && p == "claude" && id == sid },
+		end: func(p, id string) bool {
+			ended++
+			if _, err := os.Stat(path); err != nil {
+				t.Errorf("the file went before the CLI: %v", err)
+			}
+			running = !ends
+			return ends
+		}}).register(mux)
 	h := sameOrigin(mux)
 	do := func(method, path, body string) *httptest.ResponseRecorder {
 		var r io.Reader
@@ -103,14 +111,14 @@ func TestSessionManagementRoutes(t *testing.T) {
 	}
 
 	if rec := do("DELETE", base, ""); rec.Code != 409 || !strings.Contains(rec.Body.String(), "SESSION_RUNNING") {
-		t.Fatalf("delete while running: %d %s", rec.Code, rec.Body)
+		t.Fatalf("delete of a session that does not close: %d %s", rec.Code, rec.Body)
 	}
 	if _, err := os.Stat(path); err != nil {
 		t.Fatalf("file gone while running: %v", err)
 	}
-	running = false
-	if rec := do("DELETE", base, ""); rec.Code != 204 {
-		t.Fatalf("delete: %d %s", rec.Code, rec.Body)
+	ends = true
+	if rec := do("DELETE", base, ""); rec.Code != 204 || running || ended != 2 {
+		t.Fatalf("delete of an open session: %d %s (ended %d)", rec.Code, rec.Body, ended)
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatalf("file still there: %v", err)

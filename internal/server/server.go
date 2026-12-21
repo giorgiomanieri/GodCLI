@@ -58,6 +58,7 @@ func New(d Deps) http.Handler {
 		cr := &catalogRoutes{auth: a, cat: d.Catalog}
 		if d.Chat != nil {
 			cr.running = func(provider, id string) bool { return d.Chat.TerminalOf(provider, id) != "" }
+			cr.end = d.Chat.End
 		}
 		cr.register(mux)
 	}

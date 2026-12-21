@@ -17,6 +17,8 @@ type catalogRoutes struct {
 	cat  *catalog.Catalog
 	// running reports a session with an open terminal in GodCLI; nil means none is.
 	running func(provider, id string) bool
+	// end closes a session's CLI, also during a turn; false when it did not exit.
+	end func(provider, id string) bool
 }
 
 func (c *catalogRoutes) register(mux *http.ServeMux) {
@@ -114,11 +116,20 @@ func (c *catalogRoutes) deleteSession(w http.ResponseWriter, r *http.Request) {
 		writeCoded(w, http.StatusNotFound, "SESSION_NOT_FOUND", "session not found")
 		return
 	}
-	if c.running != nil && c.running(provider, id) {
-		writeCoded(w, http.StatusConflict, "SESSION_RUNNING", "the session is open in a terminal")
-		return
+	// An open session is closed first, also in the middle of a turn: its CLI would write the
+	// transcript again. One that has no transcript is not closed for nothing.
+	if c.running != nil && c.running(provider, id) && c.cat.Path(r.Context(), provider, id) != "" {
+		if c.end == nil || !c.end(provider, id) {
+			writeCoded(w, http.StatusConflict, "SESSION_RUNNING", "the session is open in a terminal and could not be closed")
+			return
+		}
 	}
 	err := c.cat.Delete(r.Context(), provider, id)
+	// Windows may hold the files of a CLI that has just exited for a moment more.
+	for i := 0; i < 10 && err != nil && !errors.Is(err, catalog.ErrNotFound) && r.Context().Err() == nil; i++ {
+		time.Sleep(300 * time.Millisecond)
+		err = c.cat.Delete(r.Context(), provider, id)
+	}
 	switch {
 	case errors.Is(err, catalog.ErrNotFound):
 		writeCoded(w, http.StatusNotFound, "SESSION_NOT_FOUND", "session not found")
