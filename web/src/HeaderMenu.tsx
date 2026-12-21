@@ -1,7 +1,7 @@
 import { For, Show } from 'solid-js';
 
 import { SessionAccountItems } from '@/AccountSwitch';
-import { requestChatTool, type ExportFormat } from '@/chatTools';
+import { requestChatTool } from '@/chatTools';
 import { canClear, openAgents, requestClear } from '@/dialogs';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
@@ -12,12 +12,6 @@ import type { Session } from '@/types';
 import { Kbd } from '@/ui';
 
 /** The whole session saved as a file, in each format. */
-const EXPORTS: [ExportFormat, 'chattools.export.html' | 'chattools.export.md' | 'chattools.export.json'][] = [
-  ['html', 'chattools.export.html'],
-  ['md', 'chattools.export.md'],
-  ['json', 'chattools.export.json'],
-];
-
 /** "⋯" in the session header: what can be done with this conversation. */
 export function HeaderMenu(props: { session: Session; tabKey: string }) {
   const pop = usePopover();
@@ -55,14 +49,6 @@ export function HeaderMenu(props: { session: Session; tabKey: string }) {
               <span class="grow">{t('chattools.find.open')}</span>
               <Kbd keys="Ctrl+F" />
             </button>
-            <For each={EXPORTS}>
-              {([format, label]) => (
-                <button type="button" role="menuitem" data-item class="menu-item" onClick={run(() => requestChatTool(props.tabKey, { kind: 'export', format }))}>
-                  <Icon name="download" size={15} />
-                  <span class="grow">{t(label)}</span>
-                </button>
-              )}
-            </For>
           </Show>
           <div class="menu-sep" role="separator" />
           <button type="button" role="menuitem" data-item class="menu-item" onClick={run(() => closeTab(props.tabKey))}>
