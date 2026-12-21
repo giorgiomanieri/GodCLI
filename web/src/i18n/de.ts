@@ -1,6 +1,7 @@
 import * as agentcfg from './ext/agentcfg';
 import * as extras from './ext/extras';
 import * as more from './ext/more';
+import * as annotate from './ext/annotate';
 import * as browser from './ext/browser';
 import * as images from './ext/images';
 import * as taskmaster from './ext/taskmaster';
@@ -555,5 +556,5 @@ const base: BaseDict = {
   'about.license': 'Lizenz AGPL-3.0',
 };
 
-export const de: Dict = { ...base, ...workspace.de, ...agentcfg.de, ...extras.de, ...more.de, ...browser.de, ...images.de, ...taskmaster.de, ...tailscale.de, ...importer.de, ...usage.de, ...coda.de, ...sidebar.de, ...worktrees.de, ...chatview.de, ...chattools.de, ...cloud.de,
+export const de: Dict = { ...base, ...workspace.de, ...agentcfg.de, ...extras.de, ...more.de, ...browser.de, ...annotate.de, ...images.de, ...taskmaster.de, ...tailscale.de, ...importer.de, ...usage.de, ...coda.de, ...sidebar.de, ...worktrees.de, ...chatview.de, ...chattools.de, ...cloud.de,
   ...localagent.de };

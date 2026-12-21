@@ -136,6 +136,7 @@ export function FilesPane(props: { root: string; tabKey: string; visible: boolea
               onClose={() => void close()}
               onDirty={() => undefined}
               ref={(a) => (viewApi = a)}
+              tabKey={props.tabKey}
               onReveal={canReveal() ? (abs) => void revealInExplorer(abs).catch((e) => setError(errorText(e))) : undefined}
             />
           )}

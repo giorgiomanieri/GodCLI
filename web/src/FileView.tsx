@@ -1,4 +1,4 @@
-import { createEffect, createSignal, on, onCleanup, onMount, Show } from 'solid-js';
+import { createEffect, createSignal, lazy, on, onCleanup, onMount, Show } from 'solid-js';
 
 import { ApiError } from '@/api';
 import type { EditorHandle } from '@/codeMirror';
@@ -20,6 +20,9 @@ export type FileViewApi = { dirty: () => boolean; save: () => Promise<boolean> }
 
 const RAW_LIMIT = 50 * 1024 * 1024;
 const isMarkdown = (p: string) => /\.(md|markdown|mdx)$/i.test(p);
+const isPdf = (p: string) => /\.pdf$/i.test(p);
+/** PDFs and pictures open in the annotator, loaded with pdf.js the first time. */
+const Annotator = lazy(() => import('@/Annotator').then((m) => ({ default: m.Annotator })));
 
 /** One open file: the editor for text, a preview for pictures and Markdown, a note for the rest. */
 export function FileView(props: {
@@ -31,6 +34,8 @@ export function FileView(props: {
   onDirty: (dirty: boolean) => void;
   ref: (api: FileViewApi) => void;
   onReveal?: (abs: string) => void;
+  /** The session tab the notes go to. */
+  tabKey?: string;
 }) {
   const [file, setFile] = createSignal<FileData>();
   const [error, setError] = createSignal('');
@@ -204,14 +209,12 @@ export function FileView(props: {
           <div class="ws-md markdown" innerHTML={previewHtml()} />
         </Show>
         <Show when={file()?.kind === 'image' && file()} keyed>
-          {(f) => (
-            <div class="ws-image">
-              <img src={wsApi.rawUrl(props.root, props.path, f.mtime)} alt={f.name} />
-              <p class="muted">{fileSize(f.size)}</p>
-            </div>
-          )}
+          {(f) => <Annotator root={props.root} path={props.path} kind="image" src={wsApi.rawUrl(props.root, props.path, f.mtime)} tabKey={props.tabKey} />}
         </Show>
-        <Show when={(file()?.kind === 'binary' || file()?.kind === 'large') && file()} keyed>
+        <Show when={(file()?.kind === 'binary' || file()?.kind === 'large') && isPdf(props.path) && (file()?.size ?? 0) <= RAW_LIMIT && file()} keyed>
+          {(f) => <Annotator root={props.root} path={props.path} kind="pdf" src={wsApi.rawUrl(props.root, props.path, f.mtime)} tabKey={props.tabKey} />}
+        </Show>
+        <Show when={(file()?.kind === 'binary' || file()?.kind === 'large') && !(isPdf(props.path) && (file()?.size ?? 0) <= RAW_LIMIT) && file()} keyed>
           {(f) => (
             <div class="ws-placeholder">
               <Icon name="file" size={28} />
