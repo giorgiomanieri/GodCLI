@@ -82,7 +82,7 @@ func New(d Deps) http.Handler {
 		(&chatRoutes{auth: a, svc: d.Chat}).register(mux)
 	}
 	if d.Terminals != nil {
-		(&terminalRoutes{auth: a, mgr: d.Terminals}).register(mux)
+		(&terminalRoutes{auth: a, mgr: d.Terminals, chat: d.Chat}).register(mux)
 	}
 	// Each block registers its routes in its own file.
 	registerWorkspace(mux, a, d)
