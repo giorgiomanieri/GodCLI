@@ -698,13 +698,14 @@ textarea.input { resize: vertical; line-height: 1.45; }
 .sub-running-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: sub-pulse 1.4s ease-in-out infinite; }
 @keyframes sub-pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .sub-running-dot { animation: none; } }
-.sys-gauges { display: flex; align-items: center; gap: 2px; flex: none; }
-.sys-gauge { display: inline-flex; line-height: 0; }
-.sys-gauge-track { stroke: var(--surface-3, var(--border)); }
-.sys-gauge-fill { transition: stroke-dasharray .6s ease, stroke .6s ease; }
-.sys-gauge-pct { font-size: 9.5px; font-weight: 600; fill: var(--text); font-variant-numeric: tabular-nums; }
-.sys-gauge-name { font-size: 6.5px; font-weight: 600; letter-spacing: .04em; fill: var(--text-3); }
-.sys-gauge.off .sys-gauge-pct { fill: var(--text-3); }
+.sys-gauges { display: flex; align-items: center; gap: 10px; flex: none; }
+.sys-gauge { display: inline-flex; flex-direction: column; gap: 4px; min-width: 58px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2, transparent); }
+.sys-gauge-line { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; line-height: 1; }
+.sys-gauge-name { font-size: 11px; font-weight: 600; letter-spacing: .04em; color: var(--text-2); }
+.sys-gauge-pct { font-size: 13px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.sys-gauge-bar { display: block; height: 4px; border-radius: 2px; background: var(--surface-3, var(--border)); overflow: hidden; }
+.sys-gauge-fill { display: block; height: 100%; border-radius: 2px; transition: width .6s ease, background .6s ease; }
+.sys-gauge.off .sys-gauge-pct { color: var(--text-3); }
 .gauges-toggle[aria-pressed='true'] { color: var(--accent); }
 .prev-history { display: flex; flex-direction: column; gap: var(--s3); }
 .prev-history-body { display: flex; flex-direction: column; gap: var(--s3); opacity: .72; }

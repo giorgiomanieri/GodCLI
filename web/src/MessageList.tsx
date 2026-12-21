@@ -145,7 +145,6 @@ function WorkGroup(props: { item: Extract<Item, { kind: 'work' }>; ctx: ListCont
     }
     return Array.from(counts, ([n, c]) => (c > 1 ? n + ' ×' + c : n)).join(' · ');
   };
-  const errors = () => list().filter(hasError).length;
   const folded = () => list().length > FOLD && !props.open.isOpen(props.item.key);
   return (
     <div class="work">
@@ -156,9 +155,6 @@ function WorkGroup(props: { item: Extract<Item, { kind: 'work' }>; ctx: ListCont
             <Icon name="tool" size={14} />
             <span class="work-name">{t('work.steps', { count: list().length })}</span>
             <span class="work-target">{summary()}</span>
-            <Show when={errors()}>
-              <span class="work-flag">{t('work.errors', { count: errors() })}</span>
-            </Show>
             <Icon name="chevron" size={14} class="chev" />
           </button>
         }
