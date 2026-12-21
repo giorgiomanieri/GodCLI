@@ -1163,7 +1163,8 @@ mark { padding: 0 1px; border-radius: 2px; background: color-mix(in srgb, var(--
 
 /* Kept for screen readers, hidden on screen (the session title is on its tab). */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.head-meta .agent-badge { display: inline-flex; }
+/* In the header the mark sits in the line: without position static it went to the page's top left corner. */
+.head-meta .agent-badge { position: static; display: inline-flex; }
 
 /* Token breakdown of a session. */
 .saving-dialog { width: min(100%, 36rem); }
