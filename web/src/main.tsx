@@ -18,5 +18,6 @@ import '@/coda.css';
 import '@/worktrees.css';
 import '@/chatview.css';
 import '@/chattools.css';
+import '@/mobile.css';
 
 render(() => <App />, document.getElementById('root')!);
