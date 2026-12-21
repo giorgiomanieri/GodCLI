@@ -5,10 +5,11 @@ import (
 	"net/http"
 
 	"github.com/giorgiomanieri/godcli/internal/breakdown"
+	"github.com/giorgiomanieri/godcli/internal/buildcheck"
 	"github.com/giorgiomanieri/godcli/internal/rtk"
 )
 
-// Token saving: the rtk switch (internal/rtk) and the
+// Token saving: the rtk switch (internal/rtk), the build check switch (internal/buildcheck) and the
 // breakdown of what a session sent to the model (internal/breakdown).
 func registerAgentSaving(mux *http.ServeMux, a *authRoutes, d Deps) {
 	if d.DataDir != "" {
@@ -43,6 +44,24 @@ func registerAgentSaving(mux *http.ServeMux, a *authRoutes, d Deps) {
 				return
 			}
 			writeJSON(w, http.StatusOK, state(r))
+		})))
+	}
+	if d.DataDir != "" {
+		dir := d.DataDir
+		state := func() map[string]any { return map[string]any{"enabled": buildcheck.Enabled(dir)} }
+		mux.Handle("GET /api/agents/build-check", a.RequireUser(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, http.StatusOK, state())
+		})))
+		mux.Handle("PUT /api/agents/build-check", a.RequireUser(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var body struct{ Enabled bool }
+			if !readJSON(w, r, &body, 1<<10) {
+				return
+			}
+			if err := buildcheck.SetEnabled(dir, body.Enabled); err != nil {
+				writeError(w, http.StatusInternalServerError, "build check not saved")
+				return
+			}
+			writeJSON(w, http.StatusOK, state())
 		})))
 	}
 	if d.Catalog != nil {

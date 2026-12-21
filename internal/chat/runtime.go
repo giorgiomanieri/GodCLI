@@ -662,7 +662,9 @@ func (s *Service) pollTranscripts(ctx context.Context) {
 
 // HookSettings is the claude --settings file content that routes Claude's hooks to "godcli hook".
 // With GodCLI's data folder, Bash commands also go to "godcli rtk-hook", which has rtk rewrite
-// them into their short-output form when the user turned it on (internal/rtk).
+// them into their short-output form when the user turned it on (internal/rtk), and the end of a
+// turn to "godcli build-check", which checks the project's build when the user turned that on
+// (internal/buildcheck).
 func HookSettings(exe string, dataDir ...string) []byte {
 	command := hookCommand(exe)
 	entry := func(timeout int, async bool) []any {
@@ -687,6 +689,8 @@ func HookSettings(exe string, dataDir ...string) []byte {
 	if len(dataDir) > 0 && dataDir[0] != "" {
 		c := map[string]any{"type": "command", "command": rtkHookCommand(exe, dataDir[0]), "timeout": 10}
 		hooks["PreToolUse"] = append(hooks["PreToolUse"].([]any), map[string]any{"matcher": "Bash", "hooks": []any{c}})
+		b := map[string]any{"type": "command", "command": shellWord(exe) + " build-check " + shellWord(dataDir[0]), "timeout": 300}
+		hooks["Stop"] = append(hooks["Stop"].([]any), map[string]any{"hooks": []any{b}})
 	}
 	out, _ := json.MarshalIndent(map[string]any{"hooks": hooks}, "", "  ")
 	return out
