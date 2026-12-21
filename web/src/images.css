@@ -128,3 +128,11 @@ code.ws-folder[role="link"]:hover { border-color: var(--accent); background: var
 .attachment-annotate { position: absolute; left: 2px; bottom: 2px; display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--text-2); box-shadow: var(--shadow-sm); cursor: pointer; }
 .attachment-annotate:hover, .file-annotate:hover { color: var(--accent); }
 .file-annotate { padding: 0; border: 0; background: none; cursor: pointer; }
+
+/* A picture or a video the answer wrote or named: its preview above the card. */
+.msg-file-wrap.with-preview { flex-direction: column; align-items: stretch; width: min(260px, 100%); }
+.msg-file-wrap.with-preview .msg-file-open { align-self: flex-end; margin-top: -32px; }
+.out-preview { display: block; width: 100%; max-height: 200px; padding: 0; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-3); overflow: hidden; cursor: zoom-in; object-fit: contain; }
+.out-preview img { display: block; width: 100%; max-height: 200px; object-fit: contain; }
+video.out-preview { cursor: default; }
+.out-files:has(.with-preview) { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: flex-start; }

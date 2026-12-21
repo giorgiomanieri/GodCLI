@@ -1,6 +1,7 @@
 package server
 
 import (
+	"mime"
 	"net/http"
 	"net/url"
 	"os"
@@ -27,6 +28,7 @@ func (o *openRoutes) register(mux *http.ServeMux) {
 	mux.Handle("POST /api/open", o.auth.RequireUser(http.HandlerFunc(o.open)))
 	mux.Handle("POST /api/open-file", o.auth.RequireUser(http.HandlerFunc(o.openFile)))
 	mux.Handle("POST /api/fs/stat", o.auth.RequireUser(http.HandlerFunc(o.stat)))
+	mux.Handle("GET /api/fs/media", o.auth.RequireUser(http.HandlerFunc(o.media)))
 }
 
 // statEntry is what /api/fs/stat says of a path that exists.
@@ -68,6 +70,45 @@ func (o *openRoutes) stat(w http.ResponseWriter, r *http.Request) {
 		out = append(out, e)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"entries": out})
+}
+
+// previewTypes are the files /api/fs/media serves: pictures, videos, sounds and PDFs, nothing else.
+var previewTypes = map[string]string{
+	".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
+	".bmp": "image/bmp", ".avif": "image/avif", ".ico": "image/x-icon",
+	".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime", ".ogv": "video/ogg",
+	".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".oga": "audio/ogg", ".m4a": "audio/mp4", ".flac": "audio/flac",
+	".pdf": "application/pdf",
+}
+
+// media serves a picture, video, sound or PDF a chat names by its full path, wherever it is
+// (an agent often saves its captures outside the project): the chat's preview cards. Any other
+// kind of file is refused, and SVG too (it can carry scripts).
+func (o *openRoutes) media(w http.ResponseWriter, r *http.Request) {
+	p := r.URL.Query().Get("path")
+	ct := previewTypes[strings.ToLower(filepath.Ext(p))]
+	if ct == "" || !filepath.IsAbs(p) || strings.ContainsRune(p, 0) || strings.HasPrefix(p, `\\`) || strings.HasPrefix(p, "//") {
+		writeCoded(w, http.StatusForbidden, "NOT_MEDIA", "only pictures, videos, sounds and PDFs, by full path")
+		return
+	}
+	f, err := os.Open(filepath.Clean(p))
+	if err != nil {
+		writeCoded(w, http.StatusNotFound, "NOT_FOUND", "no such file")
+		return
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil || !fi.Mode().IsRegular() {
+		writeCoded(w, http.StatusNotFound, "NOT_FOUND", "no such file")
+		return
+	}
+	h := w.Header()
+	h.Set("Content-Type", ct)
+	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Cache-Control", "private, max-age=300")
+	h.Set("Content-Disposition", mime.FormatMediaType("inline", map[string]string{"filename": fi.Name()}))
+	http.ServeContent(w, r, "", fi.ModTime(), f)
 }
 
 // runnable are the kinds of file that would run as programs rather than open in one:

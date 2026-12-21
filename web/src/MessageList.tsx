@@ -24,6 +24,7 @@ import { ChatViewLazyRow } from '@/ChatViewRow';
 import { ChatViewCitations, ChatViewTodoBody, ChatViewWorkflow, todoSummary } from '@/ChatViewTools';
 import { isSessionTool, SessionLaunchCard } from '@/sessionLaunch';
 import { AnsweredQuestionCard, readQuestions } from '@/AnsweredQuestion';
+import { mentionedMedia } from '@/mentionedFiles';
 import type { AnsweredQuestion } from '@/types';
 
 /** Where the messages belong: the folder for short paths, the session for its subagents. */
@@ -234,6 +235,11 @@ function MessageView(props: { message: Message; ctx: ListContext; files?: string
   const m = () => props.message;
   const [sheet, setSheet] = createSignal(false);
   const press = useLongPress(() => setSheet(true));
+  /** The cards under an answer: the files its turn wrote, and the media and PDFs it names. */
+  const cards = createMemo(() => {
+    if (m().kind !== 'text' || m().role === 'user') return props.files ?? [];
+    return [...(props.files ?? []), ...mentionedMedia(m().content ?? '', props.ctx.cwd)];
+  });
   const place = {
     get sessionId() {
       return props.ctx.sessionId;
@@ -273,8 +279,8 @@ function MessageView(props: { message: Message; ctx: ListContext; files?: string
           <MessageMarkdown class={'msg assistant markdown' + (m().isError ? ' error' : '')} text={m().content ?? ''} cwd={props.ctx.cwd} />
           <ChatViewCitations message={m()} />
           <MessageImages images={m().images} />
-          <Show when={props.files?.length}>
-            <OutputFiles paths={props.files!} cwd={props.ctx.cwd} />
+          <Show when={cards().length}>
+            <OutputFiles paths={cards()} cwd={props.ctx.cwd} />
           </Show>
           <Show when={props.left?.length}>
             <details class="turn-left">

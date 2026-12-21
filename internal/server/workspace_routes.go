@@ -6,6 +6,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -214,7 +215,12 @@ func (wr *workspaceRoutes) raw(w http.ResponseWriter, r *http.Request) {
 	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
 	h.Set("Cache-Control", "no-store")
 	name := fi.Name()
-	if ct := workspace.ImageType(name); ct != "" {
+	ct := workspace.ImageType(name)
+	if ct == "" {
+		// Videos and sounds play in the chat's preview cards (http.ServeContent answers ranges).
+		ct = mediaTypes[strings.ToLower(filepath.Ext(name))]
+	}
+	if ct != "" {
 		h.Set("Content-Type", ct)
 		h.Set("Content-Disposition", mime.FormatMediaType("inline", map[string]string{"filename": name}))
 	} else {
@@ -222,6 +228,12 @@ func (wr *workspaceRoutes) raw(w http.ResponseWriter, r *http.Request) {
 		h.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
 	}
 	http.ServeContent(w, r, "", fi.ModTime(), f)
+}
+
+// mediaTypes are the videos and sounds the raw route serves inline, for the chat's preview cards.
+var mediaTypes = map[string]string{
+	".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime", ".ogv": "video/ogg",
+	".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".oga": "audio/ogg", ".m4a": "audio/mp4", ".flac": "audio/flac",
 }
 
 type pathBody struct {
