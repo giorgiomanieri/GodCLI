@@ -50,6 +50,49 @@ type Rehomer interface {
 	// RehomeTarget names the account to move the session to ("" = stay).
 	RehomeTarget(ctx context.Context, provider, transcript string) string
 	MoveSession(ctx context.Context, provider, transcript, to string) (string, error)
+	// ReturnToOwner moves a transcript back to the folder of the account that
+	// owns it (after Claude copied the session to another one).
+	ReturnToOwner(ctx context.Context, provider, transcript string)
+}
+
+// carryOn moves what GodCLI keeps about a session to the id it goes on
+// under after Claude copied it to another account (its title, favourite and
+// archive state, Code Mode, work queue and scheduled messages), and puts the
+// original back in the folder of the account that owns it.
+func (s *Service) carryOn(old, now key) {
+	ctx := context.Background()
+	if s.db != nil {
+		for _, q := range []string{
+			"UPDATE OR IGNORE session_prefs SET session_id = ? WHERE provider = ? AND session_id = ?",
+			"UPDATE OR IGNORE extras_queue SET session_id = ? WHERE provider = ? AND session_id = ?",
+			"UPDATE OR IGNORE extras_scheduled SET session_id = ? WHERE provider = ? AND session_id = ?",
+		} {
+			_, _ = s.db.ExecContext(ctx, q, now.session, old.provider, old.session)
+		}
+		_, _ = s.db.ExecContext(ctx, "INSERT OR IGNORE INTO agentcfg_codemode (session_id, enabled, updated_at) SELECT ?, enabled, updated_at FROM agentcfg_codemode WHERE session_id = ?",
+			now.session, old.session)
+	}
+	if s.cat == nil {
+		return
+	}
+	s.mu.Lock()
+	rh, _ := s.launcher.(Rehomer)
+	s.mu.Unlock()
+	path := s.cat.Path(ctx, old.provider, old.session)
+	if rh == nil || path == "" {
+		return
+	}
+	// Claude still writes a last row or two at the old id: the original goes
+	// back once it is done, and a row written after joins it.
+	go func() {
+		for _, wait := range []time.Duration{5 * time.Second, 30 * time.Second} {
+			time.Sleep(wait)
+			if _, err := os.Stat(path); err == nil {
+				rh.ReturnToOwner(ctx, old.provider, path)
+				_, _ = s.cat.Scan(ctx)
+			}
+		}
+	}()
 }
 
 // rehome moves a session to the account its Launcher names before a message

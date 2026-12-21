@@ -71,6 +71,9 @@ func (t *terminalRoutes) start(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if t.chat != nil && body.Resume != "" {
+		t.chat.WatchTerminal(body.Kind, body.Resume, term.ID, body.Dir)
+	}
 	writeJSON(w, http.StatusOK, info(term))
 }
 

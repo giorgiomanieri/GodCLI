@@ -23,9 +23,10 @@ import { paneOf, sendRequest, setPane, type Pane } from '@/workspaceState';
 export function Workspace() {
   useTerminalEvents();
   useEvent('session_started', refreshCatalog);
-  // /clear: Claude goes on under a new id, and the tabs of the old one follow it.
+  // /clear, or a copy to another account: Claude goes on under a new id, and
+  // the tabs of the old one follow it.
   useEvent('session_started', (e) => {
-    if (e.previousSessionId && e.reason === 'clear') moveSession(e.provider, e.previousSessionId, e.sessionId);
+    if (e.previousSessionId && (e.reason === 'clear' || e.reason === 'account')) moveSession(e.provider, e.previousSessionId, e.sessionId);
   });
   // A click on a Windows notification asks to show its session.
   useEvent('open_session', (e) => void openSessionById(e.provider, e.sessionId));

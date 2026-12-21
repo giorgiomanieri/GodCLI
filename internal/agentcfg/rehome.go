@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"path/filepath"
+	"strings"
 )
 
 // RehomeTarget names the account a Claude session should move to before it
@@ -67,4 +69,108 @@ func endsInUsageLimit(path string) bool {
 		return row.Type == "assistant" && (row.APIError == "usage_limit_reached" || row.Quota != nil && row.Quota.Status == "rejected")
 	}
 	return false
+}
+
+// ReturnToOwner moves a Claude transcript back to the folder of the account
+// its last session-owner row names, when another account's folder holds it:
+// after Claude copied a moved session to the account it ran with, the
+// original stays with the account that started it, as Claude says.
+func (s *Service) ReturnToOwner(ctx context.Context, provider, transcript string) {
+	if provider != "claude" || transcript == "" {
+		return
+	}
+	owner := sessionOwner(transcript)
+	holder := s.ProfileOf(provider, transcript)
+	rel, err := filepath.Rel(filepath.Join(holder.Dir, "projects"), transcript)
+	if err != nil || strings.HasPrefix(rel, "..") {
+		return
+	}
+	for _, a := range s.Profiles(provider) {
+		if a.Name == holder.Name {
+			continue
+		}
+		target := filepath.Join(a.Dir, "projects", rel)
+		if owner == "" && fileExists(target) {
+			// Only rows Claude wrote after the move: they join the original.
+			mergeStub(transcript, target)
+			return
+		}
+		if owner == "" || s.accountUUID(a) != owner {
+			continue
+		}
+		if fileExists(target) {
+			// Moved already: what Claude wrote after (its last rows) joins it.
+			mergeStub(transcript, target)
+			return
+		}
+		_, _ = s.MoveSession(ctx, provider, transcript, a.Name)
+		return
+	}
+}
+
+func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
+
+// mergeStub appends to a transcript the rows Claude wrote at its old place
+// after it moved, and removes that file, when it holds no conversation.
+func mergeStub(stub, target string) {
+	data, err := os.ReadFile(stub)
+	if err != nil || len(data) > 1<<20 || bytes.Contains(data, []byte(`"type":"user"`)) || bytes.Contains(data, []byte(`"type":"assistant"`)) {
+		return
+	}
+	f, err := os.OpenFile(target, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		return
+	}
+	if len(data) > 0 && data[len(data)-1] != '\n' {
+		data = append(data, '\n')
+	}
+	_, werr := f.Write(data)
+	if f.Close() == nil && werr == nil {
+		_ = os.Remove(stub)
+	}
+}
+
+// accountUUID is the Claude account a profile is signed in with ("" when none).
+func (s *Service) accountUUID(a Account) string {
+	data, err := readFile(s.claudeJSON(a))
+	if err != nil || data == nil {
+		return ""
+	}
+	var cfg struct {
+		OAuthAccount *struct {
+			UUID string `json:"accountUuid"`
+		} `json:"oauthAccount"`
+	}
+	if json.Unmarshal(data, &cfg) != nil || cfg.OAuthAccount == nil {
+		return ""
+	}
+	return cfg.OAuthAccount.UUID
+}
+
+// sessionOwner is the account the last session-owner row of a transcript names.
+func sessionOwner(path string) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	const tail = 1 << 20
+	if info, err := f.Stat(); err == nil && info.Size() > tail {
+		_, _ = f.Seek(info.Size()-tail, io.SeekStart)
+	}
+	data, _ := io.ReadAll(io.LimitReader(f, tail))
+	lines := bytes.Split(data, []byte("\n"))
+	for i := len(lines) - 1; i >= 0; i-- {
+		if !bytes.Contains(lines[i], []byte(`"session-owner"`)) {
+			continue
+		}
+		var row struct {
+			Type string `json:"type"`
+			UUID string `json:"accountUuid"`
+		}
+		if json.Unmarshal(bytes.TrimSpace(lines[i]), &row) == nil && row.Type == "session-owner" {
+			return row.UUID
+		}
+	}
+	return ""
 }
