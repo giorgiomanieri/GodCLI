@@ -24,6 +24,7 @@ import { Modal } from '@/ui';
 const TerminalView = lazy(() => import('@/TerminalView').then((m) => ({ default: m.TerminalView })));
 const BrowserPanel = lazy(() => import('@/BrowserPanel').then((m) => ({ default: m.BrowserPanel })));
 const TasksDialog = lazy(() => import('@/TasksPane').then((m) => ({ default: m.TasksDialog })));
+const Annotator = lazy(() => import('@/Annotator').then((m) => ({ default: m.Annotator })));
 
 /** "Azzera contesto": Claude goes on in the same terminal with a new, empty session. */
 function ClearDialog(props: { tabKey: string }) {
@@ -155,6 +156,29 @@ export function DialogHost() {
       </Match>
       <Match when={dialog()?.kind === 'image' && dialog()} keyed>
         {(d) => d.kind === 'image' && <ImageViewer src={d.src} alt={d.alt} list={d.list} index={d.index} onClose={closeDialog} />}
+      </Match>
+      <Match when={dialog()?.kind === 'annotate' && dialog()} keyed>
+        {(d) =>
+          d.kind === 'annotate' && (
+            <Modal label={d.name} class="annotate-dialog" onClose={closeDialog}>
+              <header class="annotate-head">
+                <Icon name="note" size={16} />
+                <strong class="annotate-title" title={d.label}>
+                  {d.name}
+                </strong>
+                <a class="icon-btn sm" href={d.src} download={d.name} aria-label={t('ann.download')} title={t('ann.download')}>
+                  <Icon name="download" size={16} />
+                </a>
+                <button type="button" class="icon-btn sm" onClick={closeDialog} aria-label={t('common.closeEsc')} title={t('common.closeEsc')}>
+                  <Icon name="close" size={16} />
+                </button>
+              </header>
+              <div class="annotate-body">
+                <Annotator kind={d.annKind} src={d.src} label={d.label} noteKey={'godcli-annotations:chat::' + d.label} onSent={closeDialog} />
+              </div>
+            </Modal>
+          )
+        }
       </Match>
       <Match when={dialog()?.kind === 'terminal' && dialog()} keyed>
         {(d) => d.kind === 'terminal' && <TerminalDialog terminalId={d.terminalId} title={d.title} />}

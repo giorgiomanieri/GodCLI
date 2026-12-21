@@ -106,3 +106,16 @@
   .attachment-file { width: min(220px, calc(100vw - 80px)); }
   .msg-file { width: min(256px, calc(100vw - 48px)); }
 }
+
+/* Annotator entry points (Annotator.tsx, loaded later, has its own annotator.css). */
+/* An attachment of the chat in the annotator, in a large window. */
+.modal.annotate-dialog { width: min(100%, 78rem); height: min(100%, 52rem); max-height: none; }
+.annotate-head { flex: none; display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); border-bottom: 1px solid var(--border); }
+.annotate-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.annotate-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.annotate-body > .ann { flex: 1; }
+
+/* The annotator's button on attachments of the composer. */
+.attachment-annotate { position: absolute; left: 2px; bottom: 2px; display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--text-2); box-shadow: var(--shadow-sm); cursor: pointer; }
+.attachment-annotate:hover, .file-annotate:hover { color: var(--accent); }
+.file-annotate { padding: 0; border: 0; background: none; cursor: pointer; }

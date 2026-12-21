@@ -3,7 +3,7 @@ import { Portal } from 'solid-js/web';
 
 import { FileTile } from '@/AttachmentFiles';
 import { type Attachments, formatSize } from '@/attachments';
-import { openImage } from '@/dialogs';
+import { annotatable, openAnnotate, openImage } from '@/dialogs';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
 
@@ -16,6 +16,17 @@ const ImageEditor = lazy(() => import('@/ImageEditor').then((m) => ({ default: m
  */
 export function AttachmentStrip(props: { a: Attachments }) {
   const [editing, setEditing] = createSignal(0);
+  /** A PDF or picture being attached, in the annotator: the notes join the same message. */
+  const annotate = (id: number) => {
+    const item = props.a.items().find((a) => a.id === id);
+    const kind = item?.asset && annotatable(item.name, item.type);
+    if (!item?.asset || !kind) return;
+    openAnnotate(kind, item.image && item.preview ? item.preview : item.asset.url, item.asset.path || item.name, item.name);
+  };
+  const canAnnotate = (id: number) => {
+    const item = props.a.items().find((a) => a.id === id);
+    return !!item?.asset && !!annotatable(item.name, item.type);
+  };
   const open = (id: number) => {
     const item = props.a.items().find((a) => a.id === id);
     if (!item) return;
@@ -48,6 +59,11 @@ export function AttachmentStrip(props: { a: Attachments }) {
                         <Icon name="alert" size={15} />
                       </span>
                     </Show>
+                    <Show when={canAnnotate(item.id)}>
+                      <button type="button" class="file-action file-annotate" onClick={() => annotate(item.id)} aria-label={t('ann.openNamed', { name: item.name })} title={t('ann.open')}>
+                        <Icon name="note" size={15} />
+                      </button>
+                    </Show>
                     <button type="button" class="attachment-remove" onClick={() => props.a.remove(item.id)} aria-label={t('att.removeAria', { name: item.name })} title={t('att.remove')}>
                       <Icon name="close" size={12} />
                     </button>
@@ -62,6 +78,11 @@ export function AttachmentStrip(props: { a: Attachments }) {
                     <span class="attachment-edit" aria-hidden="true">
                       <Icon name="edit" size={11} />
                     </span>
+                  </Show>
+                  <Show when={canAnnotate(item.id)}>
+                    <button type="button" class="attachment-annotate" onClick={() => annotate(item.id)} aria-label={t('ann.openNamed', { name: item.name })} title={t('ann.open')}>
+                      <Icon name="note" size={11} />
+                    </button>
                   </Show>
                   <Show when={!item.asset && !item.error}>
                     <span class="attachment-state" aria-label={t('common.loadingAria')}>

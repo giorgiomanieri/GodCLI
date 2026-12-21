@@ -26,7 +26,7 @@ const isFile = (img: MessageImage) => !!img.url?.startsWith('/api/assets/') && !
 export function MessageImages(props: { images: MessageImage[] | undefined; align?: 'end' }) {
   const list = () => (props.images ?? []).filter((img) => !isFile(img) && imageSrc(img));
   const files = () => (props.images ?? []).filter(isFile).map((img) => ({ path: img.url ?? '' }));
-  const all = () => list().map((img, i) => ({ src: imageSrc(img), alt: t('img.alt', { n: i + 1 }) }));
+  const all = () => list().map((img, i) => ({ src: imageSrc(img), alt: t('img.alt', { n: i + 1 }), path: img.path }));
   return (
     <>
       <MessageFiles files={files()} align={props.align} />
