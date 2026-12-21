@@ -77,6 +77,7 @@ var Tools = []Tool{
 		InputSchema: obj(map[string]any{
 			"provider": str("The agent of the new session (for example claude or codex)."),
 			"message":  str("Its first task."),
+			"title":    str("Its name in the GodCLI sidebar (for example the role it has, such as \"Prove\"). Give it: left out, the session is named after its first message."),
 			"project":  str("Its folder: a project path from list_projects. Left out, the folder this session runs in."),
 		}, "provider", "message"),
 	},

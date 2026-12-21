@@ -42,7 +42,8 @@ type Request struct {
 	Resume string
 	// NewSessionID starts Claude on this id (claude --session-id), so its transcript is known at once.
 	NewSessionID string
-	// Settings is a settings file for this launch only (claude --settings): GodCLI's hooks.
+	// Name is the display name of a new Claude session (claude --name): what other sessions see in ListAgents.
+	Name string	// Settings is a settings file for this launch only (claude --settings): GodCLI's hooks.
 	Settings string
 	// Model and Effort choose the model of a Claude or Codex start.
 	Model, Effort string
@@ -248,6 +249,9 @@ func (m *Manager) commandFor(req Request) (string, []string, error) {
 			args = []string{"--resume", req.Resume}
 		case req.NewSessionID != "":
 			args = []string{"--session-id", req.NewSessionID}
+			if req.Name != "" {
+				args = append(args, "--name", req.Name)
+			}
 		}
 		if req.Settings != "" {
 			args = append(args, "--settings", req.Settings)

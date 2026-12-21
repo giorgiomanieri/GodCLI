@@ -16,7 +16,8 @@ func TestPermissionModeOnTheCommandLine(t *testing.T) {
 		want string // the arguments, or "" for a refusal
 	}{
 		{"claude default", Request{Kind: Claude, NewSessionID: "s1"}, "--session-id s1"},
-		{"claude plan on start", Request{Kind: Claude, NewSessionID: "s1", PermissionMode: "plan"}, "--session-id s1 --permission-mode plan"},
+		{"claude named", Request{Kind: Claude, NewSessionID: "s1", Name: "Prove"}, "--session-id s1 --name Prove"},
+		{"claude resume keeps its name", Request{Kind: Claude, Resume: "s1", Name: "Prove"}, "--resume s1"},		{"claude plan on start", Request{Kind: Claude, NewSessionID: "s1", PermissionMode: "plan"}, "--session-id s1 --permission-mode plan"},
 		{"claude bypass on resume", Request{Kind: Claude, Resume: "s1", Model: "opus", PermissionMode: "bypassPermissions"},
 			"--resume s1 --model opus --permission-mode bypassPermissions"},
 		{"claude accept edits", Request{Kind: Claude, Resume: "s1", PermissionMode: "acceptEdits"}, "--resume s1 --permission-mode acceptEdits"},

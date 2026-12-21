@@ -138,6 +138,8 @@ type SendRequest struct {
 	EffortAuto bool
 	// HandoffID puts a prepared handoff before the text and links the sessions.
 	HandoffID string
+	// Name is the display name of a session it starts (claude --name).
+	Name string
 	// CodeMode is the Code Mode of a new Claude session (nil: the general choice).
 	CodeMode *bool
 }
@@ -252,6 +254,7 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 	case provider == "claude":
 		sessionID = newUUID()
 		req.NewSessionID = sessionID
+		req.Name = r.Name
 	default:
 		// Codex chooses its own id: the session is known by its terminal until its rollout appears.
 		sessionID = pendingPrefix + terminalID
