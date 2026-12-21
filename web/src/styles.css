@@ -1133,7 +1133,13 @@ mark { padding: 0 1px; border-radius: 2px; background: color-mix(in srgb, var(--
 /* Tabs pinned to the top; the one not pinned is in italics */
 .tab.loose .tab-title { font-style: italic; }
 .tab .tab-pin { opacity: .7; flex: none; }
-.sess-pin { display: inline-flex; align-items: center; opacity: .6; padding: 0 4px; }
+/* The pin of a session row: shown on hover, kept when the session is pinned */
+.sess-pin-btn { flex: none; width: 24px; height: 26px; color: var(--text-3); }
+.sess-pin-btn:not(.on) { position: absolute; right: 30px; top: 50%; margin-top: -13px; opacity: 0; background: var(--surface-3); }
+.sess-pin-btn.on { color: var(--text-2); }
+.sess-row:hover .sess-pin-btn, .sess-row:focus-within .sess-pin-btn { opacity: 1; }
+.sess-row:hover .sess-pin-btn.on, .sess-row:focus-within .sess-pin-btn.on { margin-right: 28px; }
+@media (hover: none) { .sess-pin-btn:not(.on) { display: none; } .sess-pin-btn.on { margin-right: 28px; } }
 
 /* A quote in a person's message */
 .msg.user .user-quote { margin: 6px 0; padding: 2px 0 2px 10px; border-left: 3px solid currentColor; opacity: .75; white-space: pre-wrap; }

@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 
-import { byPinnedRecent, hasSessions, loadMany, loadSessions, projects, projectsError, sessionsOf } from '@/catalog';
+import { byPinnedRecent, hasSessions, loadMany, loadSessions, projects, projectsError, refreshCatalog, sessionsOf } from '@/catalog';
+import { ApiError } from '@/api';
 import { ago } from '@/format';
 import { openArchived, openContext, openDialog, openSettings, requestDelete } from '@/dialogs';
 import { fuzzy } from '@/fuzzy';
@@ -10,7 +11,7 @@ import { createRowMenu, InlineEdit, RowMenuList, type MenuEntry } from '@/RowMen
 import { sessionOfHit, useSearch } from '@/search';
 import { archiveProject, archiveSession, copyProjectPath, copySessionId, pinProject, pinSession, renameProject, renameSession, showNotice } from '@/sessionActions';
 import { errorText } from '@/format';
-import { isShared, loadShare, setProjectShared } from '@/share';
+import { isShared, loadShare, outsideCloud, setProjectShared } from '@/share';
 import { Snippet } from '@/Snippet';
 import { expandProject, goHome, isExpanded, openPalette, selectSession, session, setView, startChoosing, toggleSidebar } from '@/store';
 import { UpdateNotice } from '@/UpdateNotice';
@@ -241,11 +242,20 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
             </Show>
             <span class="ts-ago">{ago(s().lastActivity)}</span>
           </button>
-          <Show when={s().pinned}>
-            <span class="sess-pin" title={t('tabs.pinned')}>
-              <Icon name="pin" size={12} />
-            </span>
-          </Show>
+          <button
+            type="button"
+            class="icon-btn sess-pin-btn"
+            classList={{ on: !!s().pinned }}
+            aria-pressed={!!s().pinned}
+            aria-label={(s().pinned ? t('tabs.unpin') : t('tabs.pin')) + ': ' + name()}
+            title={s().pinned ? t('tabs.unpin') : t('tabs.pin')}
+            onClick={(e) => {
+              e.stopPropagation();
+              void pinSession(s(), !s().pinned);
+            }}
+          >
+            <Icon name="pin" size={13} />
+          </button>
           <button
             type="button"
             class="icon-btn row-action"
@@ -318,6 +328,21 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
     return s && !s.id && folders().includes(s.cwd) ? s : undefined;
   };
   const entries = (): MenuEntry[] => (isProjectSelected(props.project) && selectionCount() > 1 ? selectionEntries() : projectEntries());
+  /** Shares the project: one outside the cloud folder is copied there first, and goes on there. */
+  const shareToCloud = () =>
+    void setProjectShared(path(), true).then(
+      (st) => {
+        if (st.path.toLowerCase() !== path().toLowerCase()) {
+          refreshCatalog();
+          showNotice(t('share.copied', { path: st.path }));
+        } else showNotice(t('share.onNotice', { count: st.count }));
+      },
+      (e) =>
+        showNotice(
+          e instanceof ApiError && e.code === 'PROJECT_RUNNING' ? t('share.running') : e instanceof ApiError && e.code === 'COPY_FAILED' ? t('share.copyFailed', { error: e.message.replace(/^.*?: /, '') }) : errorText(e),
+          'error',
+        ),
+    );
   const projectEntries = (): MenuEntry[] => [
     { icon: 'plus', label: t('sidebar.project.newSession'), run: () => startChoosing(path()) },
     { icon: 'star', label: props.project.pinned ? t('sidebar.fav.remove') : t('sidebar.fav.add'), run: () => void pinProject(props.project, !props.project.pinned) },
@@ -328,12 +353,10 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
     {
       icon: 'cloud',
       label: isShared(path()) ? t('share.menuOff') : t('share.menuOn'),
-      run: () =>
-        void setProjectShared(path(), !isShared(path())).then(
-          (st) => showNotice(st.enabled ? t('share.onNotice', { count: st.count }) : t('share.offNotice')),
-          (e) => showNotice(errorText(e), 'error'),
-        ),
+      run: () => (isShared(path()) ? void setProjectShared(path(), false).then(() => showNotice(t('share.offNotice')), (e) => showNotice(errorText(e), 'error')) : shareToCloud()),
     },
+    // Shared before the copy existed, outside the cloud folder: its folder can still go there.
+    ...(isShared(path()) && outsideCloud(path()) ? [{ icon: 'cloud', label: t('share.menuCopy'), run: shareToCloud } as MenuEntry] : []),
     { icon: 'branch', label: t('wt.menu'), run: () => openWorktrees(path(), props.project.name) },
     { icon: 'palette', label: t('sidebar.color.menu'), run: () => setColoring(true) },
     { icon: 'edit', label: t('sessions.rename'), separator: true, run: () => setRenaming(true) },

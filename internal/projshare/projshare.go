@@ -233,7 +233,8 @@ func inside(root, path string) bool {
 	return strings.HasPrefix(p, r)
 }
 
-// SetEnabled turns sharing on or off for project; on, it syncs at once.
+// SetEnabled turns sharing on or off for project; on, it syncs at once. A project outside the
+// cloud folder is first copied into it, and goes on there (CopyToCloud): Status.Path is the copy.
 func (s *Service) SetEnabled(ctx context.Context, project string, on bool) (Status, error) {
 	project = cleanPath(project)
 	if !filepath.IsAbs(project) {
@@ -241,6 +242,15 @@ func (s *Service) SetEnabled(ctx context.Context, project string, on bool) (Stat
 	}
 	if info, err := os.Stat(project); err != nil || !info.IsDir() {
 		return Status{}, errors.New("the project folder cannot be read")
+	}
+	if on {
+		s.mu.Lock()
+		to, err := s.CopyToCloud(ctx, project, s.CloudRoot(ctx))
+		s.mu.Unlock()
+		if err != nil {
+			return Status{}, &CopyError{Err: err}
+		}
+		project = to
 	}
 	mode := "off"
 	if on {
