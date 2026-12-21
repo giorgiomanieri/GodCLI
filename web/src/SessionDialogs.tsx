@@ -11,7 +11,7 @@ import { sessionTitle } from '@/titles';
 import type { ArchivedList, Project, Session, TrashPurged } from '@/types';
 import { Modal, ProviderDot } from '@/ui';
 
-/** "Elimina…": says plainly that the files go for good, and what happens when the session is still open. */
+/** "Elimina…": says plainly that the files go for good, and that an open session is closed first. */
 export function DeleteSessionDialog(props: { session: Session; back?: boolean }) {
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal('');

@@ -109,7 +109,7 @@ export async function restoreSession(s: Session) {
   refreshCatalog();
 }
 
-/** Deletes the session's files for good; throws when the server refuses (409 SESSION_RUNNING while it is open in a terminal). */
+/** Deletes the session's files for good; an open one is closed first. Throws when the server refuses (409 SESSION_RUNNING when it could not be closed). */
 export async function deleteSession(s: Session) {
   await api(sessionPath(s), { method: 'DELETE' });
   removeSessionFromCatalog(s.provider, s.id);

@@ -47,7 +47,7 @@ custom title when there is one):
 - `DELETE /api/sessions/{provider}/{id}` → 204. Deletes the session's transcript files for
   good (for Claude also its subagents folder), and what GodCLI keeps about it.
   Only files inside `~/.claude/projects` or `~/.codex/sessions` are touched.
-  409 `SESSION_RUNNING` while the session has an open terminal in GodCLI; 404 `SESSION_NOT_FOUND`.
+  A session open in GodCLI is closed first, also during a turn; 409 `SESSION_RUNNING` when it could not be. 404 `SESSION_NOT_FOUND`.
 
 ## Search
 
