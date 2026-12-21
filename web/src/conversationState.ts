@@ -20,19 +20,39 @@ export type SendExtras = { model?: string; effort?: string; effortAuto?: boolean
 
 export type Activity = { state: ActivityState; tool?: string };
 
-/** Merges messages by id: a known id replaces its old copy in place, new ones go after (or before, for older pages). */
+/** Whether two values read from JSON are the same. */
+function sameJson(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+  const x = a as Record<string, unknown>;
+  const y = b as Record<string, unknown>;
+  const keys = Object.keys(x);
+  return keys.length === Object.keys(y).length && keys.every((k) => k in y && sameJson(x[k], y[k]));
+}
+
+/**
+ * Merges messages by id. One read again with nothing new keeps its object (and the list, when all
+ * do), so its row is not built again: its pictures would load again and move the chat.
+ * A changed one replaces its old copy in place, new ones go after (or before, for older pages).
+ */
 export function mergeMessages(current: Message[], incoming: Message[], where: 'append' | 'prepend'): Message[] {
   const index = new Map(current.map((m, i) => [m.id, i]));
   const next = current.slice();
   const fresh: Message[] = [];
+  let changed = false;
   for (const m of incoming) {
     const at = index.get(m.id);
-    if (at !== undefined) next[at] = m;
-    else {
+    if (at !== undefined) {
+      const old = at < 0 ? undefined : next[at];
+      if (!old || sameJson(old, m)) continue;
+      next[at] = m;
+      changed = true;
+    } else {
       index.set(m.id, -1);
       fresh.push(m);
     }
   }
+  if (!changed && !fresh.length) return current;
   return where === 'append' ? [...next, ...fresh] : [...fresh, ...next];
 }
 
@@ -125,7 +145,7 @@ export function useConversation(session: () => Session, active: () => boolean, t
       if (id() !== sessionId) return;
       // The questions answered before: shown again in the chat where they were asked.
       api<AnsweredQuestion[]>('/sessions/' + provider() + '/' + encodeURIComponent(sessionId) + '/questions')
-        .then((list) => id() === sessionId && setAnswered(list ?? []))
+        .then((list) => id() === sessionId && setAnswered((old) => (sameJson(old, list ?? []) ? old : (list ?? []))))
         .catch(() => undefined);
       if (page) {
         // The newest page: what the live updates missed goes where it belongs, not above what is shown.

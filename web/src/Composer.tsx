@@ -181,8 +181,15 @@ export function Composer(props: {
   const resize = () => {
     // In a hidden tab the box measures 0: leave it, and measure when it shows.
     if (!area.isConnected || area.offsetParent === null) return;
+    // The box around keeps its height while the text is measured: a dock that shrank for an instant
+    // made the chat above taller, which moved it off its last line at every key.
+    const box = area.parentElement!;
+    const kept = box.style.minHeight;
+    box.style.minHeight = box.getBoundingClientRect().height + 'px';
     area.style.height = 'auto';
-    area.style.height = Math.min(area.scrollHeight, MAX_HEIGHT) + 'px';
+    const height = Math.min(area.scrollHeight, MAX_HEIGHT) + 'px';
+    area.style.height = height;
+    box.style.minHeight = kept;
   };
   onMount(() => {
     const seen = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && resize());
