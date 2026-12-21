@@ -44,8 +44,7 @@ type Launcher interface {
 }
 
 // Rehomer, when the Launcher is one, moves a session to another account
-// before it goes on: a Claude session whose account hit its usage limit
-// resumes with the active account.
+// before it goes on: a Claude session resumes with the active account.
 type Rehomer interface {
 	// RehomeTarget names the account to move the session to ("" = stay).
 	RehomeTarget(ctx context.Context, provider, transcript string) string

@@ -35,14 +35,14 @@ func TestRehomeTarget(t *testing.T) {
 	}
 	writeFile(t, filepath.Join(work.Dir, ".credentials.json"), `{"claudeAiOauth":{"accessToken":"tok"}}`)
 	if got := f.s.RehomeTarget(ctx, "claude", tr); got != "work" {
-		t.Fatalf("limit hit, active signed in: %q", got)
+		t.Fatalf("active signed in: %q", got)
 	}
 	if got := f.s.RehomeTarget(ctx, "codex", tr); got != "" {
 		t.Fatalf("codex: %q", got)
 	}
 	writeFile(t, tr, limit+`{"type":"user","message":{"content":"ok"}}`+"\n"+`{"type":"assistant","message":{"content":[]}}`+"\n")
-	if got := f.s.RehomeTarget(ctx, "claude", tr); got != "" {
-		t.Fatalf("a later answer worked: %q", got)
+	if got := f.s.RehomeTarget(ctx, "claude", tr); got != "work" {
+		t.Fatalf("no limit hit: the session still follows the active account: %q", got)
 	}
 }
 
