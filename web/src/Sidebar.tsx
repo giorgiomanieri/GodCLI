@@ -23,6 +23,7 @@ import { AccountMenus } from '@/AccountSwitch';
 import { providerLabel, type Project, type SearchHit, type Session } from '@/types';
 import { activeTab } from '@/tabs';
 import { Kbd, ProviderDot } from '@/ui';
+import { hasSubagentAtWork, watchSubagents } from '@/subagentBusy';
 import {
   buildTree,
   clearSelection,
@@ -234,6 +235,11 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
               <StatusDot status={sessionStatus(s())} />
             </span>
             <span class="ts-title">{name()}</span>
+            <Show when={hasSubagentAtWork(key())}>
+              <span class="ts-subagent" role="img" aria-label={t('sidebar.subagentAtWork')} title={t('sidebar.subagentAtWork')}>
+                <Icon name="bot" size={13} />
+              </span>
+            </Show>
             <Show when={s().cwd !== props.project}>
               <WorktreeBadge cwd={s().cwd} />
             </Show>
@@ -554,6 +560,7 @@ function HitRow(props: { hit: SearchHit }) {
 
 /** Where to work: the primary action, a filter, and projects with their sessions. */
 export function Sidebar() {
+  onMount(() => onCleanup(watchSubagents()));
   const [query, setQuery] = createSignal('');
   createEffect(() => query().trim() && void loadMany(30));
   const search = useSearch(query);

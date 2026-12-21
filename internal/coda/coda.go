@@ -61,6 +61,8 @@ type Entry struct {
 	Waiting   []string `json:"waiting"`
 	// Error is set when the file could not be read (being written, not JSON).
 	Error string `json:"error,omitempty"`
+	// Modified is when the file was last written (Unix ms), to tell an old file from its successor's.
+	Modified int64 `json:"-"`
 }
 
 // Snapshot is a project's queue.
@@ -269,6 +271,9 @@ func read(dir string, hidden map[string][]string) (*Snapshot, map[string][]strin
 			continue
 		}
 		e := Entry{SessionID: stem, Tasks: []Task{}, Waiting: []string{}}
+		if info, err := de.Info(); err == nil {
+			e.Modified = info.ModTime().UnixMilli()
+		}
 		raw, err := readJSON(filepath.Join(dir, name))
 		if err != nil {
 			e.Error = err.Error()
@@ -300,6 +305,37 @@ func read(dir string, hidden map[string][]string) (*Snapshot, map[string][]strin
 		still[UserSource] = h
 	}
 	return snap, still
+}
+
+// Unify keeps one entry per name: a session that takes over another's role (a restart, a move to
+// another account, a new session given the same name) writes a file of its own, and the older one
+// stays behind. name gives the name an entry goes by; entries without one ("" or the placeholder
+// "Session <id>") are all kept. The order is kept.
+func Unify(entries []Entry, name func(Entry) string) []Entry {
+	newest := map[string]int{}
+	key := func(e Entry) string {
+		n := strings.ToLower(strings.Join(strings.Fields(name(e)), " "))
+		if n == "" || strings.HasPrefix(n, "session ") {
+			return ""
+		}
+		return n
+	}
+	for i, e := range entries {
+		k := key(e)
+		if k == "" {
+			continue
+		}
+		if j, ok := newest[k]; !ok || e.Modified > entries[j].Modified {
+			newest[k] = i
+		}
+	}
+	out := make([]Entry, 0, len(entries))
+	for i, e := range entries {
+		if k := key(e); k == "" || newest[k] == i {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // Hide hides one "waiting for you" item of a source (a session id, or UserSource).

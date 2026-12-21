@@ -165,11 +165,14 @@ func TestMentionsPath(t *testing.T) {
 
 func TestSessionPrompt(t *testing.T) {
 	// No valid session: only the image rule. A session: the queue rules first.
-	if got := sessionPrompt(t.TempDir(), ""); got != QuestionImagesPrompt {
+	if got := sessionPrompt(t.TempDir(), "", ""); got != QuestionImagesPrompt {
 		t.Errorf("without a session: %q", got)
 	}
-	got := sessionPrompt(t.TempDir(), "0123456789abcdef")
+	got := sessionPrompt(t.TempDir(), "0123456789abcdef", "")
 	if !strings.HasPrefix(got, "# Work queue\n") || !strings.HasSuffix(got, "\n\n"+QuestionImagesPrompt) {
 		t.Errorf("with a session: %q", got)
+	}
+	if got := sessionPrompt(t.TempDir(), "0123456789abcdef", "Prove"); !strings.Contains(got, `You are the session "Prove"`) {
+		t.Errorf("named: %q", got)
 	}
 }

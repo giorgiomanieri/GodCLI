@@ -31,9 +31,9 @@ const QuestionImagesPrompt = "# Questions about images\n" +
 
 // sessionPrompt is what each Claude start adds to its system prompt: the
 // work-queue rules of its project (when it has them), then the image rule.
-func sessionPrompt(cwd, sessionID string) string {
+func sessionPrompt(cwd, sessionID, name string) string {
 	parts := []string{}
-	if rules := coda.Rules(cwd, sessionID, ""); rules != "" {
+	if rules := coda.Rules(cwd, sessionID, name); rules != "" {
 		parts = append(parts, rules)
 	}
 	return strings.Join(append(parts, QuestionImagesPrompt), "\n\n")

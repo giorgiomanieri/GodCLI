@@ -147,8 +147,9 @@ func (s *Service) TerminalEnv(ctx context.Context, provider, resume string) []st
 }
 
 // SetSystemPrompt installs what each Claude start adds to its system prompt
-// (the work-queue rules); f returns "" to add nothing.
-func (s *Service) SetSystemPrompt(f func(cwd, sessionID string) string) {
+// (the work-queue rules); name is how the session is called ("" when it has no name of its own);
+// f returns "" to add nothing.
+func (s *Service) SetSystemPrompt(f func(cwd, sessionID, name string) string) {
 	s.mu.Lock()
 	s.systemPrompt = f
 	s.mu.Unlock()
@@ -162,7 +163,7 @@ func (s *Service) turnSystem(cwd, sessionID string) string {
 	if f == nil {
 		return ""
 	}
-	text := f(cwd, sessionID)
+	text := f(cwd, sessionID, s.sessionName(sessionID, ""))
 	if strings.Contains(text, "# Work queue") {
 		text += " The other sessions' queues are the other .json files in the same folder: read them when the person asks about the project's queue."
 	}
@@ -170,14 +171,14 @@ func (s *Service) turnSystem(cwd, sessionID string) string {
 }
 
 // systemPromptFile writes the text to add for this start and returns its path ("" when none).
-func (s *Service) systemPromptFile(cwd, sessionID string) string {
+func (s *Service) systemPromptFile(cwd, sessionID, name string) string {
 	s.mu.Lock()
 	f := s.systemPrompt
 	s.mu.Unlock()
 	if f == nil || s.settings == "" {
 		return ""
 	}
-	text := f(cwd, sessionID)
+	text := f(cwd, sessionID, s.sessionName(sessionID, name))
 	if text == "" {
 		return ""
 	}
@@ -191,6 +192,17 @@ func (s *Service) systemPromptFile(cwd, sessionID string) string {
 		return ""
 	}
 	return path
+}
+
+// sessionName is the name a session goes by: the one given at its start, else the title the user
+// (or the session that created it) gave it; "" when it has none.
+func (s *Service) sessionName(sessionID, given string) string {
+	if given = strings.TrimSpace(given); given != "" || s.db == nil {
+		return given
+	}
+	var title string
+	_ = s.db.QueryRow("SELECT title FROM session_prefs WHERE session_id = ?", sessionID).Scan(&title)
+	return strings.TrimSpace(title)
 }
 
 // SetLauncher installs the Launcher; nil starts every CLI with its defaults.

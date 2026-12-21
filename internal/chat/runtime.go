@@ -86,7 +86,7 @@ type Service struct {
 	questions map[string]*termQuestion
 	launcher  Launcher
 	// systemPrompt adds text to each Claude start's system prompt (the work-queue rules).
-	systemPrompt func(cwd, sessionID string) string
+	systemPrompt func(cwd, sessionID, name string) string
 	// turns are the Cursor and OpenCode sessions with a turn running (one process per turn).
 	turns map[key]*turnProc
 	// providers run the CLIs that take one process per turn (Cursor, OpenCode).
@@ -273,7 +273,7 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 	if provider == "claude" {
 		req.Settings = s.settingsWith(launch.SettingsEnv)
 		req.MCPConfig = mcp.ClaudeConfig
-		req.SystemPromptFile = s.systemPromptFile(r.Cwd, sessionID)
+		req.SystemPromptFile = s.systemPromptFile(r.Cwd, sessionID, r.Name)
 	} else {
 		req.CodexConfig = mcp.CodexConfig
 	}
