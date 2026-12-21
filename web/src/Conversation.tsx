@@ -125,36 +125,58 @@ export function Conversation(props: {
       { defer: true },
     ),
   );
-  // Late growth (a row filled again, an image or a code block drawn, the task bar coming or going)
-  // keeps the bottom in view in the same frame, instead of a jump at the next message.
+  /*
+   * The bottom lock: once the chat is at the bottom it stays on its last line, whatever the content
+   * does under it (rows filled again, groups folding, images drawn, the dock growing or shrinking),
+   * until the reader scrolls up. Only an upward gesture of the reader lets go: the wheel up, a finger
+   * pulling the page down, Up / Page Up / Home, a drag on the scrollbar. Clicks in the chat do not.
+   */
+  let readerScrolledAt = 0;
+  const stick = () => {
+    if (!pinned() || props.hidden || !scroller.clientHeight) return;
+    if (Date.now() - readerScrolledAt < 600) return;
+    const gap = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+    if (gap > 0.5) scroller.scrollTop = scroller.scrollHeight;
+  };
   onMount(() => {
     let raf = 0;
-    const stick = () => {
-      if (!pinned() || props.hidden || !scroller.clientHeight) return;
-      const gap = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
-      if (gap > 0.5) scroller.scrollTop = scroller.scrollHeight;
-    };
-    const ro = new ResizeObserver(() => {
+    const again = () => {
       stick();
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(stick);
-    });
+    };
+    const ro = new ResizeObserver(again);
     ro.observe(scroller);
     ro.observe(column);
+    // A change in the rows is held before it is painted: no frame shows the chat off the bottom.
+    const mo = new MutationObserver(again);
+    mo.observe(column, { childList: true, subtree: true, characterData: true });
     onCleanup(() => {
       ro.disconnect();
+      mo.disconnect();
       cancelAnimationFrame(raf);
     });
   });
-  let readerScrolledAt = 0;
-  const readerScrolls = () => (readerScrolledAt = Date.now());
+  const letGo = () => (readerScrolledAt = Date.now());
+  let touchY = 0;
+  const onWheel = (e: WheelEvent) => e.deltaY < 0 && letGo();
+  const onTouchStart = (e: TouchEvent) => (touchY = e.touches[0]?.clientY ?? 0);
+  const onTouchMove = (e: TouchEvent) => (e.touches[0]?.clientY ?? 0) > touchY + 2 && letGo();
+  const onKeyDown = (e: KeyboardEvent) => ['ArrowUp', 'PageUp', 'Home'].includes(e.key) && letGo();
+  // The scrollbar is the strip past the content's width.
+  const onPointerDown = (e: PointerEvent) => e.target === scroller && e.offsetX >= scroller.clientWidth && letGo();
   const onScroll = () => {
     if (!scroller.clientHeight) return;
-    // Only the reader lets go of the bottom (wheel, touch, keys, the scrollbar): a scroll
-    // event also comes from the content changing under the view, which must not stop the chat following.
     lastTop = scroller.scrollTop;
-    if (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 48) setPinned(true);
-    else if (Date.now() - readerScrolledAt < 1200) setPinned(false);
+    const gap = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+    const reader = Date.now() - readerScrolledAt < 1200;
+    if (reader) {
+      // Back at the bottom by hand locks it again; away from it, the chat stays where the reader put it.
+      setPinned(gap < 24);
+      return;
+    }
+    if (gap < 24) setPinned(true);
+    else if (pinned()) stick();
   };
 
   const running = () => !!props.session.id && !!terminalFor(props.session.provider, props.session.id);
@@ -298,10 +320,12 @@ export function Conversation(props: {
         class="scroller"
         ref={scroller}
         onScroll={onScroll}
-        onWheel={readerScrolls}
-        onTouchMove={readerScrolls}
-        onPointerDown={readerScrolls}
-        onKeyDown={readerScrolls} onClick={(e) => void openQuote(e)}>
+        onWheel={onWheel}
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onPointerDown={onPointerDown}
+        onKeyDown={onKeyDown}
+        onClick={(e) => void openQuote(e)}>
         <div class="column messages" ref={column}>
           <Show when={c.hasMore()}>
             <button class="btn ghost older" disabled={c.loading()} onClick={older}>
