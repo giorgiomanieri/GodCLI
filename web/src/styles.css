@@ -1146,3 +1146,8 @@ mark { padding: 0 1px; border-radius: 2px; background: color-mix(in srgb, var(--
 
 /* Question about copying an attachment to the cloud */
 .share-asset { bottom: 84px; gap: 8px; align-items: center; max-width: min(640px, 92vw); }
+
+/* The handoff before the first message after a switch: folded. */
+.msg-handoff { margin-bottom: 8px; }
+.msg-handoff > summary { cursor: pointer; opacity: 0.8; font-size: 0.9em; }
+.msg-handoff[open] > summary { margin-bottom: 6px; }
