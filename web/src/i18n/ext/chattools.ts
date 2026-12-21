@@ -27,6 +27,13 @@ export const it = {
   'chattools.bg.shell': 'Comando',
   'chattools.bg.agent': 'Agente',
   'chattools.sheet.background': 'Sposta in background il comando o l’agente in corso',
+  'launch.nested': 'Sessione annidata',
+  'launch.new': 'Nuova sessione',
+  'launch.message': 'Messaggio a una sessione',
+  'launch.sending': 'in invio',
+  'launch.starting': 'in avvio',
+  'launch.failed': 'non riuscita',
+  'launch.open': 'Apri',
 } as const;
 
 type D = Record<keyof typeof it, string>;
@@ -59,6 +66,13 @@ export const en: D = {
   'chattools.bg.shell': 'Command',
   'chattools.bg.agent': 'Agent',
   'chattools.sheet.background': 'Move the running command or agent to the background',
+  'launch.nested': 'Nested session',
+  'launch.new': 'New session',
+  'launch.message': 'Message to a session',
+  'launch.sending': 'sending',
+  'launch.starting': 'starting',
+  'launch.failed': 'failed',
+  'launch.open': 'Open',
 };
 
 export const fr: D = {
@@ -89,6 +103,13 @@ export const fr: D = {
   'chattools.bg.shell': 'Commande',
   'chattools.bg.agent': 'Agent',
   'chattools.sheet.background': 'Passer la commande ou l’agent en cours en arrière-plan',
+  'launch.nested': 'Session imbriquée',
+  'launch.new': 'Nouvelle session',
+  'launch.message': 'Message à une session',
+  'launch.sending': 'envoi',
+  'launch.starting': 'démarrage',
+  'launch.failed': 'échec',
+  'launch.open': 'Ouvrir',
 };
 
 export const es: D = {
@@ -119,6 +140,13 @@ export const es: D = {
   'chattools.bg.shell': 'Comando',
   'chattools.bg.agent': 'Agente',
   'chattools.sheet.background': 'Pasar a segundo plano el comando o el agente en curso',
+  'launch.nested': 'Sesión anidada',
+  'launch.new': 'Nueva sesión',
+  'launch.message': 'Mensaje a una sesión',
+  'launch.sending': 'enviando',
+  'launch.starting': 'iniciando',
+  'launch.failed': 'fallida',
+  'launch.open': 'Abrir',
 };
 
 export const de: D = {
@@ -149,4 +177,11 @@ export const de: D = {
   'chattools.bg.shell': 'Befehl',
   'chattools.bg.agent': 'Agent',
   'chattools.sheet.background': 'Laufenden Befehl oder Agenten in den Hintergrund verschieben',
+  'launch.nested': 'Verschachtelte Sitzung',
+  'launch.new': 'Neue Sitzung',
+  'launch.message': 'Nachricht an eine Sitzung',
+  'launch.sending': 'wird gesendet',
+  'launch.starting': 'startet',
+  'launch.failed': 'fehlgeschlagen',
+  'launch.open': 'Öffnen',
 };

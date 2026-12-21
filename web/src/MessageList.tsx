@@ -22,12 +22,16 @@ import { AgentBadge } from '@/AgentBadge';
 import { isLocalAgentTool, LocalAgentRow } from '@/LocalAgentUI';
 import { ChatViewLazyRow } from '@/ChatViewRow';
 import { ChatViewCitations, ChatViewTodoBody, ChatViewWorkflow, todoSummary } from '@/ChatViewTools';
+import { isSessionTool, SessionLaunchCard } from '@/sessionLaunch';
 
 /** Where the messages belong: the folder for short paths, the session for its subagents. */
 export type ListContext = { cwd: string; sessionId?: string; onOpenSubagent?: (agentId: string) => void };
 
 /** A message on its own, or a run of work (tool calls, results, reasoning) shown as one group. */
-type Item = { kind: 'message'; key: string; message: Message } | { kind: 'work'; key: string; messages: Message[] };
+type Item =
+  | { kind: 'message'; key: string; message: Message }
+  | { kind: 'session'; key: string; message: Message }
+  | { kind: 'work'; key: string; messages: Message[] };
 
 const isWork = (m: Message) => m.kind === 'tool_use' || m.kind === 'tool_result' || m.kind === 'thinking';
 
@@ -35,7 +39,9 @@ function group(list: Message[]): Item[] {
   const out: Item[] = [];
   for (const m of list) {
     const last = out[out.length - 1];
-    if (!isWork(m)) out.push({ kind: 'message', key: m.id, message: m });
+    // Another session opened or written to: its own card, between the steps around it.
+    if (isSessionTool(m)) out.push({ kind: 'session', key: 's:' + m.id, message: m });
+    else if (!isWork(m)) out.push({ kind: 'message', key: m.id, message: m });
     else if (last?.kind === 'work') last.messages.push(m);
     else out.push({ kind: 'work', key: 'w:' + m.id, messages: [m] });
   }
@@ -43,7 +49,7 @@ function group(list: Message[]): Item[] {
 }
 
 function same(a: Item, b: Item): boolean {
-  if (a.kind === 'message' && b.kind === 'message') return a.message === b.message;
+  if ((a.kind === 'message' && b.kind === 'message') || (a.kind === 'session' && b.kind === 'session')) return a.message === b.message;
   if (a.kind === 'work' && b.kind === 'work') return a.messages.length === b.messages.length && a.messages.every((m, i) => m === b.messages[i]);
   return false;
 }
@@ -358,7 +364,13 @@ export function MessageList(props: { messages: Message[]; cwd: string; sessionId
     <For each={items()}>
       {(it, i) => (
         <ChatViewLazyRow keep={i() >= items().length - KEEP_LAST} timestamp={it.kind === 'work' ? it.messages[0]?.timestamp : it.message.timestamp}>
-          {it.kind === 'work' ? <WorkGroup item={it} ctx={ctx} open={open} /> : <MessageView message={it.message} ctx={ctx} files={turnFiles().get(it.message.id)} left={turnLeft().get(it.message.id)} />}
+          {it.kind === 'work' ? (
+            <WorkGroup item={it} ctx={ctx} open={open} />
+          ) : it.kind === 'session' ? (
+            <SessionLaunchCard message={it.message} />
+          ) : (
+            <MessageView message={it.message} ctx={ctx} files={turnFiles().get(it.message.id)} left={turnLeft().get(it.message.id)} />
+          )}
         </ChatViewLazyRow>
       )}
     </For>

@@ -255,6 +255,18 @@ func TestSessionsMCPTools(t *testing.T) {
 		t.Fatalf("late nested row: %q %v", lateTitle, err)
 	}
 
+	// open_session: a new session started by a GodCLI session is filed under it.
+	fc.nextID = "opened-1"
+	expect(t, mcpDo(mux, "open_session", "term-a", `{"provider":"claude","project":`+proj+`,"message":"go"}`), 200, `"sessionId":"opened-1"`, `"nested":true`)
+	var openedParent string
+	if err := db.QueryRow("SELECT parent_session_id FROM more_nested_sessions WHERE session_id = 'opened-1'").Scan(&openedParent); err != nil || openedParent != mcpSID1 {
+		t.Fatalf("opened session not nested: %q %v", openedParent, err)
+	}
+	// Without a known caller it stays on its own.
+	fc.nextID = "opened-2"
+	expect(t, mcpDo(mux, "open_session", "", `{"provider":"claude","project":`+proj+`,"message":"go"}`), 200, `"nested":false`)
+	_ = db.QueryRow("DELETE FROM more_nested_sessions WHERE session_id = 'opened-1'").Scan()
+
 	// create_nested_session: depth 1 under a top-level caller, in the caller's folder.
 	fc.nextID = "child-1"
 	expect(t, mcpDo(mux, "create_nested_session", "term-a", `{"provider":"claude","message":"sub task","title":" Prove "}`), 200, `"depth":1`, `"sessionId":"child-1"`)

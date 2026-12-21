@@ -57,3 +57,14 @@
 .sv-row { display: flex; align-items: center; gap: var(--s2, 8px); flex-wrap: wrap; }
 .sv-row .field { min-width: 12rem; }
 .sv-row select { width: 100%; }
+
+/* A session this one opened or wrote to: its own card in the chat, never folded into the steps. */
+.launch-card { display: flex; align-items: flex-start; gap: var(--s2); margin: var(--s2) 0; padding: var(--s2) var(--s3); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--r-sm); background: var(--surface-2); }
+.launch-card.error { border-left-color: var(--danger, #e5484d); }
+.launch-card .agent-badge { position: static; flex: none; margin-top: 1px; }
+.launch-main { flex: 1; min-width: 0; }
+.launch-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-size: var(--fs-sm); }
+.launch-kind { font-weight: 600; }
+.launch-title { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.launch-msg { margin-top: 2px; font-size: var(--fs-xs); white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.launch-card > .btn { flex: none; }
