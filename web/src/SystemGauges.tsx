@@ -44,39 +44,19 @@ function use() {
 /** Green at 0 %, through yellow, to red at 100 %. */
 export const loadColor = (percent: number) => `hsl(${Math.round(120 * (1 - Math.max(0, Math.min(100, percent)) / 100))} 75% 45%)`;
 
-const SIZE = 38;
-const R = 15;
-const C = 2 * Math.PI * R;
-const ARC = C * 0.75; // a 270° dial, open at the bottom where the name goes
-
+/** One measure: its name and value on a line, a bar under them coloured by the load. */
 function Gauge(props: { name: string; value: number | null; title: string }) {
-  const f = () => (props.value === null ? 0 : Math.max(0, Math.min(100, props.value)) / 100);
+  const v = () => (props.value === null ? 0 : Math.max(0, Math.min(100, props.value)));
   const text = () => (props.value === null ? '—' : formatNumber(Math.round(props.value)) + '%');
   return (
     <span class="sys-gauge" classList={{ off: props.value === null }} role="img" title={props.title} aria-label={props.title}>
-      <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true">
-        <circle class="sys-gauge-track" cx={SIZE / 2} cy={SIZE / 2} r={R} fill="none" stroke-width="3.5" stroke-linecap="round" stroke-dasharray={`${ARC} ${C}`} transform={`rotate(135 ${SIZE / 2} ${SIZE / 2})`} />
-        <Show when={props.value !== null}>
-          <circle
-            class="sys-gauge-fill"
-            cx={SIZE / 2}
-            cy={SIZE / 2}
-            r={R}
-            fill="none"
-            stroke-width="3.5"
-            stroke-linecap="round"
-            stroke={loadColor(props.value ?? 0)}
-            stroke-dasharray={`${Math.max(0.01, ARC * f())} ${C}`}
-            transform={`rotate(135 ${SIZE / 2} ${SIZE / 2})`}
-          />
-        </Show>
-        <text class="sys-gauge-pct" x={SIZE / 2} y={SIZE / 2 + 1} text-anchor="middle" dominant-baseline="middle">
-          {text()}
-        </text>
-        <text class="sys-gauge-name" x={SIZE / 2} y={SIZE - 3} text-anchor="middle">
-          {props.name}
-        </text>
-      </svg>
+      <span class="sys-gauge-line" aria-hidden="true">
+        <span class="sys-gauge-name">{props.name}</span>
+        <span class="sys-gauge-pct">{text()}</span>
+      </span>
+      <span class="sys-gauge-bar" aria-hidden="true">
+        <span class="sys-gauge-fill" style={{ width: v() + '%', background: loadColor(v()) }} />
+      </span>
     </span>
   );
 }
