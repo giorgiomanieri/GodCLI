@@ -31,7 +31,19 @@ function load(): { tabs: Tab[]; active?: string } {
   }
 }
 
-const saved = load();
+/** A tab stays in the bar only when its session is pinned ("Fissa in alto"); the others share one place. */
+export const isPinnedTab = (t: Tab) => !!t.session.id && !!t.session.pinned;
+
+const saved = (() => {
+  const s = load();
+  // At start only the pinned tabs and the one that was shown come back.
+  const tabs = s.tabs.filter((t) => isPinnedTab(t) || t.key === s.active);
+  return { tabs: orderPinnedFirst(tabs), active: s.active };
+})();
+
+function orderPinnedFirst(list: Tab[]): Tab[] {
+  return [...list.filter(isPinnedTab), ...list.filter((t) => !isPinnedTab(t))];
+}
 const [tabs, setTabsSignal] = createSignal<Tab[]>(saved.tabs);
 const [activeKey, setActiveKey] = createSignal<string | undefined>(saved.active);
 const [statuses, setStatuses] = createSignal<Record<string, TabStatus>>({});
@@ -63,15 +75,43 @@ export function focusTab(key: string | undefined) {
   persist();
 }
 
-/** Adds a tab right after the active one and shows it. */
-function addTab(session: Session): string {
+/**
+ * Shows a session in a tab. A pinned session gets its own tab among the pinned ones; any other
+ * takes the place of the tab that is not pinned (there is at most one), so opening sessions does
+ * not fill the bar.
+ */
+function addTab(session: Session, focus = true): string {
   const tab: Tab = { key: newKey(), session, view: 'chat' };
-  const list = tabs().slice();
-  const at = list.findIndex((t) => t.key === activeKey());
-  list.splice(at < 0 ? list.length : at + 1, 0, tab);
+  let list = tabs().slice();
+  if (isPinnedTab(tab)) {
+    const pinnedCount = list.filter(isPinnedTab).length;
+    list.splice(pinnedCount, 0, tab);
+  } else {
+    const loose = list.find((t) => !isPinnedTab(t));
+    if (loose) clearTabStatus(loose.key);
+    list = [...list.filter((t) => isPinnedTab(t)), tab];
+  }
   setTabs(list);
-  focusTab(tab.key);
+  if (focus) focusTab(tab.key);
   return tab.key;
+}
+
+/** Pins a session's tab (opening it among the pinned ones) or unpins it (closing it unless shown). */
+export function setTabPinned(s: Session, pinned: boolean) {
+  const same = (t: Tab) => t.session.provider === s.provider && t.session.id === s.id;
+  const found = tabs().find(same);
+  if (pinned) {
+    if (found) setTabs(orderPinnedFirst(tabs().map((t) => (same(t) ? { ...t, session: { ...t.session, pinned: true } } : t))));
+    else addTab({ ...s, pinned: true }, false);
+    return;
+  }
+  if (!found) return;
+  if (activeKey() !== found.key) {
+    closeTab(found.key);
+    return;
+  }
+  // The shown tab stays, as the one not pinned: any other such tab goes.
+  setTabs(orderPinnedFirst(tabs().filter((t) => same(t) || isPinnedTab(t)).map((t) => (same(t) ? { ...t, session: { ...t.session, pinned: false } } : t))));
 }
 
 /** Shows the tab of a session, opening one if none has it. */

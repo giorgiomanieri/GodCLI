@@ -1,18 +1,30 @@
 package server
 
 import (
+	"context"
 	"net/http"
 	"os"
 	"strconv"
 	"time"
 
+	"github.com/giorgiomanieri/godcli/internal/agentcfg"
 	"github.com/giorgiomanieri/godcli/internal/usage"
 )
 
 // registerUsage registers the routes of the Utilizzo block (plan limits and tokens of Claude and Codex).
 func registerUsage(mux *http.ServeMux, a *authRoutes, d Deps) {
-	_ = d
 	svc := usage.New(usage.DefaultDirs())
+	if d.DB != nil && d.DataDir != "" {
+		// The limits are those of the account GodCLI starts Claude with, not always ~/.claude's.
+		acc := agentcfg.New(d.DB, d.DataDir)
+		svc.Accounts = func() (string, []string) {
+			var all []string
+			for _, p := range acc.Profiles("claude") {
+				all = append(all, p.Dir)
+			}
+			return acc.Active(context.Background(), "claude").Dir, all
+		}
+	}
 	svc.UsageURL = usage.EndpointFromEnv(os.Getenv)
 	(&usageRoutes{auth: a, svc: svc}).register(mux)
 }

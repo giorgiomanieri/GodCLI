@@ -470,3 +470,13 @@ func TestEndpointFromEnv(t *testing.T) {
 		}
 	}
 }
+
+func TestLimitsFollowTheActiveAccount(t *testing.T) {
+	s := newTestService(t)
+	other := t.TempDir()
+	writeFile(t, filepath.Join(s.ClaudeDir, ".credentials.json"), `{"claudeAiOauth":{"accessToken":"default-FAKE","expiresAt":9999999999999}}`)
+	s.Accounts = func() (string, []string) { return other, []string{s.ClaudeDir, other} }
+	if l := s.ClaudeLimits(); l.Status != StatusSignedOut {
+		t.Fatalf("the active account has no sign-in, got %+v", l)
+	}
+}

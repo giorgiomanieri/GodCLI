@@ -44,8 +44,16 @@ func registerAgentConfigWith(mux *http.ServeMux, a *authRoutes, d Deps, svc *age
 			return false
 		}
 	}
+	registerShare(mux, a, d, svc)
 	r := &agentCfgRoutes{svc: svc, chat: d.Chat, terms: d.Terminals, cat: d.Catalog}
 	h := func(f http.HandlerFunc) http.Handler { return a.RequireUser(f) }
+	mux.Handle("GET /api/context", h(r.folderContext))
+	mux.Handle("PUT /api/context", h(r.saveContext))
+	mux.Handle("POST /api/context/memory", h(r.addMemoryNote))
+	mux.Handle("POST /api/context/attach", h(r.attachContext))
+	mux.Handle("DELETE /api/context", h(r.deleteContext))
+	mux.Handle("GET /api/import/claude", h(r.claudeImportSources))
+	mux.Handle("POST /api/import/claude", h(r.claudeImport))
 	mux.Handle("GET /api/agents/{provider}/accounts", h(r.accounts))
 	mux.Handle("POST /api/agents/{provider}/accounts", h(r.addAccount))
 	mux.Handle("POST /api/agents/{provider}/accounts/{name}/login", h(r.login))

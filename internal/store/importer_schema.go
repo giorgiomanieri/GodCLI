@@ -1,5 +1,7 @@
 package store
 
+// The CodeCLI/CloudCLI import was removed; its table stays (a shipped migration never goes away).
+
 // The import block (data from CodeCLI and CloudCLI): what was already brought
 // over, so a second import does not add it again.
 func init() {

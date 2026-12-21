@@ -466,6 +466,42 @@ func (c *Catalog) IndexFile(ctx context.Context, path string) error {
 	return err
 }
 
+// Transcript is a session's main transcript with what the user chose for it, for project sharing.
+type Transcript struct {
+	Provider    string
+	ID          string
+	Path        string
+	CustomTitle string
+	Pinned      bool
+	Archived    bool
+}
+
+// ProjectTranscripts lists the Claude and Codex sessions that ran in folder, archived ones
+// too, each with its newest transcript file (a session can be in several accounts' folders).
+func (c *Catalog) ProjectTranscripts(ctx context.Context, folder string) ([]Transcript, error) {
+	rows, err := c.db.QueryContext(ctx, `SELECT t.provider, t.session_id, t.path, COALESCE(sp.title, ''), sp.pinned_at IS NOT NULL, sp.archived_at IS NOT NULL
+		FROM transcripts t LEFT JOIN session_prefs sp ON sp.provider = t.provider AND sp.session_id = t.session_id
+		WHERE t.cwd = ? COLLATE NOCASE AND t.subagent = 0 AND t.provider IN ('claude', 'codex')
+		ORDER BY t.mtime_ns DESC`, folder)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	seen := map[string]bool{}
+	out := []Transcript{}
+	for rows.Next() {
+		var t Transcript
+		if err := rows.Scan(&t.Provider, &t.ID, &t.Path, &t.CustomTitle, &t.Pinned, &t.Archived); err != nil {
+			return nil, err
+		}
+		if k := t.Provider + ":" + t.ID; !seen[k] {
+			seen[k] = true
+			out = append(out, t)
+		}
+	}
+	return out, rows.Err()
+}
+
 // Path returns the transcript file of a session, or "" when it is not known yet.
 func (c *Catalog) Path(ctx context.Context, provider, sessionID string) string {
 	var path string

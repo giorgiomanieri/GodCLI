@@ -125,7 +125,8 @@ type claudeCreds struct {
 // readClaudeCreds reads <ClaudeDir>/.credentials.json at the time of the request. The status is
 // StatusOK when there is a usable token, else why there is none.
 func (s *Service) readClaudeCreds() (claudeCreds, string) {
-	raw, err := os.ReadFile(filepath.Join(s.ClaudeDir, ".credentials.json"))
+	dir, _ := s.claudeDirs()
+	raw, err := os.ReadFile(filepath.Join(dir, ".credentials.json"))
 	if err != nil {
 		if s.setupToken() {
 			return claudeCreds{}, StatusSetupToken
@@ -158,7 +159,8 @@ func (s *Service) setupToken() bool {
 	if usable(s.Getenv("CLAUDE_CODE_OAUTH_TOKEN")) {
 		return true
 	}
-	raw, err := os.ReadFile(filepath.Join(s.ClaudeDir, "settings.json"))
+	dir, _ := s.claudeDirs()
+	raw, err := os.ReadFile(filepath.Join(dir, "settings.json"))
 	if err != nil {
 		return false
 	}

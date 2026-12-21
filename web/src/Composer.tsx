@@ -69,7 +69,7 @@ export function Composer(props: {
   const [text, setText] = createSignal('');
   const [sending, setSending] = createSignal(false);
   const [dragging, setDragging] = createSignal(false);
-  const files = useAttachments();
+  const files = useAttachments(() => props.cwd);
   // The active tab's composer takes what the image viewer's "Edit and attach" makes.
   createEffect(() => offerAttachTarget(files, props.active));
   onCleanup(() => offerAttachTarget(files, false));

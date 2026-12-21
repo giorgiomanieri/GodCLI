@@ -2,10 +2,10 @@ import { createSignal } from 'solid-js';
 
 import { modelChoice } from '@/agents';
 import { activeTab, tabByKey, tabs } from '@/tabs';
-import { otherProvider, type ModelChoice, type Provider, type Session } from '@/types';
+import { otherProvider, type ModelChoice, type Project, type Provider, type Session } from '@/types';
 
 /** The sections of the settings window, in order. */
-export type SettingsTab = 'appearance' | 'notifications' | 'agents' | 'remote' | 'language' | 'voice' | 'integrations' | 'plugins' | 'desktop' | 'browser' | 'import' | 'usage' | 'about';
+export type SettingsTab = 'appearance' | 'notifications' | 'agents' | 'remote' | 'language' | 'voice' | 'integrations' | 'plugins' | 'desktop' | 'browser' | 'cloud' | 'import' | 'usage' | 'about';
 
 /** The dialog over the workspace, at most one at a time. */
 export type DialogState =
@@ -21,7 +21,9 @@ export type DialogState =
   | { kind: 'cloud' }
   | { kind: 'plugin'; name: string; title: string }
   | { kind: 'browser' }
-  | { kind: 'taskmaster'; root: string };
+  | { kind: 'taskmaster'; root: string }
+  | { kind: 'context'; dir: string; title: string }
+  | { kind: 'renameProject'; project: Project; name: string };
 
 const [dialog, setDialog] = createSignal<DialogState>();
 
@@ -58,6 +60,8 @@ export const openAgents = () => openSettings('agents');
 export const openRemote = () => openSettings('remote');
 /** Asks to confirm deleting a session for good; back reopens the archive afterwards. */
 export const requestDelete = (session: Session, back = false) => openDialog({ kind: 'deleteSession', session, back });
+/** Contesto of a project or a session's folder. */
+export const openContext = (dir: string, title: string) => openDialog({ kind: 'context', dir, title });
 export const openArchived = () => openDialog({ kind: 'archived' });
 /** Side questions about a running session; a question given ("/btw …") is asked at once. */
 export const openSideQuestion = (provider: Provider, sessionId: string, question?: string) => openDialog({ kind: 'sideQuestion', provider, sessionId, question });

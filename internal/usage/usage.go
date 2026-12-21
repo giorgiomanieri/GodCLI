@@ -133,6 +133,10 @@ type Service struct {
 	Now      func() time.Time
 	// Getenv reads the environment (CLAUDE_CODE_OAUTH_TOKEN); os.Getenv by default.
 	Getenv func(string) string
+	// Accounts, when set, gives the folder of the Claude account GodCLI starts Claude with (its
+	// plan limits are the ones shown) and the folders of every Claude account (their tokens all
+	// count). Unset: ClaudeDir alone.
+	Accounts func() (active string, all []string)
 
 	filesMu sync.Mutex
 	files   map[string]*parsedFile
@@ -187,6 +191,19 @@ func DefaultDirs() (claudeDir, codexDir string) {
 	return claudeDir, codexDir
 }
 
+// claudeDirs is the active Claude account's folder and the folders of all of them.
+func (s *Service) claudeDirs() (string, []string) {
+	if s.Accounts != nil {
+		if active, all := s.Accounts(); active != "" {
+			if len(all) == 0 {
+				all = []string{active}
+			}
+			return active, all
+		}
+	}
+	return s.ClaudeDir, []string{s.ClaudeDir}
+}
+
 // MaxDays bounds the history asked for.
 const MaxDays = 90
 
@@ -212,7 +229,12 @@ func (s *Service) Report(provider string, days int, loc *time.Location) Report {
 	rep := Report{Provider: provider}
 	switch provider {
 	case ProviderClaude:
-		files := s.scan(provider, []string{filepath.Join(s.ClaudeDir, "projects")}, from)
+		_, dirs := s.claudeDirs()
+		roots := make([]string, 0, len(dirs))
+		for _, d := range dirs {
+			roots = append(roots, filepath.Join(d, "projects"))
+		}
+		files := s.scan(provider, roots, from)
 		rep.History = aggregate(files, days, now, loc)
 		rep.Limits = s.claudeLimits()
 		rep.SignedIn = rep.Limits.Status != StatusSignedOut

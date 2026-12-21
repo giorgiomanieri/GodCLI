@@ -2,6 +2,9 @@ import { createSignal, lazy, Match, Show, Switch } from 'solid-js';
 
 import { api } from '@/api';
 import { CloudDialog } from '@/CloudDialog';
+import { ContextDialog } from '@/ContextDialog';
+import { RenameProjectDialog } from '@/RenameProjectDialog';
+import { ShareAssetPrompt } from '@/ShareAssetPrompt';
 import { closeDialog, dialog } from '@/dialogs';
 import { errorText } from '@/format';
 import { t } from '@/i18n';
@@ -128,6 +131,12 @@ export function DialogHost() {
       <Match when={(() => { const d = dialog(); return d?.kind === 'taskmaster' ? d : undefined; })()} keyed>
         {(d) => <TasksDialog root={d.root} onClose={closeDialog} />}
       </Match>
+      <Match when={(() => { const d = dialog(); return d?.kind === 'context' ? d : undefined; })()} keyed>
+        {(d) => <ContextDialog dir={d.dir} title={d.title} />}
+      </Match>
+      <Match when={(() => { const d = dialog(); return d?.kind === 'renameProject' ? d : undefined; })()} keyed>
+        {(d) => <RenameProjectDialog project={d.project} name={d.name} />}
+      </Match>
       <Match when={dialog()?.kind === 'cloud'}>
         <CloudDialog />
       </Match>
@@ -151,6 +160,7 @@ export function DialogHost() {
         {(d) => d.kind === 'terminal' && <TerminalDialog terminalId={d.terminalId} title={d.title} />}
       </Match>
     </Switch>
+    <ShareAssetPrompt />
     <Show when={notice()}>
       {(n) => (
         <div class={'notice banner ' + n().kind} role={n().kind === 'error' ? 'alert' : 'status'}>
