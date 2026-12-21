@@ -66,6 +66,10 @@ type Service struct {
 	Side Nests
 	// Running reports a session open in a terminal here: its transcript is not replaced.
 	Running func(provider, id string) bool
+	// Busy: the session is mid-turn, its agent may be writing; a copy to the cloud waits for it.
+	Busy func(provider, id string) bool
+	// BusyWait: how long a copy waits for the agents to finish (10 minutes when zero).
+	BusyWait time.Duration
 	// ClaudeProjects and CodexSessions are where a session new to this computer is written
 	// (the active account's folders).
 	ClaudeProjects func(ctx context.Context) string
@@ -236,6 +240,11 @@ func inside(root, path string) bool {
 // SetEnabled turns sharing on or off for project; on, it syncs at once. A project outside the
 // cloud folder is first copied into it, and goes on there (CopyToCloud): Status.Path is the copy.
 func (s *Service) SetEnabled(ctx context.Context, project string, on bool) (Status, error) {
+	return s.SetEnabledCopy(ctx, project, on, false)
+}
+
+// SetEnabledCopy is SetEnabled; all copies to the cloud also what git ignores (builds, node_modules).
+func (s *Service) SetEnabledCopy(ctx context.Context, project string, on, all bool) (Status, error) {
 	project = cleanPath(project)
 	if !filepath.IsAbs(project) {
 		return Status{}, errors.New("the project must be an absolute path")
@@ -244,8 +253,11 @@ func (s *Service) SetEnabled(ctx context.Context, project string, on bool) (Stat
 		return Status{}, errors.New("the project folder cannot be read")
 	}
 	if on {
+		if err := s.waitIdle(ctx, project); err != nil {
+			return Status{}, err
+		}
 		s.mu.Lock()
-		to, err := s.CopyToCloud(ctx, project, s.CloudRoot(ctx))
+		to, err := s.copyToCloud(ctx, project, s.CloudRoot(ctx), all)
 		s.mu.Unlock()
 		if err != nil {
 			return Status{}, &CopyError{Err: err}

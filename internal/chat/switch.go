@@ -38,6 +38,9 @@ func (s *Service) setState(k key, state string) {
 	s.mu.Unlock()
 }
 
+// Busy: the session is in the middle of a turn (its agent may be writing files).
+func (s *Service) Busy(provider, sessionID string) bool { return s.busy(key{provider, sessionID}) }
+
 func (s *Service) busy(k key) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()

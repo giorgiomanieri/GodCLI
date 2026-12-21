@@ -7,7 +7,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestSharingCopiesTheProjectToTheCloud(t *testing.T) {
@@ -82,11 +84,58 @@ func TestSharingCopiesTheProjectToTheCloud(t *testing.T) {
 	}
 }
 
-func TestRunningProjectIsNotCopied(t *testing.T) {
+func TestCopyAllTakesIgnoredFiles(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	ctx := context.Background()
+	a := newMachine(t, "pc-a")
+	write(t, filepath.Join(a.project, ".gitignore"), "/build/\n")
+	write(t, filepath.Join(a.project, "build", "big.bin"), "rebuildable")
+	if out, err := exec.Command("git", "-C", a.project, "init", "-q").CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	a.newSession(t, idA, "hello")
+	root := t.TempDir()
+	if err := a.svc.SetCloudRoot(ctx, root); err != nil {
+		t.Fatal(err)
+	}
+	st, err := a.svc.SetEnabledCopy(ctx, a.project, true, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read(filepath.Join(st.Path, "build", "big.bin")) != "rebuildable" {
+		t.Error("an ignored file was left out")
+	}
+}
+
+func TestCopyWaitsForTheAgents(t *testing.T) {
 	ctx := context.Background()
 	a := newMachine(t, "pc-a")
 	a.newSession(t, idA, "hello")
 	a.svc.Running = func(string, string) bool { return true }
+	var calls atomic.Int32
+	a.svc.Busy = func(string, string) bool { return calls.Add(1) < 3 }
+	root := t.TempDir()
+	if err := a.svc.SetCloudRoot(ctx, root); err != nil {
+		t.Fatal(err)
+	}
+	st, err := a.svc.SetEnabled(ctx, a.project, true)
+	if err != nil || !strings.HasPrefix(st.Path, root) {
+		t.Fatalf("st %v err %v", st.Path, err)
+	}
+	if calls.Load() < 3 {
+		t.Fatal("did not wait for the agent")
+	}
+}
+
+func TestBusyProjectIsNotCopied(t *testing.T) {
+	ctx := context.Background()
+	a := newMachine(t, "pc-a")
+	a.newSession(t, idA, "hello")
+	a.svc.Running = func(string, string) bool { return true } // open but at rest: copied
+	a.svc.Busy = func(string, string) bool { return true }
+	a.svc.BusyWait = 50 * time.Millisecond
 	root := t.TempDir()
 	if err := a.svc.SetCloudRoot(ctx, root); err != nil {
 		t.Fatal(err)
