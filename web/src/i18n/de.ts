@@ -188,6 +188,7 @@ const base: BaseDict = {
   'chat.newHint': 'Schreibe unten die erste Nachricht: Die Sitzung startet beim Senden.',
   'chat.sending': 'Wird gesendet',
   'chat.steerNote': 'In den laufenden Zug gesendet: {agent} liest es bei der nächsten Werkzeugaktion',
+  'chat.steerUndo': 'Rückgängig',
   'chat.working': '{agent} arbeitet',
   'chat.jump': 'Zu den neuesten Nachrichten',
   'chat.needTerminal': 'Im Terminal wird eine Antwort benötigt',

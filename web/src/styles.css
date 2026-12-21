@@ -1151,3 +1151,10 @@ mark { padding: 0 1px; border-radius: 2px; background: color-mix(in srgb, var(--
 .msg-handoff { margin-bottom: 8px; }
 .msg-handoff > summary { cursor: pointer; opacity: 0.8; font-size: 0.9em; }
 .msg-handoff[open] > summary { margin-bottom: 6px; }
+
+/* Takes back a message sent into a running turn while it is held. */
+.steer-undo { margin-left: 4px; }
+
+/* Kept for screen readers, hidden on screen (the session title is on its tab). */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.head-meta .agent-badge { display: inline-flex; }

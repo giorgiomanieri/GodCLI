@@ -15,7 +15,7 @@ import { narrow, openPalette, sidebarHidden, toggleSidebar } from '@/store';
 import type { View } from '@/tabs';
 import { sessionTitle } from '@/titles';
 import { isPerTurn, type Session } from '@/types';
-import { ProviderBadge } from '@/ui';
+import { AgentBadge } from '@/AgentBadge';
 import { gaugesShown, SystemGauges, toggleGauges } from '@/SystemGauges';
 import type { Pane } from '@/workspaceState';
 
@@ -140,10 +140,11 @@ export function SessionHeader(props: {
         </button>
       </Show>
       <div class="head-main">
+        {/* The title is on the tab already: here only while renaming. */}
         <Show
           when={editing()}
           fallback={
-            <h1 class="head-title" title={props.session.id ? title() + '\n' + t('sessions.renameHint') : title()} onDblClick={() => props.session.id && setEditing(true)}>
+            <h1 class="head-title sr-only" title={props.session.id ? title() + '\n' + t('sessions.renameHint') : title()} onDblClick={() => props.session.id && setEditing(true)}>
               {title()}
             </h1>
           }
@@ -151,7 +152,7 @@ export function SessionHeader(props: {
           <InlineEdit class="head-title-edit" value={liveSession(props.session).customTitle || title()} label={t('sessions.renameField')} onCommit={commit} onCancel={() => setEditing(false)} />
         </Show>
         <div class="head-meta">
-          <ProviderBadge provider={props.session.provider} />
+          <AgentBadge provider={props.session.provider} model={props.session.model} />
           <span class="folder-chip" title={props.session.cwd}>
             <Icon name="folder" size={13} />
             {folderName(props.session.cwd)}

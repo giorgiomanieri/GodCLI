@@ -283,6 +283,11 @@ export function Conversation(props: {
                     <div class="steer-note" role="status">
                       <span class="steer-dot" aria-hidden="true" />
                       {t('chat.steerNote', { agent: providerLabel[props.session.provider] })}
+                      <Show when={c.isHeld(m.id)}>
+                        <button type="button" class="btn sm steer-undo" onClick={() => c.cancelSteer(m.id)}>
+                          {t('chat.steerUndo')}
+                        </button>
+                      </Show>
                     </div>
                   </Show>
                 </Show>

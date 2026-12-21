@@ -699,6 +699,9 @@ export function Sidebar() {
             <Icon name="sort" size={14} />
           </button>
           <RowMenuList menu={sortMenu} entries={sortEntries()} label={t('sidebar.sort.aria')} />
+          <button type="button" class="icon-btn sort-btn" onClick={openArchived} aria-label={t('archive.title')} title={t('archive.title')}>
+            <Icon name="trash" size={14} />
+          </button>
         </div>
         <Show when={projects()} fallback={<p class="tree-note">{t('sidebar.finding')}</p>}>
           <Show when={projectsError()}>
@@ -708,12 +711,6 @@ export function Sidebar() {
             <ul>
               <For each={rows()}>{(r) => <ProjectRow project={r.project} matches={r.matches} worktrees={r.worktrees} filtered={filtered()} only={r.only} />}</For>
             </ul>
-          </Show>
-          <Show when={!query().trim() && sidebarFilter() === 'all'}>
-            <button type="button" class="tree-archived" onClick={openArchived}>
-              <Icon name="trash" size={15} />
-              <span>{t('archive.title')}</span>
-            </button>
           </Show>
         </Show>
         <Show when={search.active()}>
