@@ -12,6 +12,7 @@ import { canClear, requestClear, requestSwitch } from '@/dialogs';
 import { errorText, folderName } from '@/format';
 import { HandoffChip } from '@/HandoffChip';
 import { t } from '@/i18n';
+import { StatePill } from '@/SessionHeader';
 import { Icon } from '@/icons';
 import { MessageImages } from '@/MessageImages';
 import { MessageList } from '@/MessageList';
@@ -295,12 +296,9 @@ export function Conversation(props: {
             )}
           </For>
           <Show when={c.activity().state === 'working'}>
-            <div class="chat-working" role="status">
-              <span class="spinner" aria-hidden="true" />
-              <span class="chat-working-text">
-                {t('chat.working', { agent: providerLabel[props.session.provider] })}
-                {c.activity().tool ? ' · ' + c.activity().tool : '…'}
-              </span>
+            <div class="chat-working">
+              {/* The session's state sits here, above the composer, instead of in the header. */}
+              <StatePill state={{ kind: 'working', tool: c.activity().tool }} />
               <Show when={canBg()}>
                 <BackgroundButton onSend={toBackground} />
               </Show>
