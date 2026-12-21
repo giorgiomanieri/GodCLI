@@ -1,5 +1,6 @@
 /** Strings of the chat view extras (lazy rows, hover time, todo list, file links, memory citations, workflow panel). Every language has exactly the keys of `it`. */
 export const it = {
+  'cv.handoff': 'Passaggio di consegne',
   'cv.compacted': 'Conversazione compattata: riassunto per Claude',
   'cv.effortSet': 'Ragionamento: {level}, dal prossimo messaggio',
   'cv.todo.progress': '{done} di {count} fatti',
@@ -21,6 +22,7 @@ export const it = {
 type D = Record<keyof typeof it, string>;
 
 export const en: D = {
+  'cv.handoff': 'Handoff',
   'cv.compacted': 'Conversation compacted: summary for Claude',
   'cv.effortSet': 'Reasoning: {level}, from the next message',
   'cv.todo.progress': '{done} of {count} done',
@@ -40,6 +42,7 @@ export const en: D = {
 };
 
 export const fr: D = {
+  'cv.handoff': 'Passation',
   'cv.compacted': 'Conversation compactée : résumé pour Claude',
   'cv.effortSet': 'Raisonnement : {level}, dès le prochain message',
   'cv.todo.progress': '{done} sur {count} faits',
@@ -59,6 +62,7 @@ export const fr: D = {
 };
 
 export const es: D = {
+  'cv.handoff': 'Traspaso',
   'cv.compacted': 'Conversación compactada: resumen para Claude',
   'cv.effortSet': 'Razonamiento: {level}, desde el próximo mensaje',
   'cv.todo.progress': '{done} de {count} hechos',
@@ -78,6 +82,7 @@ export const es: D = {
 };
 
 export const de: D = {
+  'cv.handoff': 'Übergabe',
   'cv.compacted': 'Unterhaltung komprimiert: Zusammenfassung für Claude',
   'cv.effortSet': 'Denken: {level}, ab der nächsten Nachricht',
   'cv.todo.progress': '{done} von {count} erledigt',

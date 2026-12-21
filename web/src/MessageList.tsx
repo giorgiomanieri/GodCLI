@@ -174,8 +174,34 @@ function WorkGroup(props: { item: Extract<Item, { kind: 'work' }>; ctx: ListCont
   );
 }
 
-/** A person's message as written, with the lines that start with ">" shown as a quote. */
+/** The handoff GodCLI puts before the first message after a switch: [handoff, rest] or null. */
+function splitHandoff(text: string): [string, string] | null {
+  if (!/^Passaggio di consegne /.test(text)) return null;
+  const at = text.lastIndexOf('\n\n---\n\n');
+  if (at < 0) return null;
+  return [text.slice(0, at), text.slice(at + 7)];
+}
+
+/** A person's message; a handoff before it is folded, so only what they wrote shows. */
 function UserText(props: { text: string }) {
+  const split = () => splitHandoff(props.text);
+  return (
+    <Show when={split()} fallback={<UserLines text={props.text} />}>
+      {(s) => (
+        <>
+          <details class="msg-handoff">
+            <summary>{t('cv.handoff')}</summary>
+            <MessageMarkdown class="markdown" text={s()[0]} />
+          </details>
+          <UserLines text={s()[1]} />
+        </>
+      )}
+    </Show>
+  );
+}
+
+/** A person's message as written, with the lines that start with ">" shown as a quote. */
+function UserLines(props: { text: string }) {
   const parts = () => {
     const out: { quote: boolean; text: string }[] = [];
     for (const line of props.text.split('\n')) {
