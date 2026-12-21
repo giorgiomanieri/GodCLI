@@ -14,7 +14,7 @@ import {
 } from '@/catalog';
 import { errorText } from '@/format';
 import { t } from '@/i18n';
-import { activeKey, closeSessionTabs, patchSession, tabByKey } from '@/tabs';
+import { activeKey, closeSessionTabs, patchSession, tabByKey, setTabPinned } from '@/tabs';
 import type { Project, Session } from '@/types';
 
 /** A short message over the workspace: a copy done, or a change the server refused. */
@@ -71,16 +71,18 @@ export async function renameSession(s: Session, title: string) {
   }
 }
 
-/** Marks a session as a favourite (stored as "pinned": the sessions pinned before are the favourites now). */
+/** Pins a session at the top, among the tabs ("Fissa in alto"), or unpins it. */
 export async function pinSession(s: Session, pinned: boolean) {
   const snapshot = snapshotCatalog();
   applyLocal(s, { pinned });
+  setTabPinned(s, pinned);
   try {
     await patchRemote(s, { pinned });
     refreshCatalog();
   } catch (e) {
     restoreCatalog(snapshot);
     patchSession(s.provider, s.id, { pinned: !pinned });
+    setTabPinned(s, !pinned);
     fail(e);
   }
 }

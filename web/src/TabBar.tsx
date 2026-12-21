@@ -3,7 +3,8 @@ import { For, Show } from 'solid-js';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { startChoosing } from '@/store';
-import { activeKey, closeTab, focusTab, tabByKey, tabKeys, tabStatus, type TabStatus } from '@/tabs';
+import { pinSession } from '@/sessionActions';
+import { activeKey, closeTab, focusTab, isPinnedTab, tabByKey, tabKeys, tabStatus, type TabStatus } from '@/tabs';
 import { attentionFor } from '@/terminals';
 import { sessionTitle } from '@/titles';
 import { providerLabel } from '@/types';
@@ -28,11 +29,18 @@ function TabItem(props: { tabKey: string; index: number }) {
     const extra = s === 'working' ? t('tabs.working') : s === 'waiting' ? t('tabs.waiting') : '';
     return title() + (tb && !tb.choose ? ', ' + providerLabel[tb.session.provider] : '') + (extra ? ', ' + extra : '');
   };
+  const pinned = () => { const tb = tab(); return !!tb && isPinnedTab(tb); };
+  /** × on a pinned tab unpins it: otherwise it would come back at the next start. */
+  const close = () => {
+    const tb = tab();
+    if (tb && isPinnedTab(tb)) void pinSession(tb.session, false).then(() => closeTab(props.tabKey));
+    else closeTab(props.tabKey);
+  };
   const hint = () => (props.index < 9 ? ' (' + t('key.ctrl') + '+' + (props.index + 1) + ')' : '');
   return (
     <Show when={tab()}>
       {(tb) => (
-        <div class="tab" classList={{ active: active() }}>
+        <div class="tab" classList={{ active: active(), pinned: pinned(), loose: !pinned() }}>
           <button
             type="button"
             role="tab"
@@ -41,11 +49,15 @@ function TabItem(props: { tabKey: string; index: number }) {
             aria-selected={active()}
             aria-label={label()}
             tabIndex={active() || (!activeKey() && props.index === 0) ? 0 : -1}
-            title={tb().session.cwd + hint()}
+            title={tb().session.cwd + hint() + (!pinned() && tb().session.id ? '\n' + t('tabs.dblPin') : '')}
             onClick={() => focusTab(props.tabKey)}
+            onDblClick={() => !pinned() && tb().session.id && void pinSession(tb().session, true)}
             onMouseDown={(e) => e.button === 1 && e.preventDefault()}
-            onAuxClick={(e) => e.button === 1 && closeTab(props.tabKey)}
+            onAuxClick={(e) => e.button === 1 && close()}
           >
+            <Show when={pinned()}>
+              <Icon name="pin" size={11} class="tab-pin" />
+            </Show>
             <Show when={!tb().choose}>
               <ProviderDot provider={tb().session.provider} />
             </Show>
@@ -59,9 +71,9 @@ function TabItem(props: { tabKey: string; index: number }) {
             class="tab-close"
             tabIndex={-1}
             aria-label={t('tabs.close', { title: title() })}
-            title={t('tabs.closeTitle')}
-            onClick={() => closeTab(props.tabKey)}
-            onAuxClick={(e) => e.button === 1 && closeTab(props.tabKey)}
+            title={pinned() ? t('tabs.unpinTitle') : t('tabs.closeTitle')}
+            onClick={close}
+            onAuxClick={(e) => e.button === 1 && close()}
           >
             <Icon name="close" size={13} />
           </button>

@@ -58,7 +58,7 @@ export function actionItems(): PaletteItem[] {
     const live = liveSession(s);
     items.push(
       { id: 'a:rename', section: act, label: t('palette.rename'), icon: 'edit', run: () => requestRename(key) },
-      { id: 'a:pin', section: act, label: live.pinned ? t('sidebar.fav.paletteRemove') : t('sidebar.fav.paletteAdd'), icon: 'star', run: () => void pinSession(live, !live.pinned) },
+      { id: 'a:pin', section: act, label: live.pinned ? t('tabs.unpin') : t('tabs.pin'), icon: 'pin', run: () => void pinSession(live, !live.pinned) },
       { id: 'a:archive', section: act, label: t('palette.archive'), icon: 'trash', run: () => void archiveSession(live, true) },
     );
   }

@@ -1104,3 +1104,39 @@ mark { padding: 0 1px; border-radius: 2px; background: color-mix(in srgb, var(--
 .np-list li:last-child .np-row { border-bottom: 0; }
 .np-row:hover, .np-row:focus-visible { background: var(--surface-2); }
 .np-row-chev { transform: rotate(-90deg); color: var(--text-3); }
+
+/* Project sharing: the Cloud settings and the sidebar mark. */
+.share-roots { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: var(--s2); margin: var(--s2) 0; }
+.share-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.share-row { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r-md); }
+.share-main { display: grid; gap: 2px; min-width: 0; }
+.share-main small { color: var(--text-3); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.error-text { color: var(--danger, #c0392b); }
+.proj-cloud { display: inline-flex; color: var(--text-3); margin-left: 4px; flex: none; }
+.set-check { display: flex; gap: var(--s2); align-items: flex-start; }
+.set-check span { display: grid; gap: 2px; }
+
+/* Contesto dialog */
+.context-dialog { width: min(1100px, 94vw); }
+.ctx-body { display: grid; grid-template-columns: 260px 1fr; gap: 16px; min-height: 420px; }
+.ctx-list { display: flex; flex-direction: column; gap: 12px; overflow: auto; max-height: 64vh; }
+.ctx-list h4 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.ctx-item { display: flex; width: 100%; gap: 6px; align-items: center; padding: 5px 8px; border-radius: 6px; background: none; border: 0; color: inherit; text-align: left; cursor: pointer; }
+.ctx-item:hover { background: var(--hover, rgba(127,127,127,.12)); }
+.ctx-item.on { background: var(--accent-soft, rgba(120,120,255,.18)); }
+.ctx-item.missing { opacity: .6; font-style: italic; }
+.ctx-new .input { width: 100%; }
+.ctx-editor { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ctx-text { flex: 1; min-height: 360px; resize: vertical; font-size: 13px; line-height: 1.45; }
+@media (max-width: 720px) { .ctx-body { grid-template-columns: 1fr; } }
+
+/* Tabs pinned to the top; the one not pinned is in italics */
+.tab.loose .tab-title { font-style: italic; }
+.tab .tab-pin { opacity: .7; flex: none; }
+.sess-pin { display: inline-flex; align-items: center; opacity: .6; padding: 0 4px; }
+
+/* A quote in a person's message */
+.msg.user .user-quote { margin: 6px 0; padding: 2px 0 2px 10px; border-left: 3px solid currentColor; opacity: .75; white-space: pre-wrap; }
+
+/* Question about copying an attachment to the cloud */
+.share-asset { bottom: 84px; gap: 8px; align-items: center; max-width: min(640px, 92vw); }

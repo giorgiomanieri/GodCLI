@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Sh
 
 import { byPinnedRecent, hasSessions, loadMany, loadSessions, projects, projectsError, sessionsOf } from '@/catalog';
 import { ago } from '@/format';
-import { openArchived, openSettings, requestDelete } from '@/dialogs';
+import { openArchived, openContext, openDialog, openSettings, requestDelete } from '@/dialogs';
 import { fuzzy } from '@/fuzzy';
 import { t } from '@/i18n';
 import { Icon, Logo } from '@/icons';
@@ -10,6 +10,7 @@ import { createRowMenu, InlineEdit, RowMenuList, type MenuEntry } from '@/RowMen
 import { sessionOfHit, useSearch } from '@/search';
 import { archiveProject, archiveSession, copyProjectPath, copySessionId, pinProject, pinSession, renameProject, renameSession, showNotice } from '@/sessionActions';
 import { errorText } from '@/format';
+import { isShared, loadShare, setProjectShared } from '@/share';
 import { Snippet } from '@/Snippet';
 import { expandProject, goHome, isExpanded, openPalette, selectSession, session, setView, startChoosing, toggleSidebar } from '@/store';
 import { UpdateNotice } from '@/UpdateNotice';
@@ -23,7 +24,6 @@ import {
   buildTree,
   clearSelection,
   collapsed,
-  favouriteFolders,
   isRunning,
   isProjectSelected,
   isSelected,
@@ -85,7 +85,6 @@ import {
 const LIMIT = 8;
 
 type Row = { project: Project; matches?: Session[]; worktrees: string[]; only?: (s: Session) => boolean };
-const isFavourite = (s: Session) => !!s.pinned;
 
 /** Indent of one nesting level, in pixels. */
 const NEST_STEP = 14;
@@ -115,7 +114,8 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
   const rowEntries = (): MenuEntry[] => [
     { icon: 'chat', label: t('sidebar.session.open'), run: () => selectSession(s()) },
     { icon: 'edit', label: t('sessions.rename'), run: () => setRenaming(true) },
-    { icon: 'star', label: s().pinned ? t('sidebar.fav.remove') : t('sidebar.fav.add'), run: () => void pinSession(s(), !s().pinned) },
+    { icon: 'file', label: t('ctx.menu'), run: () => openContext(s().cwd, s().customTitle || s().title) },
+    { icon: 'pin', label: s().pinned ? t('tabs.unpin') : t('tabs.pin'), run: () => void pinSession(s(), !s().pinned) },
     // As in CodeCLI, for Claude only: the session opens on its terminal.
     ...(claude()
       ? ([
@@ -162,7 +162,7 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
     <li>
       <div
         class="sess-row"
-        classList={{ waiting: sessionStatus(s()) === 'waiting', selected: isSelected(s()), nested: depth() > 0, fav: !!s().pinned, 'drop-over': over(), dragged: dragging() === key() }}
+        classList={{ waiting: sessionStatus(s()) === 'waiting', selected: isSelected(s()), nested: depth() > 0, 'drop-over': over(), dragged: dragging() === key() }}
         style={{ '--depth': depth(), '--indent': depth() * NEST_STEP + 'px' }}
         data-sess-key={key()}
         ref={menu.pop.root}
@@ -241,7 +241,11 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
             </Show>
             <span class="ts-ago">{ago(s().lastActivity)}</span>
           </button>
-          <StarButton on={!!s().pinned} name={name()} class="sess-fav" onToggle={() => void pinSession(s(), !s().pinned)} />
+          <Show when={s().pinned}>
+            <span class="sess-pin" title={t('tabs.pinned')}>
+              <Icon name="pin" size={12} />
+            </span>
+          </Show>
           <button
             type="button"
             class="icon-btn row-action"
@@ -320,6 +324,16 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
     { icon: 'checkSquare', label: t('sidebar.project.selectThis'), run: () => (startSelecting(), !isProjectSelected(props.project) && toggleProjectSelected(props.project)) },
     { icon: 'checkSquare', label: t('sidebar.project.select'), run: () => void selectSessions() },
     { icon: 'copy', label: t('sidebar.project.copyPath'), run: () => void copyProjectPath(props.project) },
+    { icon: 'file', label: t('ctx.menu'), run: () => openContext(path(), props.project.name) },
+    {
+      icon: 'cloud',
+      label: isShared(path()) ? t('share.menuOff') : t('share.menuOn'),
+      run: () =>
+        void setProjectShared(path(), !isShared(path())).then(
+          (st) => showNotice(st.enabled ? t('share.onNotice', { count: st.count }) : t('share.offNotice')),
+          (e) => showNotice(errorText(e), 'error'),
+        ),
+    },
     { icon: 'branch', label: t('wt.menu'), run: () => openWorktrees(path(), props.project.name) },
     { icon: 'palette', label: t('sidebar.color.menu'), run: () => setColoring(true) },
     { icon: 'edit', label: t('sessions.rename'), separator: true, run: () => setRenaming(true) },
@@ -328,7 +342,11 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
   ];
   const commit = (value: string) => {
     setRenaming(false);
-    if (value.trim() !== props.project.name.trim()) void renameProject(props.project, value);
+    // An empty name goes back to the folder's own; any other asks whether the folder follows.
+    if (value.trim() !== props.project.name.trim()) {
+      if (value.trim()) openDialog({ kind: 'renameProject', project: props.project, name: value });
+      else void renameProject(props.project, value);
+    }
   };
   /** A nested session dropped on the project's row goes back to the top level. */
   const canUnnest = () => !!dragging() && parentOf().has(dragging()) && all().some((s) => keyOf(s) === dragging());
@@ -409,6 +427,11 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
             </span>
             <Icon name="folder" size={15} class="folder" />
             <span class="tree-name">{props.project.name}</span>
+            <Show when={isShared(path())}>
+              <span class="proj-cloud" title={t('share.badge')}>
+                <Icon name="cloud" size={13} />
+              </span>
+            </Show>
             <Show when={!open()}>
               <ProjectStatusDot status={status()} />
             </Show>
@@ -532,9 +555,8 @@ export function Sidebar() {
       const has = (r: Row, folders: Set<string>) => [r.project.path, ...r.worktrees].some((f) => folders.has(f.toLowerCase()));
       switch (sidebarFilter()) {
         case 'favourites': {
-          // A favourite project with all its sessions; another one with only its favourite sessions.
-          const folders = favouriteFolders();
-          return stable(all.filter((r) => r.project.pinned || has(r, folders)).map((r) => (r.project.pinned ? r : { ...r, only: isFavourite })));
+          // Only projects are favourites now: a session is pinned among the tabs instead.
+          return stable(all.filter((r) => r.project.pinned));
         }
         case 'running': {
           const folders = new Set(runningSessions().map((r) => r.cwd.toLowerCase()));
@@ -552,6 +574,12 @@ export function Sidebar() {
     });
   });
   let aside: HTMLElement | undefined;
+  // Which projects share their sessions: at start, then now and then (another computer may share one).
+  onMount(() => {
+    void loadShare();
+    const timer = setInterval(() => void loadShare(), 60_000);
+    onCleanup(() => clearInterval(timer));
+  });
   // Esc leaves the selection (when no dialog is over the page).
   onMount(() => {
     const onKey = (e: KeyboardEvent) => {

@@ -4,6 +4,7 @@ import { upload } from '@/api';
 import { errorText } from '@/format';
 import { t } from '@/i18n';
 import { compressImage } from '@/imageOps';
+import { askShareAsset } from '@/share';
 import type { Asset } from '@/types';
 
 /** The images the chat shows and the editor opens; any other file is attached as data. */
@@ -35,7 +36,7 @@ export function formatSize(size: number | undefined): string {
 }
 
 /** The files of the message being written; each is uploaded as soon as it is added. */
-export function useAttachments() {
+export function useAttachments(cwd?: () => string | undefined) {
   const [items, setItems] = createSignal<Attachment[]>([]);
   const [notice, setNotice] = createSignal('');
 
@@ -74,7 +75,10 @@ export function useAttachments() {
   };
   const send = (id: number, f: File) => {
     upload<UploadedAsset>('/assets', f)
-      .then((asset) => patch(id, { asset }))
+      .then((asset) => {
+        patch(id, { asset });
+        askShareAsset(cwd?.() ?? '', asset.name, f.name);
+      })
       .catch((e: unknown) => patch(id, { error: errorText(e) }));
   };
   const shrinkAndSend = async (id: number, f: File) => {

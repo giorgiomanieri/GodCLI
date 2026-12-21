@@ -174,6 +174,26 @@ function WorkGroup(props: { item: Extract<Item, { kind: 'work' }>; ctx: ListCont
   );
 }
 
+/** A person's message as written, with the lines that start with ">" shown as a quote. */
+function UserText(props: { text: string }) {
+  const parts = () => {
+    const out: { quote: boolean; text: string }[] = [];
+    for (const line of props.text.split('\n')) {
+      const q = /^\s*>/.test(line);
+      const text = q ? line.replace(/^\s*> ?/, '') : line;
+      const last = out[out.length - 1];
+      if (last && last.quote === q) last.text += '\n' + text;
+      else out.push({ quote: q, text });
+    }
+    return out;
+  };
+  return (
+    <For each={parts()}>
+      {(p) => (p.quote ? <blockquote class="user-quote">{p.text}</blockquote> : <>{p.text.replace(/^\n+|\n+$/g, '')}</>)}
+    </For>
+  );
+}
+
 /** A text message with its actions (copy, edit, fork: see MessageActions); a long press on a phone opens them. */
 function MessageView(props: { message: Message; ctx: ListContext }) {
   const m = () => props.message;
@@ -199,7 +219,7 @@ function MessageView(props: { message: Message; ctx: ListContext }) {
           <div class="msg-block user">
             <EditingNote message={m()} sessionId={props.ctx.sessionId} />
             <div class="msg user" {...press}>
-              {m().content}
+              <UserText text={m().content ?? ''} />
             </div>
             <MessageActions message={m()} place={place} sheet={sheet} setSheet={setSheet} />
           </div>

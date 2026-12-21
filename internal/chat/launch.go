@@ -131,7 +131,19 @@ func (s *Service) TerminalEnv(ctx context.Context, provider, resume string) []st
 	if lr.Resume && s.cat != nil {
 		lr.Transcript = s.cat.Path(ctx, provider, resume)
 	}
-	return s.launchFor(ctx, lr).Env
+	l := s.launchFor(ctx, lr)
+	env := l.Env
+	// The terminal has no --settings of its own: what the chat passes there (Code Mode) goes in
+	// the environment, so a session resumed in a terminal keeps the mode it was started in.
+	keys := make([]string, 0, len(l.SettingsEnv))
+	for k := range l.SettingsEnv {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		env = append(env, k+"="+l.SettingsEnv[k])
+	}
+	return env
 }
 
 // SetSystemPrompt installs what each Claude start adds to its system prompt
