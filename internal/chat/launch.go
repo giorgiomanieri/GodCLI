@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -40,6 +41,40 @@ type Launch struct {
 // Launcher decides the account and settings of each CLI start (the agents block).
 type Launcher interface {
 	Launch(ctx context.Context, r LaunchRequest) Launch
+}
+
+// Rehomer, when the Launcher is one, moves a session to another account
+// before it goes on: a Claude session whose account hit its usage limit
+// resumes with the active account.
+type Rehomer interface {
+	// RehomeTarget names the account to move the session to ("" = stay).
+	RehomeTarget(ctx context.Context, provider, transcript string) string
+	MoveSession(ctx context.Context, provider, transcript, to string) (string, error)
+}
+
+// rehome moves a session to the account its Launcher names before a message
+// goes to it, closing its CLI first: the next start resumes it there.
+func (s *Service) rehome(ctx context.Context, provider, sessionID string) {
+	if provider != "claude" || s.cat == nil {
+		return
+	}
+	s.mu.Lock()
+	rh, _ := s.launcher.(Rehomer)
+	s.mu.Unlock()
+	if rh == nil {
+		return
+	}
+	path := s.cat.Path(ctx, provider, sessionID)
+	to := rh.RehomeTarget(ctx, provider, path)
+	if to == "" || !s.Stop(provider, sessionID) {
+		return
+	}
+	if _, err := rh.MoveSession(ctx, provider, path, to); err != nil {
+		log.Printf("chat: session %s stays in its account: %v", sessionID, err)
+		return
+	}
+	_, _ = s.cat.Scan(ctx)
+	s.Bus.Broadcast(Event{"type": "account", "provider": provider, "sessionId": sessionID, "account": to})
 }
 
 // SetSystemPrompt installs what each Claude start adds to its system prompt
