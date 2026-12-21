@@ -22,7 +22,7 @@ import type { Pane } from '@/workspaceState';
 /** The live state shown in the header pill. */
 export type HeaderState = { kind: 'new' } | { kind: 'idle' } | { kind: 'working'; tool?: string } | { kind: 'waiting' };
 
-function StatePill(props: { state: HeaderState }) {
+export function StatePill(props: { state: HeaderState }) {
   const text = () => {
     const s = props.state;
     if (s.kind === 'new') return t('state.new');
@@ -191,7 +191,6 @@ export function SessionHeader(props: {
           </Show>
         </div>
       </div>
-      <StatePill state={props.state} />
       <Show when={gaugesShown() && props.active && !narrow()}>
         <SystemGauges />
       </Show>
