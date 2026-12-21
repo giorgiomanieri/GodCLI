@@ -71,6 +71,14 @@ func (s *Service) carryOn(old, now key) {
 		}
 		_, _ = s.db.ExecContext(ctx, "INSERT OR IGNORE INTO agentcfg_codemode (session_id, enabled, updated_at) SELECT ?, enabled, updated_at FROM agentcfg_codemode WHERE session_id = ?",
 			now.session, old.session)
+		// With no name of the user's own the copy would show the one Claude gives it,
+		// "<last prompt> (Branch)", and the conversation would look lost: it keeps the
+		// title it was listed under.
+		_, _ = s.db.ExecContext(ctx, `INSERT INTO session_prefs (provider, session_id, title)
+			SELECT ?, ?, title FROM transcripts WHERE provider = ? AND session_id = ? AND subagent = 0 AND title <> ''
+			ORDER BY last_ts DESC LIMIT 1
+			ON CONFLICT (provider, session_id) DO UPDATE SET title = excluded.title WHERE session_prefs.title = ''`,
+			now.provider, now.session, old.provider, old.session)
 	}
 	if s.cat == nil {
 		return

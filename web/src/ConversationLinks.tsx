@@ -4,10 +4,12 @@ import { api } from '@/api';
 import { t } from '@/i18n';
 import { MessageList } from '@/MessageList';
 import { Icon } from '@/icons';
-import { selectSession } from '@/store';
+import { openSessionById, selectSession } from '@/store';
 import { providerLabel, type Message, type Page, type SessionLink, type SessionLinks } from '@/types';
 
-function open(link: SessionLink, cwd: string) {
+/** Opens a linked session with what the catalog knows of it (its own folder): it may have moved. */
+async function open(link: SessionLink, cwd: string) {
+  if (await openSessionById(link.provider, link.sessionId)) return;
   selectSession({
     provider: link.provider,
     id: link.sessionId,
@@ -69,7 +71,7 @@ export function LinksBefore(props: { links: SessionLinks; cwd: string }) {
           <div class="marker" role="note">
             <Icon name={link.reason === 'clear' ? 'eraser' : 'swap'} size={14} />
             <span>{link.reason === 'clear' ? t('links.cleared') : t('links.continues', { agent: providerLabel[link.provider] })}</span>
-            <button type="button" class="link-btn" onClick={() => open(link, props.cwd)}>
+            <button type="button" class="link-btn" onClick={() => void open(link, props.cwd)}>
               {t('links.prev')}
             </button>
           </div>
@@ -88,7 +90,7 @@ export function LinksAfter(props: { links: SessionLinks; cwd: string }) {
           <div class="marker next" role="note">
             <Icon name={link.reason === 'clear' ? 'eraser' : 'swap'} size={14} />
             <span>{link.reason === 'clear' ? t('links.clearedHere') : t('links.movedTo', { agent: providerLabel[link.provider] })}</span>
-            <button type="button" class="btn sm" onClick={() => open(link, props.cwd)}>
+            <button type="button" class="btn sm" onClick={() => void open(link, props.cwd)}>
               {link.reason === 'clear'
                 ? t('links.continueNew')
                 : t('links.continueIn', {

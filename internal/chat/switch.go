@@ -241,8 +241,32 @@ func (s *Service) Links(ctx context.Context, provider, sessionID string) (previo
 	if err = query(`SELECT from_provider, from_id, reason, at FROM session_links WHERE to_provider = ? AND to_id = ? ORDER BY at`, &previous); err != nil {
 		return
 	}
-	err = query(`SELECT to_provider, to_id, reason, at FROM session_links WHERE from_provider = ? AND from_id = ? ORDER BY at`, &next)
+	if err = query(`SELECT to_provider, to_id, reason, at FROM session_links WHERE from_provider = ? AND from_id = ? ORDER BY at`, &next); err != nil {
+		return
+	}
+	for i := range next {
+		next[i].SessionID = s.liveEnd(ctx, key{next[i].Provider, next[i].SessionID})
+	}
 	return
+}
+
+// liveEnd follows a session along its /clear and account links to the one the
+// conversation goes on in now: the sessions in between are no longer listed,
+// and resuming one would start a stale copy (in a folder the account may not trust).
+// A fork or an edit is another conversation and stops the walk.
+func (s *Service) liveEnd(ctx context.Context, k key) string {
+	seen := map[key]bool{k: true}
+	for range 20 {
+		var next key
+		err := s.db.QueryRowContext(ctx, `SELECT to_provider, to_id FROM session_links
+			WHERE from_provider = ? AND from_id = ? AND reason IN ('clear', 'account') ORDER BY at DESC LIMIT 1`,
+			k.provider, k.session).Scan(&next.provider, &next.session)
+		if err != nil || seen[next] {
+			break
+		}
+		seen[next], k = true, next
+	}
+	return k.session
 }
 
 // validID accepts session ids: letters, digits, dashes and underscores (OpenCode's "ses_...").
