@@ -2,6 +2,7 @@ package agentcfg
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 
 	"github.com/giorgiomanieri/godcli/internal/catalog"
@@ -14,7 +15,13 @@ import (
 func (s *Service) Launch(ctx context.Context, r chat.LaunchRequest) chat.Launch {
 	var acc Account
 	if r.Resume {
-		acc = s.ProfileOf(r.Provider, r.Transcript)
+		path := r.Transcript
+		if _, err := os.Stat(path); path == "" || err != nil {
+			if found := s.findTranscript(r.Provider, r.SessionID); found != "" {
+				path = found
+			}
+		}
+		acc = s.ProfileOf(r.Provider, path)
 	} else {
 		acc = s.Active(ctx, r.Provider)
 	}

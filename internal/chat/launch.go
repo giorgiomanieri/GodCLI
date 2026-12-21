@@ -77,6 +77,20 @@ func (s *Service) rehome(ctx context.Context, provider, sessionID string) {
 	s.Bus.Broadcast(Event{"type": "account", "provider": provider, "sessionId": sessionID, "account": to})
 }
 
+// TerminalEnv is the account environment of a CLI opened in a plain terminal:
+// a resumed session runs in the account whose folder holds it, a new one in
+// the active account, as when the chat starts it.
+func (s *Service) TerminalEnv(ctx context.Context, provider, resume string) []string {
+	if provider != "claude" && provider != "codex" {
+		return nil
+	}
+	lr := LaunchRequest{Provider: provider, SessionID: resume, Resume: resume != ""}
+	if lr.Resume && s.cat != nil {
+		lr.Transcript = s.cat.Path(ctx, provider, resume)
+	}
+	return s.launchFor(ctx, lr).Env
+}
+
 // SetSystemPrompt installs what each Claude start adds to its system prompt
 // (the work-queue rules); f returns "" to add nothing.
 func (s *Service) SetSystemPrompt(f func(cwd, sessionID string) string) {
