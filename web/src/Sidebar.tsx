@@ -17,6 +17,7 @@ import { Snippet } from '@/Snippet';
 import { expandProject, goHome, isExpanded, openPalette, selectSession, session, setView, startChoosing, toggleSidebar } from '@/store';
 import { UpdateNotice } from '@/UpdateNotice';
 import { WorktreesHost } from '@/WorktreesDialog';
+import { askChoice } from '@/WorkspaceDialogs';
 import { openWorktrees } from '@/worktreesApi';
 import { AccountMenus } from '@/AccountSwitch';
 import { providerLabel, type Project, type SearchHit, type Session } from '@/types';
@@ -330,8 +331,16 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
   };
   const entries = (): MenuEntry[] => (isProjectSelected(props.project) && selectionCount() > 1 ? selectionEntries() : projectEntries());
   /** Shares the project: one outside the cloud folder is copied there first, and goes on there. */
-  const shareToCloud = () =>
-    void setProjectShared(path(), true).then(
+  const shareToCloud = async () => {
+    // Outside the cloud the folder is copied: what git ignores (builds, node_modules) too?
+    let all = false;
+    if (outsideCloud(path())) {
+      const a = await askChoice({ title: t('share.copyAllTitle'), text: t('share.copyAllText'), confirm: t('share.copyAllYes'), alt: t('share.copyAllNo'), icon: 'cloud' });
+      if (!a) return;
+      all = a === 'yes';
+    }
+    showNotice(t('share.copying'));
+    return setProjectShared(path(), true, all).then(
       (st) => {
         if (st.path.toLowerCase() !== path().toLowerCase()) {
           refreshCatalog();
@@ -344,6 +353,7 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
           'error',
         ),
     );
+  };
   const projectEntries = (): MenuEntry[] => [
     { icon: 'plus', label: t('sidebar.project.newSession'), run: () => startChoosing(path()) },
     { icon: 'star', label: props.project.pinned ? t('sidebar.fav.remove') : t('sidebar.fav.add'), run: () => void pinProject(props.project, !props.project.pinned) },
@@ -354,10 +364,10 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
     {
       icon: 'cloud',
       label: isShared(path()) ? t('share.menuOff') : t('share.menuOn'),
-      run: () => (isShared(path()) ? void setProjectShared(path(), false).then(() => showNotice(t('share.offNotice')), (e) => showNotice(errorText(e), 'error')) : shareToCloud()),
+      run: () => (isShared(path()) ? void setProjectShared(path(), false).then(() => showNotice(t('share.offNotice')), (e) => showNotice(errorText(e), 'error')) : void shareToCloud()),
     },
     // Shared before the copy existed, outside the cloud folder: its folder can still go there.
-    ...(isShared(path()) && outsideCloud(path()) ? [{ icon: 'cloud', label: t('share.menuCopy'), run: shareToCloud } as MenuEntry] : []),
+    ...(isShared(path()) && outsideCloud(path()) ? [{ icon: 'cloud', label: t('share.menuCopy'), run: () => void shareToCloud() } as MenuEntry] : []),
     { icon: 'branch', label: t('wt.menu'), run: () => openWorktrees(path(), props.project.name) },
     { icon: 'palette', label: t('sidebar.color.menu'), run: () => setColoring(true) },
     { icon: 'edit', label: t('sessions.rename'), separator: true, run: () => setRenaming(true) },

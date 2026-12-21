@@ -45,6 +45,7 @@ func registerShare(mux *http.ServeMux, a *authRoutes, d Deps, acc *agentcfg.Serv
 	}
 	if d.Chat != nil {
 		svc.Running = func(provider, id string) bool { return d.Chat.TerminalOf(provider, id) != "" }
+		svc.Busy = d.Chat.Busy
 	}
 	r := &shareRoutes{svc: svc}
 	h := func(f http.HandlerFunc) http.Handler { return a.RequireUser(f) }
@@ -166,15 +167,16 @@ func (r *shareRoutes) setProject(w http.ResponseWriter, req *http.Request) {
 	var body struct {
 		Path    string `json:"path"`
 		Enabled bool   `json:"enabled"`
+		All     bool   `json:"all"`
 	}
 	if !readJSON(w, req, &body, 8<<10) {
 		return
 	}
-	st, err := r.svc.SetEnabled(req.Context(), body.Path, body.Enabled)
+	st, err := r.svc.SetEnabledCopy(req.Context(), body.Path, body.Enabled, body.All)
 	var copyErr *projshare.CopyError
 	switch {
 	case errors.Is(err, projshare.ErrProjectRunning):
-		writeCoded(w, http.StatusConflict, "PROJECT_RUNNING", "A session of this project is open: close it, then share the project again.")
+		writeCoded(w, http.StatusConflict, "PROJECT_RUNNING", "An agent of this project is still working: share the project again when it has finished.")
 		return
 	case errors.As(err, &copyErr):
 		writeCoded(w, http.StatusInternalServerError, "COPY_FAILED", "The project could not be copied into the cloud folder: "+err.Error())

@@ -47,8 +47,8 @@ export async function setShareGlobal(shareGlobal: boolean) {
   setOverview(await api<ShareOverview>('/share', { method: 'PUT', json: { shareGlobal } }));
 }
 
-export async function setProjectShared(path: string, enabled: boolean): Promise<ShareStatus> {
-  const st = await api<ShareStatus>('/projects/share', { method: 'PUT', json: { path, enabled } });
+export async function setProjectShared(path: string, enabled: boolean, all = false): Promise<ShareStatus> {
+  const st = await api<ShareStatus>('/projects/share', { method: 'PUT', json: { path, enabled, all } });
   void loadShare();
   return st;
 }

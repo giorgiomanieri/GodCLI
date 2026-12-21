@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // CopyError: the project could not be copied into the cloud folder.
@@ -19,8 +20,45 @@ type CopyError struct{ Err error }
 func (e *CopyError) Error() string { return e.Err.Error() }
 func (e *CopyError) Unwrap() error { return e.Err }
 
-// ErrProjectRunning: a session of the project is open in a terminal, so its folder cannot move yet.
-var ErrProjectRunning = errors.New("a session of the project is running")
+// ErrProjectRunning: an agent of the project kept working for longer than the copy waits.
+var ErrProjectRunning = errors.New("an agent of the project is still working")
+
+// busyIn: a session of the project is mid-turn.
+func (s *Service) busyIn(ctx context.Context, project string) bool {
+	if s.Busy == nil {
+		return false
+	}
+	list, err := s.Cat.ProjectTranscripts(ctx, project)
+	if err != nil {
+		return false
+	}
+	for _, t := range list {
+		if s.Busy(t.Provider, t.ID) {
+			return true
+		}
+	}
+	return false
+}
+
+// waitIdle waits until no agent of the project is writing (open sessions at rest are fine).
+func (s *Service) waitIdle(ctx context.Context, project string) error {
+	limit := s.BusyWait
+	if limit == 0 {
+		limit = 10 * time.Minute
+	}
+	deadline := time.Now().Add(limit)
+	for s.busyIn(ctx, project) {
+		if time.Now().After(deadline) {
+			return ErrProjectRunning
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Second):
+		}
+	}
+	return nil
+}
 
 // CopyToCloud copies the project folder into the cloud folder root, beside the others, and moves
 // GodCLI's project there: its sessions, Claude's memory, names and settings follow the copy, as
@@ -28,6 +66,11 @@ var ErrProjectRunning = errors.New("a session of the project is running")
 // what git ignores (builds, node_modules) is left out: it can be rebuilt, and the cloud would sync
 // it on every computer. It answers the copy's path (the project's own when it is in root already).
 func (s *Service) CopyToCloud(ctx context.Context, project, root string) (string, error) {
+	return s.copyToCloud(ctx, project, root, false)
+}
+
+// copyToCloud is CopyToCloud; all copies every file, also what git ignores.
+func (s *Service) copyToCloud(ctx context.Context, project, root string, all bool) (string, error) {
 	project = cleanPath(project)
 	if root == "" || inside(root, project) {
 		return project, nil
@@ -40,16 +83,10 @@ func (s *Service) CopyToCloud(ctx context.Context, project, root string) (string
 	if inside(project, root) {
 		return "", errors.New("the cloud folder is inside the project")
 	}
-	if s.Running != nil {
-		if list, err := s.Cat.ProjectTranscripts(ctx, project); err == nil {
-			for _, t := range list {
-				if s.Running(t.Provider, t.ID) {
-					return "", ErrProjectRunning
-				}
-			}
-		}
+	if s.busyIn(ctx, project) {
+		return "", ErrProjectRunning
 	}
-	files, err := projectFiles(ctx, project)
+	files, err := projectFiles(ctx, project, all)
 	if err != nil {
 		return "", err
 	}
@@ -83,7 +120,7 @@ func freeFolder(p string) string {
 
 // projectFiles lists the files to copy, relative to project: in a git repository its .git folder
 // and the files git does not ignore, else every file. Links are left out.
-func projectFiles(ctx context.Context, project string) ([]string, error) {
+func projectFiles(ctx context.Context, project string, all bool) ([]string, error) {
 	var out []string
 	walk := func(dir string, skip func(rel string, d fs.DirEntry) bool) error {
 		return filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
@@ -103,7 +140,7 @@ func projectFiles(ctx context.Context, project string) ([]string, error) {
 			return nil
 		})
 	}
-	if info, err := os.Stat(filepath.Join(project, ".git")); err == nil && info.IsDir() {
+	if info, err := os.Stat(filepath.Join(project, ".git")); err == nil && info.IsDir() && !all {
 		cmd := exec.CommandContext(ctx, "git", "-C", project, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
 		hideWindow(cmd)
 		list, err := cmd.Output()

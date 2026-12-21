@@ -6,7 +6,7 @@ import { Modal } from '@/ui';
 
 type Ask =
   | { kind: 'name'; title: string; label: string; value: string; confirm: string; select?: [number, number]; done: (v: string | undefined) => void }
-  | { kind: 'confirm'; title: string; text: string; confirm: string; danger?: boolean; icon?: IconName; done: (ok: boolean) => void }
+  | { kind: 'confirm'; title: string; text: string; confirm: string; danger?: boolean; icon?: IconName; alt?: string; done: (ok: boolean | 'alt') => void }
   | { kind: 'unsaved'; name: string; done: (v: 'save' | 'discard' | 'cancel') => void };
 
 const [ask, setAsk] = createSignal<Ask>();
@@ -23,7 +23,12 @@ export function askName(o: { title: string; label: string; value?: string; confi
 
 /** Asks to confirm an action; danger paints the button red. */
 export function askConfirm(o: { title: string; text: string; confirm: string; danger?: boolean; icon?: IconName }): Promise<boolean> {
-  return new Promise((resolve) => setAsk({ kind: 'confirm', ...o, done: resolve }));
+  return new Promise((resolve) => setAsk({ kind: 'confirm', ...o, done: (v) => resolve(v === true) }));
+}
+
+/** Asks between two actions: 'yes' (confirm), 'alt' (the other button), undefined when cancelled. */
+export function askChoice(o: { title: string; text: string; confirm: string; alt: string; icon?: IconName }): Promise<'yes' | 'alt' | undefined> {
+  return new Promise((resolve) => setAsk({ kind: 'confirm', ...o, done: (v) => resolve(v === true ? 'yes' : v === 'alt' ? 'alt' : undefined) }));
 }
 
 /** A file has unsaved changes: save, throw them away, or stay. */
@@ -74,7 +79,7 @@ function NameDialog(props: { a: Extract<Ask, { kind: 'name' }> }) {
 }
 
 function ConfirmDialog(props: { a: Extract<Ask, { kind: 'confirm' }> }) {
-  const finish = (ok: boolean) => {
+  const finish = (ok: boolean | 'alt') => {
     setAsk(undefined);
     props.a.done(ok);
   };
@@ -93,6 +98,11 @@ function ConfirmDialog(props: { a: Extract<Ask, { kind: 'confirm' }> }) {
         <button type="button" class="btn" onClick={() => finish(false)}>
           {t('common.cancel')}
         </button>
+        <Show when={props.a.alt}>
+          <button type="button" class="btn" onClick={() => finish('alt')}>
+            {props.a.alt}
+          </button>
+        </Show>
         <button type="button" class="btn" classList={{ primary: !props.a.danger, stop: !!props.a.danger }} onClick={() => finish(true)}>
           {props.a.confirm}
         </button>
