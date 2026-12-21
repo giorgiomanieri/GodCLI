@@ -21,6 +21,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -154,17 +155,32 @@ func ReadGain(ctx context.Context, dataDir string) (Gain, error) {
 // rtkWord finds rtk where the rewritten command calls it: at the start or after && || ; | (.
 var rtkWord = regexp.MustCompile(`(^|&&|\|\||;|\||\()(\s*)rtk(\s)`)
 
-// WithPath makes a rewritten command call rtk by its full path.
-func WithPath(command, exe string) string {
-	p := `"` + filepath.ToSlash(exe) + `"`
+// WithPath makes a rewritten command call rtk by its full path, quoted for Bash.
+func WithPath(command, exe string) string { return withWord(command, `"`+filepath.ToSlash(exe)+`"`) }
+
+// WithPathPS is WithPath for PowerShell, where Codex runs its commands on Windows: a bare
+// path, or the call operator before a quoted one.
+func WithPathPS(command, exe string) string {
+	p := filepath.ToSlash(exe)
+	if strings.ContainsAny(p, " '\"&()") {
+		p = `& "` + p + `"`
+	}
+	return withWord(command, p)
+}
+
+func withWord(command, p string) string {
 	return rtkWord.ReplaceAllStringFunc(command, func(m string) string {
 		s := rtkWord.FindStringSubmatch(m)
 		return s[1] + s[2] + p + s[3]
 	})
 }
 
-// Hook answers Claude Code's PreToolUse for a Bash command, or prints nothing.
-func Hook(stdin io.Reader, stdout io.Writer, dataDir string) {
+// Hook answers the PreToolUse of a Bash command for Claude Code ("claude") or Codex ("codex"),
+// or prints nothing.
+func Hook(stdin io.Reader, stdout io.Writer, dataDir, agent string) {
+	if agent != "codex" {
+		agent = "claude"
+	}
 	if dataDir == "" || !Enabled(dataDir) || !Installed(dataDir) {
 		return
 	}
@@ -179,9 +195,13 @@ func Hook(stdin io.Reader, stdout io.Writer, dataDir string) {
 	if json.Unmarshal(raw, &in) != nil || in.Tool != "Bash" {
 		return
 	}
+	rewrite := func(c string) string { return WithPath(c, Exe(dataDir)) }
+	if agent == "codex" && runtime.GOOS == "windows" {
+		rewrite = func(c string) string { return WithPathPS(c, Exe(dataDir)) }
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, Exe(dataDir), "hook", "claude")
+	cmd := exec.CommandContext(ctx, Exe(dataDir), "hook", agent)
 	hideWindow(cmd)
 	cmd.Stdin = bytes.NewReader(raw)
 	out, err := cmd.Output()
@@ -189,13 +209,19 @@ func Hook(stdin io.Reader, stdout io.Writer, dataDir string) {
 		// A command that already calls rtk (rtk recall, rtk gain) is not rewritten by rtk:
 		// it still needs rtk's full path.
 		orig, _ := in.Input["command"].(string)
-		if c := WithPath(orig, Exe(dataDir)); c != orig {
+		if c := rewrite(orig); c != orig {
 			ui := map[string]any{}
 			for k, v := range in.Input {
 				ui[k] = v
 			}
 			ui["command"] = c
-			b, _ := json.Marshal(map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": "PreToolUse", "updatedInput": ui}})
+			hs := map[string]any{"hookEventName": "PreToolUse", "updatedInput": ui}
+			if agent == "codex" {
+				// Codex applies updatedInput only with "allow"; its own approval and sandbox
+				// checks still run on the command.
+				hs["permissionDecision"] = "allow"
+			}
+			b, _ := json.Marshal(map[string]any{"hookSpecificOutput": hs})
 			stdout.Write(b)
 		}
 		return
@@ -210,18 +236,33 @@ func Hook(stdin io.Reader, stdout io.Writer, dataDir string) {
 	if c == "" {
 		return
 	}
-	// Only a rewrite: rtk never approves a command for the user.
-	delete(hs, "permissionDecision")
-	ui["command"] = WithPath(c, Exe(dataDir))
+	// Only a rewrite: for Claude rtk never approves a command for the user. Codex needs
+	// rtk's "allow" to apply the rewrite and still runs its own checks.
+	if agent == "claude" {
+		delete(hs, "permissionDecision")
+	}
+	ui["command"] = rewrite(c)
 	b, _ := json.Marshal(ans)
 	stdout.Write(b)
 }
 
-// HookMain is the entry point of "godcli rtk-hook <data dir>".
+// HookMain is the entry point of "godcli rtk-hook <data dir> [codex]".
 func HookMain() {
-	dir := ""
+	dir, agent := "", ""
 	if len(os.Args) > 2 {
 		dir = os.Args[2]
 	}
-	Hook(os.Stdin, os.Stdout, dir)
+	if len(os.Args) > 3 {
+		agent = os.Args[3]
+	}
+	Hook(os.Stdin, os.Stdout, dir, agent)
+}
+
+// CodexConfig is the codex -c override that sends Bash commands to "godcli rtk-hook". exe and
+// dataDir are written as the shell that runs Codex's hooks reads them (see chat.hookCommand).
+// The hook itself does nothing while rtk is off.
+func CodexConfig(exe, dataDir string) string {
+	esc := strings.NewReplacer(`\\`, `\\\\`, `"`, `\\"`).Replace
+	cmd := esc(exe + " rtk-hook " + dataDir + " codex")
+	return `hooks.PreToolUse=[{matcher="^Bash$",hooks=[{type="command",command="` + cmd + `",timeout=10}]}]`
 }

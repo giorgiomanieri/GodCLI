@@ -11,7 +11,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/giorgiomanieri/godcli/internal/rtk"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -275,7 +277,12 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 		req.MCPConfig = mcp.ClaudeConfig
 		req.SystemPromptFile = s.systemPromptFile(r.Cwd, sessionID, r.Name)
 	} else {
-		req.CodexConfig = mcp.CodexConfig
+		req.CodexConfig = append([]string(nil), mcp.CodexConfig...)
+		// rtk's rewrite hook (internal/rtk), for the sessions started while it is on.
+		// Added only while rtk is on: Codex asks to review a new hook once (/hooks).
+		if exe, err := os.Executable(); err == nil && s.settings != "" && rtk.Enabled(filepath.Dir(s.settings)) && rtk.Installed(filepath.Dir(s.settings)) {
+			req.CodexConfig = append(req.CodexConfig, rtk.CodexConfig(shellWord(exe), shellWord(filepath.Dir(s.settings))))
+		}
 	}
 	codexHome := s.codexHome
 	if launch.CodexHome != "" {
@@ -651,14 +658,17 @@ func HookSettings(exe string, dataDir ...string) []byte {
 
 // rtkHookCommand runs "godcli rtk-hook <data dir>", written like hookCommand.
 func rtkHookCommand(exe, dataDir string) string {
-	word := func(p string) string {
-		p = strings.ReplaceAll(shortPath(p), "\\", "/")
-		if strings.ContainsAny(p, " \t\"'$&()|;<>`{}[]#!*?%") {
-			return `"` + p + `"`
-		}
-		return p
+	return shellWord(exe) + " rtk-hook " + shellWord(dataDir)
+}
+
+// shellWord writes a path for Git Bash and PowerShell alike: bare, through its short 8.3 form
+// when it holds spaces, quoted only when nothing else works.
+func shellWord(p string) string {
+	p = strings.ReplaceAll(shortPath(p), "\\", "/")
+	if strings.ContainsAny(p, " \t\"'$&()|;<>`{}[]#!*?%") {
+		return `"` + p + `"`
 	}
-	return word(exe) + " rtk-hook " + word(dataDir)
+	return p
 }
 
 // hookCommand runs "godcli hook" in the shell Claude Code uses for hooks: Git Bash, or

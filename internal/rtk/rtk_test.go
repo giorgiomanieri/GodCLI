@@ -28,9 +28,18 @@ func TestWithPath(t *testing.T) {
 	}
 }
 
+func TestWithPathPS(t *testing.T) {
+	if got := WithPathPS("rtk go test", `C:\x\rtk.exe`); got != "C:/x/rtk.exe go test" {
+		t.Fatal(got)
+	}
+	if got := WithPathPS("rtk go test", `C:\a b\rtk.exe`); got != `& "C:/a b/rtk.exe" go test` {
+		t.Fatal(got)
+	}
+}
+
 func TestHookOffPrintsNothing(t *testing.T) {
 	var out bytes.Buffer
-	Hook(strings.NewReader(`{"tool_name":"Bash","tool_input":{"command":"go test"}}`), &out, t.TempDir())
+	Hook(strings.NewReader(`{"tool_name":"Bash","tool_input":{"command":"go test"}}`), &out, t.TempDir(), "claude")
 	if out.Len() != 0 {
 		t.Fatal(out.String())
 	}
