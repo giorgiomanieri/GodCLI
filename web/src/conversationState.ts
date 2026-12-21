@@ -6,7 +6,7 @@ import { errorText } from '@/format';
 import { t } from '@/i18n';
 import { sessionCreated } from '@/store';
 import { attentionFor, attentionForNew, clearAttention, clearAttentionForNew, rememberTerminal } from '@/terminals';
-import { providerLabel, type ActivityState, type Asset, type CacheInfo, type ContextInfo, type Message, type Page, type PermissionAnswer, type PermissionRequest, type SendResult, type Session } from '@/types';
+import { providerLabel, type ActivityState, type Asset, type CacheInfo, type ContextInfo, type Message, type Page, type PermissionAnswer, type PermissionRequest, type SendResult, type Session, type AnsweredQuestion } from '@/types';
 import { codeModeForNewSession, setCodeModeForNewSession } from '@/agentcfg';
 import { editFor, editSent, type EditResult } from '@/messageEdit';
 
@@ -67,6 +67,8 @@ export function useConversation(session: () => Session, active: () => boolean, t
   // Messages sent into a running turn, held a few seconds so they can be taken back (cancelSteer).
   const [holding, setHolding] = createSignal<Record<string, () => void>>({});
   const [permissions, setPermissions] = createSignal<PermissionRequest[]>([]);
+  /** The questions answered in this session, oldest first. */
+  const [answered, setAnswered] = createSignal<AnsweredQuestion[]>([]);
   const [activity, setActivity] = createSignal<Activity>({ state: 'idle' });
   const [hasMore, setHasMore] = createSignal(false);
   const [loading, setLoading] = createSignal(false);
@@ -121,6 +123,10 @@ export function useConversation(session: () => Session, active: () => boolean, t
         api<PermissionRequest[]>('/chat/permissions?provider=' + provider() + '&sessionId=' + encodeURIComponent(sessionId)),
       ]);
       if (id() !== sessionId) return;
+      // The questions answered before: shown again in the chat where they were asked.
+      api<AnsweredQuestion[]>('/sessions/' + provider() + '/' + encodeURIComponent(sessionId) + '/questions')
+        .then((list) => id() === sessionId && setAnswered(list ?? []))
+        .catch(() => undefined);
       if (page) {
         // The newest page: what the live updates missed goes where it belongs, not above what is shown.
         receive(page.messages, 'place');
@@ -142,6 +148,7 @@ export function useConversation(session: () => Session, active: () => boolean, t
         setMessages([]);
         setPending([]);
         setPermissions([]);
+        setAnswered([]);
         setActivity({ state: 'idle' });
         setHasMore(false);
         setError('');
@@ -316,6 +323,13 @@ export function useConversation(session: () => Session, active: () => boolean, t
   const answer = async (request: PermissionRequest, body: PermissionAnswer) => {
     await api('/chat/permissions/' + encodeURIComponent(request.id), { method: 'POST', json: body });
     setPermissions((list) => list.filter((p) => p.id !== request.id));
+    // An answered question stays in the chat, with its answer (the server keeps it too).
+    const answers = (body.updatedInput as { answers?: Record<string, string> } | undefined)?.answers;
+    if (request.toolName === 'AskUserQuestion' && body.allow && answers) {
+      const input = request.input as { questions?: unknown };
+      const q: AnsweredQuestion = { id: request.id, questions: input.questions ?? [], answers, askedAt: request.createdAt, answeredAt: new Date().toISOString() };
+      setAnswered((list) => (list.some((x) => x.id === q.id) ? list : [...list, q]));
+    }
   };
 
   /** A question waiting in the terminal; for a new session, only while its first send waits. */
@@ -329,7 +343,7 @@ export function useConversation(session: () => Session, active: () => boolean, t
 
   const isHeld = (id: string) => !!holding()[id];
   const cancelSteer = (id: string) => holding()[id]?.();
-  return { isHeld, cancelSteer, meta, messages, pending, permissions, activity, hasMore, loading, error, setError, attention, dismissAttention, needsYou, send, stop, answer, older };
+  return { answered, isHeld, cancelSteer, meta, messages, pending, permissions, activity, hasMore, loading, error, setError, attention, dismissAttention, needsYou, send, stop, answer, older };
 }
 
 export type ConversationState = ReturnType<typeof useConversation>;

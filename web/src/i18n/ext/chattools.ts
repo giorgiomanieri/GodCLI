@@ -34,6 +34,9 @@ export const it = {
   'launch.starting': 'in avvio',
   'launch.failed': 'non riuscita',
   'launch.open': 'Apri',
+  'answered.aria': 'Domanda con risposta',
+  'answered.title': 'Hai risposto',
+  'answered.other': 'Risposta scritta:',
 } as const;
 
 type D = Record<keyof typeof it, string>;
@@ -73,6 +76,9 @@ export const en: D = {
   'launch.starting': 'starting',
   'launch.failed': 'failed',
   'launch.open': 'Open',
+  'answered.aria': 'Answered question',
+  'answered.title': 'You answered',
+  'answered.other': 'Written answer:',
 };
 
 export const fr: D = {
@@ -110,6 +116,9 @@ export const fr: D = {
   'launch.starting': 'démarrage',
   'launch.failed': 'échec',
   'launch.open': 'Ouvrir',
+  'answered.aria': 'Question répondue',
+  'answered.title': 'Vous avez répondu',
+  'answered.other': 'Réponse écrite :',
 };
 
 export const es: D = {
@@ -147,6 +156,9 @@ export const es: D = {
   'launch.starting': 'iniciando',
   'launch.failed': 'fallida',
   'launch.open': 'Abrir',
+  'answered.aria': 'Pregunta respondida',
+  'answered.title': 'Has respondido',
+  'answered.other': 'Respuesta escrita:',
 };
 
 export const de: D = {
@@ -184,4 +196,7 @@ export const de: D = {
   'launch.starting': 'startet',
   'launch.failed': 'fehlgeschlagen',
   'launch.open': 'Öffnen',
+  'answered.aria': 'Beantwortete Frage',
+  'answered.title': 'Du hast geantwortet',
+  'answered.other': 'Geschriebene Antwort:',
 };

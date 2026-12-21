@@ -23,6 +23,8 @@ import { isLocalAgentTool, LocalAgentRow } from '@/LocalAgentUI';
 import { ChatViewLazyRow } from '@/ChatViewRow';
 import { ChatViewCitations, ChatViewTodoBody, ChatViewWorkflow, todoSummary } from '@/ChatViewTools';
 import { isSessionTool, SessionLaunchCard } from '@/sessionLaunch';
+import { AnsweredQuestionCard, readQuestions } from '@/AnsweredQuestion';
+import type { AnsweredQuestion } from '@/types';
 
 /** Where the messages belong: the folder for short paths, the session for its subagents. */
 export type ListContext = { cwd: string; sessionId?: string; onOpenSubagent?: (agentId: string) => void };
@@ -31,6 +33,7 @@ export type ListContext = { cwd: string; sessionId?: string; onOpenSubagent?: (a
 type Item =
   | { kind: 'message'; key: string; message: Message }
   | { kind: 'session'; key: string; message: Message }
+  | { kind: 'answered'; key: string; item: AnsweredQuestion }
   | { kind: 'work'; key: string; messages: Message[] };
 
 const isWork = (m: Message) => m.kind === 'tool_use' || m.kind === 'tool_result' || m.kind === 'thinking';
@@ -50,6 +53,7 @@ function group(list: Message[]): Item[] {
 
 function same(a: Item, b: Item): boolean {
   if ((a.kind === 'message' && b.kind === 'message') || (a.kind === 'session' && b.kind === 'session')) return a.message === b.message;
+  if (a.kind === 'answered' && b.kind === 'answered') return a.item === b.item;
   if (a.kind === 'work' && b.kind === 'work') return a.messages.length === b.messages.length && a.messages.every((m, i) => m === b.messages[i]);
   return false;
 }
@@ -297,7 +301,39 @@ const KEEP_LAST = 10;
  * The conversation's messages, with runs of tool calls grouped and folded.
  * Rows far from the visible part keep only their height (ChatViewLazyRow).
  */
-export function MessageList(props: { messages: Message[]; cwd: string; sessionId?: string; onOpenSubagent?: (agentId: string) => void }) {
+/** When an item was written, for placing the answered questions among them. */
+const itemTime = (it: Item) => Date.parse((it.kind === 'work' ? it.messages[0]?.timestamp : it.kind === 'answered' ? it.item.askedAt : it.message.timestamp) ?? '');
+
+/**
+ * The answered questions put where they were asked: before the first item written after. A question
+ * the transcript has as its own AskUserQuestion step (outside Code Mode) is shown once, as the card.
+ */
+function placeAnswered(items: Item[], answered: AnsweredQuestion[]): Item[] {
+  if (!answered.length) return items;
+  const firstOf = (q: AnsweredQuestion) => readQuestions(q.questions)[0]?.question ?? '';
+  const asked = new Set(answered.map(firstOf).filter(Boolean));
+  const shown = items
+    .map((it) => {
+      if (it.kind !== 'work') return it;
+      const rest = it.messages.filter((m) => !(m.kind === 'tool_use' && m.toolName === 'AskUserQuestion' && asked.has(readQuestions((m.toolInput as { questions?: unknown })?.questions)[0]?.question ?? '')));
+      return rest.length === it.messages.length ? it : rest.length ? { ...it, messages: rest } : undefined;
+    })
+    .filter((it): it is Item => !!it);
+  const out: Item[] = [];
+  const queue = [...answered].sort((a, b) => Date.parse(a.askedAt) - Date.parse(b.askedAt));
+  for (const it of shown) {
+    const at = itemTime(it);
+    while (queue.length && Number.isFinite(at) && Date.parse(queue[0].askedAt) < at) {
+      const q = queue.shift()!;
+      out.push({ kind: 'answered', key: 'q:' + q.id, item: q });
+    }
+    out.push(it);
+  }
+  for (const q of queue) out.push({ kind: 'answered', key: 'q:' + q.id, item: q });
+  return out;
+}
+
+export function MessageList(props: { messages: Message[]; answered?: AnsweredQuestion[]; cwd: string; sessionId?: string; onOpenSubagent?: (agentId: string) => void }) {
   const ctx: ListContext = {
     get cwd() {
       return props.cwd;
@@ -351,7 +387,7 @@ export function MessageList(props: { messages: Message[]; cwd: string; sessionId
   });
   const items = createMemo(() => {
     const next = new Map<string, Item>();
-    const out = group(props.messages).map((it) => {
+    const out = placeAnswered(group(props.messages), props.answered ?? []).map((it) => {
       const prev = cache.get(it.key);
       const kept = prev && same(prev, it) ? prev : it;
       next.set(it.key, kept);
@@ -363,11 +399,13 @@ export function MessageList(props: { messages: Message[]; cwd: string; sessionId
   return (
     <For each={items()}>
       {(it, i) => (
-        <ChatViewLazyRow keep={i() >= items().length - KEEP_LAST} timestamp={it.kind === 'work' ? it.messages[0]?.timestamp : it.message.timestamp}>
+        <ChatViewLazyRow keep={i() >= items().length - KEEP_LAST} timestamp={it.kind === 'work' ? it.messages[0]?.timestamp : it.kind === 'answered' ? it.item.askedAt : it.message.timestamp}>
           {it.kind === 'work' ? (
             <WorkGroup item={it} ctx={ctx} open={open} />
           ) : it.kind === 'session' ? (
             <SessionLaunchCard message={it.message} />
+          ) : it.kind === 'answered' ? (
+            <AnsweredQuestionCard item={it.item} />
           ) : (
             <MessageView message={it.message} ctx={ctx} files={turnFiles().get(it.message.id)} left={turnLeft().get(it.message.id)} />
           )}

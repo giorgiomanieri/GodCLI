@@ -102,6 +102,9 @@ export type PermissionRequest = {
   createdAt: string;
 };
 
+/** A question card the user answered (GET /sessions/{provider}/{id}/questions), shown again in the chat. */
+export type AnsweredQuestion = { id: string; questions: unknown; answers: Record<string, string>; askedAt: string; answeredAt: string };
+
 /** The body of POST /chat/permissions/{id}. */
 export type PermissionAnswer = {
   allow: boolean;
