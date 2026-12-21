@@ -1,5 +1,6 @@
 /** Strings of the cloud sessions window (claude.ai/code). Every language has exactly the keys of `it`. */
 export const it = {
+  'cloud.services': "Servizi cloud",
   'cloud.title': "Sessioni cloud",
   'cloud.sub': "Le sessioni di Claude Code sul web (claude.ai/code) girano sui server di Anthropic.",
   'cloud.teleportTitle': "Porta sul PC",
@@ -23,6 +24,7 @@ export const it = {
 type D = Record<keyof typeof it, string>;
 
 export const en: D = {
+  'cloud.services': "Cloud services",
   'cloud.title': "Cloud sessions",
   'cloud.sub': "Claude Code on the web sessions (claude.ai/code) run on Anthropic's servers.",
   'cloud.teleportTitle': "Bring to this computer",
@@ -44,6 +46,7 @@ export const en: D = {
 };
 
 export const fr: D = {
+  'cloud.services': "Services cloud",
   'cloud.title': "Sessions cloud",
   'cloud.sub': "Les sessions de Claude Code sur le web (claude.ai/code) tournent sur les serveurs d’Anthropic.",
   'cloud.teleportTitle': "Amener sur cet ordinateur",
@@ -65,6 +68,7 @@ export const fr: D = {
 };
 
 export const es: D = {
+  'cloud.services': "Servicios en la nube",
   'cloud.title': "Sesiones en la nube",
   'cloud.sub': "Las sesiones de Claude Code en la web (claude.ai/code) se ejecutan en los servidores de Anthropic.",
   'cloud.teleportTitle': "Traer a este equipo",
@@ -86,6 +90,7 @@ export const es: D = {
 };
 
 export const de: D = {
+  'cloud.services': "Cloud-Dienste",
   'cloud.title': "Cloud-Sitzungen",
   'cloud.sub': "Sitzungen von Claude Code im Web (claude.ai/code) laufen auf den Servern von Anthropic.",
   'cloud.teleportTitle': "Auf diesen Computer holen",

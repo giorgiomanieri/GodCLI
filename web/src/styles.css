@@ -1061,3 +1061,11 @@ mark { padding: 0 1px; border-radius: 2px; background: color-mix(in srgb, var(--
   .composer-bar .effort-select select { max-width: 5.5rem; padding: 0 18px 0 6px; font-size: var(--fs-xs); background-position: right 4px center; }
   .composer-bar .acfg-cm-git { width: 28px; padding: 0; justify-content: center; }
 }
+
+/* The mark of a model, before its name in the model picker. */
+.model-mark { display: inline-flex; flex: none; width: 16px; height: 16px; align-items: center; justify-content: center; }
+.model-mark .agent-mark { border-radius: 4px; }
+.model-mark .agent-badge, .model-mark .agent-badge-letter { position: static; width: 16px; height: 16px; font-size: 10px; border-radius: 4px; }
+/* A new conversation whose agent is still to be chosen. */
+.agent-choice { overflow: auto; padding: var(--s5) var(--s4); }
+.agent-choice .new-hero { margin-top: 4vh; margin-bottom: var(--s3); }

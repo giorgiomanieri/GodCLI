@@ -11,12 +11,13 @@ import { sessionOfHit, useSearch } from '@/search';
 import { archiveProject, archiveSession, copyProjectPath, copySessionId, pinProject, pinSession, renameProject, renameSession, showNotice } from '@/sessionActions';
 import { errorText } from '@/format';
 import { Snippet } from '@/Snippet';
-import { expandProject, goHome, isExpanded, openPalette, selectSession, session, setView, startNew, toggleSidebar } from '@/store';
+import { expandProject, goHome, isExpanded, openPalette, selectSession, session, setView, startChoosing, toggleSidebar } from '@/store';
 import { UpdateNotice } from '@/UpdateNotice';
 import { WorktreesHost } from '@/WorktreesDialog';
 import { openWorktrees } from '@/worktreesApi';
 import { AccountMenus } from '@/AccountSwitch';
-import { PROVIDERS, providerLabel, type Project, type SearchHit, type Session } from '@/types';
+import { providerLabel, type Project, type SearchHit, type Session } from '@/types';
+import { activeTab } from '@/tabs';
 import { Kbd, ProviderDot } from '@/ui';
 import {
   buildTree,
@@ -266,7 +267,6 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
  * there the project shows open until closed by hand, as in CodeCLI.
  */
 function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: string[]; filtered?: boolean; only?: (s: Session) => boolean }) {
-  const [choosing, setChoosing] = createSignal(false);
   const [coloring, setColoring] = createSignal(false);
   const [showAll, setShowAll] = createSignal(false);
   const [renaming, setRenaming] = createSignal(false);
@@ -315,7 +315,7 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
   };
   const entries = (): MenuEntry[] => (isProjectSelected(props.project) && selectionCount() > 1 ? selectionEntries() : projectEntries());
   const projectEntries = (): MenuEntry[] => [
-    { icon: 'plus', label: t('sidebar.project.newSession'), run: () => setChoosing(true) },
+    { icon: 'plus', label: t('sidebar.project.newSession'), run: () => startChoosing(path()) },
     { icon: 'star', label: props.project.pinned ? t('sidebar.fav.remove') : t('sidebar.fav.add'), run: () => void pinProject(props.project, !props.project.pinned) },
     { icon: 'checkSquare', label: t('sidebar.project.selectThis'), run: () => (startSelecting(), !isProjectSelected(props.project) && toggleProjectSelected(props.project)) },
     { icon: 'checkSquare', label: t('sidebar.project.select'), run: () => void selectSessions() },
@@ -419,8 +419,7 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
             class="icon-btn row-action"
             aria-label={t('sidebar.newIn', { name: props.project.name })}
             title={t('common.newInFolder')}
-            aria-expanded={choosing()}
-            onClick={() => setChoosing(!choosing())}
+            onClick={() => startChoosing(path())}
           >
             <Icon name="plus" size={15} />
           </button>
@@ -442,30 +441,15 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
       <Show when={coloring()}>
         <ColorPicker path={path()} name={props.project.name} onDone={() => setColoring(false)} />
       </Show>
-      <Show when={choosing()}>
-        <div class="pick-provider" role="group" aria-label={t('sidebar.newInWith', { name: props.project.name })}>
-          <For each={PROVIDERS}>
-            {(p) => (
-              <button
-                class="btn"
-                onClick={() => {
-                  setChoosing(false);
-                  startNew(path(), p);
-                }}
-              >
-                <ProviderDot provider={p} /> {providerLabel[p]}
-              </button>
-            )}
-          </For>
-        </div>
-      </Show>
       <Show when={open()}>
         <ul class="tree-sessions">
           <Show when={draft()}>
             {(d) => (
               <li>
                 <div class="tree-session active" aria-current="page">
-                  <ProviderDot provider={d().provider} />
+                  <Show when={!activeTab()?.choose}>
+                    <ProviderDot provider={d().provider} />
+                  </Show>
                   <span class="ts-title">{t('common.newSession')}</span>
                 </div>
               </li>

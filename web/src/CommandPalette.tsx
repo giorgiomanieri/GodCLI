@@ -26,8 +26,12 @@ export function CommandPalette(props: { mode: PaletteMode }) {
 
   const [plugins, setPlugins] = createSignal<Plugin[]>([]);
   /* ----- Browsing the folders of this computer, for a session in a folder no session used yet ----- */
-  type FolderList = { path: string; parent?: string; home: string; roots?: { name: string; path: string }[]; dirs: { name: string; path: string }[] };
+  type FolderList = { path: string; parent?: string; home: string; roots?: { name: string; path: string }[]; clouds?: { name: string; path: string; kind: string }[]; dirs: { name: string; path: string }[] };
   const [home, setHome] = createSignal('');
+  /** The folders Dropbox, OneDrive, Google Drive and the like keep in sync here. */
+  const [clouds, setClouds] = createSignal<NonNullable<FolderList['clouds']>>([]);
+  const cloudItems = (): PaletteItem[] =>
+    clouds().map((c) => ({ id: 'c:' + c.path, section: t('cloud.services'), label: c.name, detail: c.path, icon: 'cloud', keepOpen: true, run: () => openFolder(c.path) }));
   const [listing, setListing] = createSignal<FolderList>();
   const sep = () => (home().includes('\\') ? '\\' : '/');
   const pathLike = (q: string) => /^[a-zA-Z]:[\\/]/.test(q) || q.startsWith('/') || q.startsWith('~');
@@ -71,6 +75,7 @@ export function CommandPalette(props: { mode: PaletteMode }) {
       if (rest && !d.name.toLowerCase().includes(rest)) continue;
       out.push({ id: 'f:' + d.path, section, label: d.name, detail: d.path, icon: 'folder', keepOpen: true, run: () => openFolder(d.path) });
     }
+    if (!rest) out.push(...cloudItems());
     for (const r of l.roots ?? []) {
       if (!rest) out.push({ id: 'r:' + r.path, section: t('palette.drives'), label: r.name, detail: r.path, icon: 'folder', keepOpen: true, run: () => openFolder(r.path) });
     }
@@ -81,7 +86,7 @@ export function CommandPalette(props: { mode: PaletteMode }) {
     listPlugins().then(setPlugins, () => setPlugins([]));
     void loadMany(25);
     if (props.mode.mode === 'project') void loadSessions(props.mode.path);
-    if (props.mode.mode === 'new') void api<FolderList>('/folders').then((l) => setHome(l.home), () => undefined);
+    if (props.mode.mode === 'new') void api<FolderList>('/folders').then((l) => (setHome(l.home), setClouds(l.clouds ?? [])), () => undefined);
   });
 
   const items = createMemo((): PaletteItem[] => {
@@ -90,7 +95,7 @@ export function CommandPalette(props: { mode: PaletteMode }) {
       if (browsing()) return folderItems();
       const recent: PaletteItem[] = (projects() ?? []).map((p) => ({ id: 'n:' + p.path, section: t('palette.recentFolders'), label: p.name, detail: p.path, icon: 'folder', run: () => startNew(p.path, provider()) }));
       const browse: PaletteItem = { id: 'n:browse', section: t('palette.computer'), label: t('palette.browse'), detail: t('palette.browseDetail'), icon: 'search', keepOpen: true, run: () => home() && openFolder(home()) };
-      return [...recent, browse];
+      return [...recent, ...cloudItems(), browse];
     }
     if (m.mode === 'project') {
       const actions: PaletteItem[] = PROVIDERS.map((p) => ({ id: 'pn:' + p, section: t('palette.actions'), label: t('common.newAgent', { agent: providerLabel[p] }), icon: 'plus', provider: p, run: () => startNew(m.path, p) }));

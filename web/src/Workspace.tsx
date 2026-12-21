@@ -9,12 +9,13 @@ import { EmptyState } from '@/EmptyState';
 import { useEvent, watch } from '@/events';
 import { isEditable } from '@/format';
 import { SessionView } from '@/SessionView';
+import { AgentChoice } from '@/AgentChoice';
 import { ShortcutSheet } from '@/ShortcutSheet';
 import { Sidebar } from '@/Sidebar';
 import { loadSettings } from '@/settings';
 import { closePalette, drawerOpen, help, narrow, openPalette, openSessionById, palette, setControls, setDrawerOpen, setHelp, sidebarOpen, toggleSidebar, toggleView } from '@/store';
 import { TabBar } from '@/TabBar';
-import { activeKey, closeTab, cycleTab, jumpTab, moveSession, tabKeys, tabs } from '@/tabs';
+import { activeKey, closeTab, cycleTab, jumpTab, moveSession, tabByKey, tabKeys, tabs } from '@/tabs';
 import { useTerminalEvents } from '@/terminals';
 import { WorkspaceDialogHost } from '@/WorkspaceDialogs';
 import { paneOf, sendRequest, setPane, type Pane } from '@/workspaceState';
@@ -142,7 +143,13 @@ export function Workspace() {
         <Show when={!activeKey()}>
           <EmptyState />
         </Show>
-        <For each={mounted()}>{(key) => <SessionView tabKey={key} active={activeKey() === key} />}</For>
+        <For each={mounted()}>
+          {(key) => (
+            <Show when={!tabByKey(key)?.choose} fallback={<AgentChoice tabKey={key} active={activeKey() === key} />}>
+              <SessionView tabKey={key} active={activeKey() === key} />
+            </Show>
+          )}
+        </For>
       </main>
       <Show when={palette()} keyed>
         {(m) => <CommandPalette mode={m} />}

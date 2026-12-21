@@ -1,5 +1,7 @@
 /** Strings of the sidebar block (favourites, nested sessions, folder colours, selection, width). Every language has exactly the keys of `it`. */
 export const it = {
+  'sidebar.choose.hint': "Scegli l'agente con cui iniziare.",
+  'sidebar.choose.start': "Avvia la sessione",
   'sidebar.fav.add': "Aggiungi ai preferiti",
   'sidebar.fav.remove': "Togli dai preferiti",
   'sidebar.fav.on': "Preferito",
@@ -83,6 +85,8 @@ export const it = {
 type Keys = Record<keyof typeof it, string>;
 
 export const en: Keys = {
+  'sidebar.choose.hint': "Choose the agent to start with.",
+  'sidebar.choose.start': "Start the session",
   'sidebar.fav.add': "Add to favourites",
   'sidebar.fav.remove': "Remove from favourites",
   'sidebar.fav.on': "Favourite",
@@ -164,6 +168,8 @@ export const en: Keys = {
 };
 
 export const fr: Keys = {
+  'sidebar.choose.hint': "Choisissez l’agent avec lequel commencer.",
+  'sidebar.choose.start': "Démarrer la session",
   'sidebar.fav.add': "Ajouter aux favoris",
   'sidebar.fav.remove': "Retirer des favoris",
   'sidebar.fav.on': "Favori",
@@ -245,6 +251,8 @@ export const fr: Keys = {
 };
 
 export const es: Keys = {
+  'sidebar.choose.hint': "Elige el agente con el que empezar.",
+  'sidebar.choose.start': "Iniciar la sesión",
   'sidebar.fav.add': "Añadir a favoritos",
   'sidebar.fav.remove': "Quitar de favoritos",
   'sidebar.fav.on': "Favorito",
@@ -326,6 +334,8 @@ export const es: Keys = {
 };
 
 export const de: Keys = {
+  'sidebar.choose.hint': "Wähle den Agenten, mit dem du beginnst.",
+  'sidebar.choose.start': "Sitzung starten",
   'sidebar.fav.add': "Zu Favoriten hinzufügen",
   'sidebar.fav.remove': "Aus Favoriten entfernen",
   'sidebar.fav.on': "Favorit",

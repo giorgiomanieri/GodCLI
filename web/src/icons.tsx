@@ -1,7 +1,7 @@
 import { createUniqueId, type JSX } from 'solid-js';
 
 export type IconName =
-  | 'plus' | 'search' | 'folder' | 'chevron' | 'terminal' | 'chat' | 'edit' | 'file' | 'globe' | 'list' | 'bot'
+  | 'plus' | 'search' | 'folder' | 'cloud' | 'chevron' | 'terminal' | 'chat' | 'edit' | 'file' | 'globe' | 'list' | 'bot'
   | 'tool' | 'stop' | 'send' | 'menu' | 'close' | 'keyboard' | 'logout' | 'sparkle' | 'alert' | 'command'
   | 'sidebar' | 'arrowDown' | 'refresh' | 'home' | 'check' | 'settings' | 'more' | 'image' | 'paperclip' | 'swap'
   | 'eraser' | 'link' | 'arrowLeft' | 'panel' | 'download' | 'phone' | 'bell' | 'copy' | 'pin' | 'archive' | 'trash'
@@ -53,6 +53,7 @@ const shapes: Record<IconName, () => JSX.Element> = {
       <path d="M13 3.5V9h5.5" />
     </>
   ),
+  cloud: () => <path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.1 4.75 4.75 0 0 0 7 18.5z" />,
   globe: () => (
     <>
       <circle cx="12" cy="12" r="8.5" />

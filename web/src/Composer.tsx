@@ -31,7 +31,7 @@ const sentText = new Map<string, string>();
  * lists), Esc or Stop interrupts the turn. While a request card waits, Enter
  * and Esc on an empty box are left to the card. While the agent works, Enter
  * still sends at once (the CLI takes it in the middle of its turn, as in the
- * terminal); Accoda or Alt+Enter puts it in the server's queue instead, sent in
+ * terminal); Accoda or Ctrl+Enter (Alt+Enter) puts it in the server's queue instead, sent in
  * order when the turn ends. Agents that run one turn at a time (Cursor,
  * OpenCode) can take nothing mid-turn: for them Enter queues. The clock schedules it, the microphone dictates, and the draft follows the user
  * to other devices. "/" opens the agent's commands, "@" the project's files,
@@ -374,7 +374,8 @@ export function Composer(props: {
       return;
     }
     if (e.key !== 'Enter') return;
-    if (e.altKey && !e.shiftKey && canQueue()) {
+    // Ctrl+Enter (or Alt+Enter) while the agent works: the message goes at the end of the queue.
+    if ((e.altKey || e.ctrlKey || e.metaKey) && !e.shiftKey && canQueue()) {
       e.preventDefault();
       void queueNow();
       return;
@@ -558,7 +559,7 @@ export function Composer(props: {
           }
         >
           <Show when={canQueue() && canSend()}>
-            <button type="button" class="btn" onClick={() => void queueNow()} aria-label={t('extras.queue.add')} title={t('extras.queue.addTitle', { agent: providerLabel[props.provider] }) + ' (Alt+Enter)'}>
+            <button type="button" class="btn" onClick={() => void queueNow()} aria-label={t('extras.queue.add')} title={t('extras.queue.addTitle', { agent: providerLabel[props.provider] }) + ' (Ctrl+Enter)'}>
               <ExtrasIcon name="queue" /> <span class="btn-label">{t('extras.queue.add')}</span>
             </button>
           </Show>
