@@ -9,10 +9,11 @@ export type IconName =
   | 'star' | 'nest' | 'checkSquare' | 'gauge'
   | 'sort' | 'clock' | 'sortAZ'
   | 'shield'
-  | 'branch' | 'cpu' | 'pick' | 'note';
+  | 'branch' | 'cpu' | 'pick' | 'note' | 'external';
 
 const shapes: Record<IconName, () => JSX.Element> = {
   plus: () => <path d="M12 5v14M5 12h14" />,
+  external: () => <path d="M13.5 4.5h6v6M19.5 4.5l-8 8M17 13.5v5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5" />,
   note: () => (
     <>
       <path d="M5 4.5h14v11h-8l-4.5 4v-4H5z" />
