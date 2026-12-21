@@ -179,6 +179,7 @@ func TestBrowserFromTheTunnel(t *testing.T) {
 		{"POST", "/api/browser/sessions", `{"profileName":"work"}`},
 		{"POST", "/api/browser/sessions/b0123456789ab/input", `{"type":"text","text":"x"}`},
 		{"POST", "/api/browser/sessions/b0123456789ab/navigate", `{"url":"https://example.com"}`},
+		{"POST", "/api/browser/sessions/b0123456789ab/inspect", `{"x":1,"y":1}`},
 		{"DELETE", "/api/browser/profiles/work", ""},
 	}
 	for _, r := range refused {
@@ -330,6 +331,16 @@ func TestBrowserLiveThroughTheBridge(t *testing.T) {
 	}
 	if rec := e.req("POST", "/api/browser/sessions/"+id+"/input", `{"type":"key","key":"Tab"}`, nil); rec.Code != 204 {
 		t.Fatalf("input: %d %s", rec.Code, rec.Body)
+	}
+	rec = e.req("POST", "/api/browser/sessions/"+id+"/inspect", `{"x":14,"y":14}`, nil)
+	var el browser.Element
+	json.Unmarshal(rec.Body.Bytes(), &el)
+	if rec.Code != 200 || el.Tag != "button" || el.Selector == "" || !strings.Contains(el.HTML, "Done") || el.Width == 0 || len(el.Styles) == 0 {
+		t.Fatalf("inspect: %d %s", rec.Code, rec.Body)
+	}
+	t.Logf("inspect: %s", rec.Body)
+	if rec := e.fromPhone("POST", "/api/browser/sessions/"+id+"/inspect", `{"x":1,"y":1}`); rec.Code == 200 {
+		t.Fatal("inspect from the phone")
 	}
 	if rec := e.fromPhone("DELETE", "/api/browser/sessions/"+id, ""); rec.Code != 204 {
 		t.Fatalf("phone stop: %d %s", rec.Code, rec.Body)

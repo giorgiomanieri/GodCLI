@@ -106,6 +106,7 @@ func (b *browserRoutes) register(mux *http.ServeMux) {
 	mux.Handle("GET /api/browser/sessions/{id}/frame", user(b.frame))
 	mux.Handle("POST /api/browser/sessions/{id}/input", local(b.input))
 	mux.Handle("POST /api/browser/sessions/{id}/navigate", local(b.navigate))
+	mux.Handle("POST /api/browser/sessions/{id}/inspect", local(b.inspect))
 	mux.Handle("DELETE /api/browser/sessions/{id}", user(b.stopSession))
 	mux.Handle("GET /api/browser/profiles", user(b.listProfiles))
 	mux.Handle("DELETE /api/browser/profiles/{name}", local(b.deleteProfile))
@@ -341,6 +342,29 @@ func (b *browserRoutes) navigate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, info)
+}
+
+// inspect is the panel's design mode: what the element at a point is, for the chat.
+func (b *browserRoutes) inspect(w http.ResponseWriter, r *http.Request) {
+	s := b.session(w, r)
+	if s == nil {
+		return
+	}
+	var body struct {
+		X float64 `json:"x"`
+		Y float64 `json:"y"`
+	}
+	if !readJSON(w, r, &body, browserBodyLimit) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	el, err := s.Inspect(ctx, body.X, body.Y)
+	if err != nil {
+		writeBrowserError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, el)
 }
 
 func (b *browserRoutes) stopSession(w http.ResponseWriter, r *http.Request) {

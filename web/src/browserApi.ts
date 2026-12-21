@@ -30,6 +30,20 @@ export type BrowserSession = {
 
 export type BrowserFrame = { image: string; width: number; height: number; url: string; title: string; at: string; stale: boolean };
 
+/** An element picked in the design mode (internal/browser/inspect.go). */
+export type BrowserElement = {
+  selector: string;
+  tag: string;
+  text: string;
+  html: string;
+  styles: Record<string, string>;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  url: string;
+};
+
 export type BrowserProfile = { name: string; updatedAt: string; inUse: boolean };
 
 export type BrowserInput =
@@ -47,6 +61,7 @@ export const startBrowserSession = (profileName: string, url: string) =>
 export const browserFrame = (id: string) => api<BrowserFrame>(`/browser/sessions/${id}/frame`);
 export const browserInput = (id: string, input: BrowserInput) => api<null>(`/browser/sessions/${id}/input`, { method: 'POST', json: input });
 export const browserNavigate = (id: string, url: string) => api<{ url: string; title: string }>(`/browser/sessions/${id}/navigate`, { method: 'POST', json: { url } });
+export const inspectBrowser = (id: string, x: number, y: number) => api<BrowserElement>(`/browser/sessions/${id}/inspect`, { method: 'POST', json: { x, y } });
 export const stopBrowserSession = (id: string) => api<null>(`/browser/sessions/${id}`, { method: 'DELETE' });
 export const browserProfiles = () => api<{ profiles: BrowserProfile[] }>('/browser/profiles').then((r) => r.profiles);
 export const deleteBrowserProfile = (name: string) => api<null>(`/browser/profiles/${encodeURIComponent(name)}`, { method: 'DELETE' });
