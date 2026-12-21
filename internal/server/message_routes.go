@@ -17,11 +17,12 @@ func registerMessages(mux *http.ServeMux, a *authRoutes, svc *chat.Service) {
 			Provider  string `json:"provider"`
 			SessionID string `json:"sessionId"`
 			AnchorID  string `json:"anchorId"`
+			Cwd       string `json:"cwd"`
 		}
 		if !readJSON(w, r, &body, 4096) {
 			return
 		}
-		id, err := svc.Fork(r.Context(), body.Provider, body.SessionID, body.AnchorID)
+		id, err := svc.Fork(r.Context(), body.Provider, body.SessionID, body.AnchorID, body.Cwd)
 		if err != nil {
 			writeError(w, messageErrorStatus(err), err.Error())
 			return

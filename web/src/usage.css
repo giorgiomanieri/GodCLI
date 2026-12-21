@@ -101,3 +101,11 @@
   .usage-cols { gap: 1px; }
   .usage-stack { gap: 1px; }
 }
+
+/* "Ultimi 30 giorni" folds: the summary is the block's heading with a chevron. */
+.usage-fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+.usage-fold > summary::-webkit-details-marker { display: none; }
+.usage-fold > summary::before { content: ''; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .15s; color: var(--text-2); flex: none; }
+.usage-fold[open] > summary::before { transform: rotate(45deg); }
+.usage-fold > summary h4 { margin: 0; }
+.usage-fold[open] > summary { margin-bottom: var(--s2); }
