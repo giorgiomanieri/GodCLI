@@ -9,10 +9,11 @@ export type IconName =
   | 'star' | 'nest' | 'checkSquare' | 'gauge'
   | 'sort' | 'clock' | 'sortAZ'
   | 'shield'
-  | 'branch' | 'cpu';
+  | 'branch' | 'cpu' | 'pick';
 
 const shapes: Record<IconName, () => JSX.Element> = {
   plus: () => <path d="M12 5v14M5 12h14" />,
+  pick: () => <path d="M5.5 4.5 18 10l-5.4 1.7L10.4 17zM13 12.5l4.5 4.5" />,
   palette: () => (
     <>
       <path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.1-.9-1.5-.9-2.5 0-.9.7-1.6 1.6-1.6h2.1a3.9 3.9 0 0 0 3.9-3.9c0-4-3.8-7.3-8.5-7.3z" />

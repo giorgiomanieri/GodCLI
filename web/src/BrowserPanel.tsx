@@ -2,6 +2,7 @@ import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 
 import {
   browserFrame,
+  inspectBrowser,
   browserInput,
   browserNavigate,
   browserProfiles,
@@ -9,15 +10,18 @@ import {
   browserStatus,
   startBrowserSession,
   stopBrowserSession,
+  type BrowserElement,
   type BrowserFrame,
   type BrowserInput,
   type BrowserProfile,
   type BrowserSession,
   type BrowserStatus,
 } from '@/browserApi';
+import { quoteInto } from '@/chatTools';
 import { ago, errorText } from '@/format';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
+import { activeTab } from '@/tabs';
 import { Modal } from '@/ui';
 
 const LIST_EVERY = 3000;
@@ -103,8 +107,71 @@ function NewSession(props: { onStarted: (s: BrowserSession) => void }) {
   );
 }
 
+/** A picked element as a message for the agent: where it is, how it looks, its HTML. */
+export function elementText(el: BrowserElement): string {
+  const lines = [t('browser.pickFrom', { url: el.url }), t('browser.pickSelector') + ' `' + el.selector + '`'];
+  if (el.text) lines.push(t('browser.pickText') + ' "' + el.text + '"');
+  lines.push(t('browser.pickBox', { w: el.width, h: el.height, x: el.x, y: el.y }));
+  const styles = Object.entries(el.styles);
+  if (styles.length) lines.push('', t('browser.pickStyles'), '```css', ...styles.map(([k, v]) => k + ': ' + v + ';'), '```');
+  lines.push('', 'HTML:', '```html', el.html, '```');
+  return lines.join('\n');
+}
+
+/** What the design mode picked: the element, and where it can go. */
+function Picked(props: { el: BrowserElement; onDone: () => void; onClose: () => void }) {
+  const [copied, setCopied] = createSignal(false);
+  const tab = () => activeTab();
+  const toChat = () => {
+    const tb = tab();
+    if (!tb) return;
+    quoteInto('composer-' + tb.key, elementText(props.el));
+    props.onDone();
+    props.onClose();
+  };
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(elementText(props.el));
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <div class="browser-picked" role="status">
+      <div class="browser-picked-head">
+        <span class="chip mono">&lt;{props.el.tag}&gt;</span>
+        <code class="browser-picked-sel mono" title={props.el.selector}>
+          {props.el.selector}
+        </code>
+        <span class="muted">
+          {props.el.width}×{props.el.height}
+        </span>
+      </div>
+      <Show when={props.el.text}>
+        <p class="browser-picked-text muted">{props.el.text}</p>
+      </Show>
+      <div class="browser-picked-actions">
+        <button type="button" class="btn sm primary" disabled={!tab()} title={tab() ? '' : t('browser.pickNoChat')} onClick={toChat}>
+          <Icon name="chat" size={14} />
+          {t('browser.pickToChat')}
+        </button>
+        <button type="button" class="btn sm" onClick={() => void copy()}>
+          <Icon name={copied() ? 'check' : 'copy'} size={14} />
+          {copied() ? t('browser.pickCopied') : t('browser.pickCopy')}
+        </button>
+        <button type="button" class="btn sm ghost" onClick={props.onDone}>
+          {t('browser.pickClear')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** The shown session: its page, live, and what the user can do on it. */
-function SessionView(props: { id: string; session: () => BrowserSession | undefined; local: boolean; onGone: () => void }) {
+function SessionView(props: { id: string; session: () => BrowserSession | undefined; local: boolean; onGone: () => void; onClose: () => void }) {
+  const [picking, setPicking] = createSignal(false);
+  const [picked, setPicked] = createSignal<BrowserElement>();
   const [frame, setFrame] = createSignal<BrowserFrame>();
   const [error, setError] = createSignal('');
   const [address, setAddress] = createSignal(props.session()?.url ?? '');
@@ -155,7 +222,28 @@ function SessionView(props: { id: string; session: () => BrowserSession | undefi
   };
   const onClick = (e: MouseEvent) => {
     const p = props.local ? point(e) : undefined;
-    if (p) void send({ type: 'click', ...p });
+    if (!p) return;
+    if (!picking()) {
+      setPicked(undefined);
+      void send({ type: 'click', ...p });
+      return;
+    }
+    inspectBrowser(props.id, p.x, p.y).then(
+      (el) => {
+        setPicked(el);
+        setPicking(false);
+        setError('');
+      },
+      (err) => setError(errorText(err)),
+    );
+  };
+  /** The picked element's box over the preview, in percent of the page. */
+  const box = () => {
+    const el = picked();
+    const f = frame();
+    if (!el || !f?.width || !f.height) return undefined;
+    const pc = (v: number, of: number) => (v / of) * 100 + '%';
+    return { left: pc(el.x, f.width), top: pc(el.y, f.height), width: pc(el.width, f.width), height: pc(el.height, f.height) };
   };
   const onWheel = (e: WheelEvent) => {
     const p = point(e);
@@ -216,7 +304,16 @@ function SessionView(props: { id: string; session: () => BrowserSession | undefi
           </div>
         )}
       </Show>
-      <div class="browser-screen" classList={{ busy: !!props.session()?.busy || !!frame()?.stale, readonly: !props.local }}>
+      <Show when={props.local}>
+        <div class="browser-pickbar">
+          <button type="button" class="btn sm" classList={{ primary: picking() }} aria-pressed={picking()} onClick={() => setPicking(!picking())}>
+            <Icon name="pick" size={14} />
+            {t('browser.pick')}
+          </button>
+          <span class="field-hint">{picking() ? t('browser.pickOn') : t('browser.pickHint')}</span>
+        </div>
+      </Show>
+      <div class="browser-screen" classList={{ busy: !!props.session()?.busy || !!frame()?.stale, readonly: !props.local, picking: picking() }}>
         <Show
           when={frame()}
           fallback={
@@ -226,6 +323,7 @@ function SessionView(props: { id: string; session: () => BrowserSession | undefi
           }
         >
           {(f) => (
+            <span class="browser-shot">
             <img
               ref={bindImage}
               src={'data:image/jpeg;base64,' + f().image}
@@ -234,6 +332,8 @@ function SessionView(props: { id: string; session: () => BrowserSession | undefi
               draggable={false}
               onClick={onClick}
             />
+            <Show when={box()}>{(b) => <span class="browser-pickbox" style={b()} aria-hidden="true" />}</Show>
+            </span>
           )}
         </Show>
         <Show when={props.session()?.busy}>
@@ -242,6 +342,7 @@ function SessionView(props: { id: string; session: () => BrowserSession | undefi
           </span>
         </Show>
       </div>
+      <Show when={picked()}>{(el) => <Picked el={el()} onDone={() => setPicked(undefined)} onClose={props.onClose} />}</Show>
       <Show when={props.local}>
         <form class="browser-type" onSubmit={type}>
           <input
@@ -383,7 +484,7 @@ export function BrowserPanel(props: { onClose: () => void }) {
             </For>
           </ul>
           <Show when={selected()} keyed>
-            {(id) => <SessionView id={id} session={current} local={local()} onGone={() => void refresh()} />}
+            {(id) => <SessionView id={id} session={current} local={local()} onGone={() => void refresh()} onClose={props.onClose} />}
           </Show>
         </div>
       </Show>

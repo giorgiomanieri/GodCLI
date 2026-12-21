@@ -34,3 +34,15 @@
   .browser-body { grid-template-columns: 1fr; }
   .browser-list { max-height: 14rem; }
 }
+
+/* Design mode: pick an element of the page for the chat. */
+.browser-pickbar { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+.browser-screen.picking img { cursor: cell; }
+.browser-screen.picking { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.browser-shot { position: relative; display: block; width: 100%; }
+.browser-pickbox { position: absolute; border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); border-radius: 2px; pointer-events: none; }
+.browser-picked { display: grid; gap: var(--s2); padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r); }
+.browser-picked-head { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.browser-picked-sel { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm, 12px); }
+.browser-picked-text { margin: 0; font-size: var(--fs-sm, 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.browser-picked-actions { display: flex; gap: var(--s2); flex-wrap: wrap; }
