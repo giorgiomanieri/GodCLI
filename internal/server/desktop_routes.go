@@ -26,6 +26,7 @@ func (d *desktopRoutes) register(mux *http.ServeMux) {
 	mux.Handle("GET /api/desktop", d.auth.RequireUser(http.HandlerFunc(d.info)))
 	mux.Handle("POST /api/desktop/install", d.auth.RequireUser(d.local(d.install)))
 	mux.Handle("POST /api/desktop/reveal", d.auth.RequireUser(d.local(d.reveal)))
+	mux.Handle("POST /api/desktop/pick-folder", d.auth.RequireUser(d.local(d.pickFolder)))
 }
 
 func (d *desktopRoutes) local(h http.HandlerFunc) http.Handler {
@@ -44,6 +45,32 @@ func (d *desktopRoutes) local(h http.HandlerFunc) http.Handler {
 		}
 		h(w, r)
 	})
+}
+
+// folderPicker is a Desktop that can show the system's folder chooser.
+type folderPicker interface {
+	PickFolder(start string) (string, error)
+}
+
+// pickFolder shows Windows' folder chooser; {"path": ""} when the person cancelled.
+func (d *desktopRoutes) pickFolder(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Start string `json:"start"`
+	}
+	if !readJSON(w, r, &body, 8192) {
+		return
+	}
+	p, ok := d.svc.(folderPicker)
+	if !ok {
+		writeCoded(w, http.StatusNotFound, "DESKTOP_UNAVAILABLE", "Only in the GodCLI window on Windows.")
+		return
+	}
+	path, err := p.PickFolder(body.Start)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "The folder window did not open")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"path": path})
 }
 
 func (d *desktopRoutes) info(w http.ResponseWriter, r *http.Request) {

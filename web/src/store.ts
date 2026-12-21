@@ -1,7 +1,7 @@
 import { createSignal } from 'solid-js';
 
 import { api } from '@/api';
-import { allSessions, loadMany } from '@/catalog';
+import { allSessions, loadMany, loadProjects } from '@/catalog';
 import { activeTab, focusTab, openChooser, openNew, openSession, tabByKey, tabs, updateTab, type View } from '@/tabs';
 import type { Provider, Session } from '@/types';
 
@@ -86,11 +86,40 @@ export function startNew(cwd: string, provider: Provider) {
   setDrawerOpen(false);
 }
 
-/** A new conversation for a folder, its agent chosen on the chat page. */
-export function startChoosing(cwd: string) {
-  openChooser(cwd, lastProvider());
-  expandProject(cwd);
+/**
+ * The "new session" page: with no folder it starts by choosing one, then the agent (unless
+ * preset names it already: the folder is then all that is asked).
+ */
+export function startChoosing(cwd = '', preset?: Provider) {
+  openChooser(cwd, lastProvider(), preset);
+  if (cwd) expandProject(cwd);
   setDrawerOpen(false);
+}
+
+const FOLDER_KEY = 'godcli.lastFolder';
+/** The folder of the last session started from the "new session" page. */
+export const lastFolder = (): string => localStorage.getItem(FOLDER_KEY) ?? '';
+
+/** The folder chosen for a tab's new conversation; with a preset agent the chat opens at once. */
+export function chooseFolder(tabKey: string, cwd: string) {
+  const tab = tabByKey(tabKey);
+  if (!tab) return;
+  try {
+    localStorage.setItem(FOLDER_KEY, cwd);
+  } catch {
+    /* storage off: nothing remembered */
+  }
+  // The folder becomes a project at once, so it shows in the sidebar.
+  void api('/projects', { method: 'POST', json: { path: cwd } }).then(() => loadProjects(), () => undefined);
+  updateTab(tabKey, { session: { ...tab.session, cwd } });
+  expandProject(cwd);
+  if (tab.preset) chooseAgent(tabKey, tab.preset);
+}
+
+/** Back to the folder step of a tab's new conversation. */
+export function changeFolder(tabKey: string) {
+  const tab = tabByKey(tabKey);
+  if (tab && !tab.session.id) updateTab(tabKey, { session: { ...tab.session, cwd: '' }, choose: true });
 }
 
 /** The agent chosen for a tab's new conversation: the chat with that agent takes the card's place. */
@@ -98,7 +127,7 @@ export function chooseAgent(tabKey: string, provider: Provider) {
   const tab = tabByKey(tabKey);
   if (!tab) return;
   localStorage.setItem(PROVIDER_KEY, provider);
-  updateTab(tabKey, { session: { ...tab.session, provider }, choose: undefined });
+  updateTab(tabKey, { session: { ...tab.session, provider }, choose: undefined, preset: undefined });
 }
 
 /** The new conversation of a tab got its id from the server. */

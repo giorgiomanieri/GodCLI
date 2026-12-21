@@ -2,7 +2,7 @@ import { For, Show } from 'solid-js';
 
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
-import { openPalette } from '@/store';
+import { startChoosing } from '@/store';
 import { activeKey, closeTab, focusTab, tabByKey, tabKeys, tabStatus, type TabStatus } from '@/tabs';
 import { attentionFor } from '@/terminals';
 import { sessionTitle } from '@/titles';
@@ -99,7 +99,7 @@ export function TabBar() {
       <div class="tabs" role="tablist" aria-label={t('tabs.aria')} ref={bar} onKeyDown={onKeyDown}>
         <For each={tabKeys()}>{(key, i) => <TabItem tabKey={key} index={i()} />}</For>
       </div>
-      <button type="button" class="icon-btn tab-new" onClick={() => openPalette({ mode: 'new' })} aria-label={t('common.newSession')} title={t('tabs.newTitle')}>
+      <button type="button" class="icon-btn tab-new" onClick={() => startChoosing()} aria-label={t('common.newSession')} title={t('tabs.newTitle')}>
         <Icon name="plus" size={16} />
       </button>
     </div>

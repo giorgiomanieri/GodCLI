@@ -593,7 +593,7 @@ export function Sidebar() {
         </button>
       </div>
       <div class="side-actions">
-        <button class="btn primary block new-btn" onClick={() => openPalette({ mode: 'new' })}>
+        <button class="btn primary block new-btn" onClick={() => startChoosing()}>
           <Icon name="plus" />
           <span class="grow">{t('common.newSession')}</span>
           <Kbd keys="Ctrl+N" />

@@ -13,7 +13,7 @@ import { AgentChoice } from '@/AgentChoice';
 import { ShortcutSheet } from '@/ShortcutSheet';
 import { Sidebar } from '@/Sidebar';
 import { loadSettings } from '@/settings';
-import { closePalette, drawerOpen, help, narrow, openPalette, openSessionById, palette, setControls, setDrawerOpen, setHelp, sidebarOpen, toggleSidebar, toggleView } from '@/store';
+import { closePalette, drawerOpen, help, narrow, openPalette, openSessionById, palette, setControls, setDrawerOpen, setHelp, sidebarOpen, startChoosing, toggleSidebar, toggleView } from '@/store';
 import { TabBar } from '@/TabBar';
 import { activeKey, closeTab, cycleTab, jumpTab, moveSession, tabByKey, tabKeys, tabs } from '@/tabs';
 import { useTerminalEvents } from '@/terminals';
@@ -108,7 +108,7 @@ export function Workspace() {
       else openPalette({ mode: 'all' });
     } else if (mod && !e.shiftKey && !e.altKey && key === 'n') {
       e.preventDefault();
-      openPalette({ mode: 'new' });
+      startChoosing();
     } else if (mod && !e.shiftKey && !e.altKey && key === 'w' && activeKey()) {
       e.preventDefault();
       closeTab(activeKey() ?? '');

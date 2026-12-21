@@ -7,7 +7,7 @@ import { ago, folderName } from '@/format';
 import { t } from '@/i18n';
 import { Icon, Logo } from '@/icons';
 import { openExternal } from '@/remote';
-import { openPalette, selectSession, sidebarHidden, toggleSidebar } from '@/store';
+import { openPalette, selectSession, startChoosing, sidebarHidden, toggleSidebar } from '@/store';
 import { PROVIDERS, providerLabel, type Provider } from '@/types';
 import { Kbd, ProviderDot } from '@/ui';
 
@@ -30,7 +30,7 @@ export function EmptyState() {
     const url = agentFor(p)?.installUrl;
     if (!installed(p) && installable(p)) openAgents();
     else if (!installed(p) && url) openExternal(url);
-    else openPalette({ mode: 'new', provider: p });
+    else startChoosing('', p);
   };
   const recent = () => recentSessions(8);
   return (
