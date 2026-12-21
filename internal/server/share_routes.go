@@ -171,6 +171,15 @@ func (r *shareRoutes) setProject(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	st, err := r.svc.SetEnabled(req.Context(), body.Path, body.Enabled)
+	var copyErr *projshare.CopyError
+	switch {
+	case errors.Is(err, projshare.ErrProjectRunning):
+		writeCoded(w, http.StatusConflict, "PROJECT_RUNNING", "A session of this project is open: close it, then share the project again.")
+		return
+	case errors.As(err, &copyErr):
+		writeCoded(w, http.StatusInternalServerError, "COPY_FAILED", "The project could not be copied into the cloud folder: "+err.Error())
+		return
+	}
 	if err != nil && st.Path == "" {
 		writeCoded(w, http.StatusBadRequest, "INVALID_PATH", err.Error())
 		return

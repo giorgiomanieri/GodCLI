@@ -16,6 +16,15 @@ const norm = (p: string) => p.replace(/[\\/]+$/, '').toLowerCase();
 /** The projects that share their sessions, by folder. */
 export const isShared = (path: string) => !!overview()?.projects.some((p) => norm(p.path) === norm(path));
 
+/** A project outside the cloud folder chosen in the settings (false with none chosen). */
+export function outsideCloud(path: string) {
+  const root = overview()?.cloudRoot;
+  if (!root) return false;
+  const r = norm(root);
+  const p = norm(path);
+  return p !== r && !p.startsWith(r + '\\') && !p.startsWith(r + '/');
+}
+
 export async function loadShare(): Promise<ShareOverview | undefined> {
   try {
     const o = await api<ShareOverview>('/share');
