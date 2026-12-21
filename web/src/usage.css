@@ -21,7 +21,13 @@
 .usage-top .field-hint { margin: 0; }
 .usage-updated { margin: calc(-1 * var(--s3)) 0 0; font-size: var(--fs-xs); }
 
-.usage-card { display: grid; gap: var(--s4); padding: var(--s4); border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); min-width: 0; }
+.usage-card { display: grid; gap: var(--s4); padding: var(--s4); border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); min-width: 0; container-type: inline-size; }
+.usage-card-body, .usage-card-main { display: grid; gap: var(--s4); min-width: 0; align-content: start; }
+/* Wide card: the models in a column beside the limits and the history. */
+@container (min-width: 760px) {
+  .usage-card-body { grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); align-items: start; gap: var(--s5, 24px); }
+  .usage-card-models { padding-left: var(--s4); border-left: 1px solid var(--border); }
+}
 .usage-card-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
 .usage-card-head h3 { margin: 0; font-size: var(--fs-md); font-weight: 600; }
 .usage-signed-out { font-size: var(--fs-xs); color: var(--text-3); }
