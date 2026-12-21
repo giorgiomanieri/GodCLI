@@ -1,14 +1,22 @@
-import { For, Show } from 'solid-js';
+import { createSignal, For, Show } from 'solid-js';
 
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { startChoosing } from '@/store';
 import { pinSession } from '@/sessionActions';
-import { activeKey, closeTab, focusTab, isPinnedTab, tabByKey, tabKeys, tabStatus, type TabStatus } from '@/tabs';
+import { activeKey, closeTab, focusTab, isPinnedTab, moveTab, tabByKey, tabKeys, tabStatus, type TabStatus } from '@/tabs';
 import { attentionFor } from '@/terminals';
 import { sessionTitle } from '@/titles';
 import { providerLabel } from '@/types';
 import { ProviderDot } from '@/ui';
+
+/** The tab being dragged (only within the bar), and the one it is over. */
+const [dragged, setDragged] = createSignal<string>();
+const [dropOn, setDropOn] = createSignal<string>();
+const TAB_TYPE = 'application/x-godcli-tab';
+
+/** Whether the dragged tab may go where this one is: pinned tabs move among the pinned ones. */
+const canDropOn = (key: string) => !!dragged() && canDropOnKeys(dragged()!, key);
 
 function TabItem(props: { tabKey: string; index: number }) {
   const tab = () => tabByKey(props.tabKey);
@@ -40,7 +48,35 @@ function TabItem(props: { tabKey: string; index: number }) {
   return (
     <Show when={tab()}>
       {(tb) => (
-        <div class="tab" classList={{ active: active(), pinned: pinned(), loose: !pinned() }}>
+        <div
+          class="tab"
+          classList={{ active: active(), pinned: pinned(), loose: !pinned(), dragging: dragged() === props.tabKey, 'drop-on': dropOn() === props.tabKey }}
+          draggable={true}
+          onDragStart={(e) => {
+            setDragged(props.tabKey);
+            e.dataTransfer?.setData(TAB_TYPE, props.tabKey);
+            if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+          }}
+          onDragEnd={() => {
+            setDragged(undefined);
+            setDropOn(undefined);
+          }}
+          onDragOver={(e) => {
+            if (!canDropOn(props.tabKey)) return;
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+            setDropOn(props.tabKey);
+          }}
+          onDragLeave={() => dropOn() === props.tabKey && setDropOn(undefined)}
+          onDrop={(e) => {
+            const from = dragged();
+            setDropOn(undefined);
+            setDragged(undefined);
+            if (!from || !canDropOnKeys(from, props.tabKey)) return;
+            e.preventDefault();
+            moveTab(from, props.tabKey);
+          }}
+        >
           <button
             type="button"
             role="tab"
@@ -83,7 +119,13 @@ function TabItem(props: { tabKey: string; index: number }) {
   );
 }
 
-/** The open conversations: click to show, middle-click or × to close, arrows to move. */
+function canDropOnKeys(from: string, to: string) {
+  const a = tabByKey(from);
+  const b = tabByKey(to);
+  return !!a && !!b && a.key !== b.key && isPinnedTab(a) === isPinnedTab(b);
+}
+
+/** The open conversations: click to show, middle-click or × to close, arrows to move, drag to reorder. */
 export function TabBar() {
   let bar!: HTMLDivElement;
   const focusKey = (key: string) => {

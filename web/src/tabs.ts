@@ -70,6 +70,21 @@ export const tabByKey = (key: string | undefined): Tab | undefined => (key ? tab
 export const activeTab = (): Tab | undefined => tabByKey(activeKey());
 export const tabKeys = (): string[] => tabs().map((t) => t.key);
 
+/**
+ * Moves a tab to where another one is (dragged onto it), the others shifting by one. The pinned
+ * tabs stay before the one that is not: a move across the two groups is refused (false).
+ */
+export function moveTab(from: string, to: string): boolean {
+  const list = tabs().slice();
+  const a = list.findIndex((t) => t.key === from);
+  const b = list.findIndex((t) => t.key === to);
+  if (a < 0 || b < 0 || a === b || isPinnedTab(list[a]) !== isPinnedTab(list[b])) return false;
+  const [moved] = list.splice(a, 1);
+  list.splice(b, 0, moved);
+  setTabs(list);
+  return true;
+}
+
 export function focusTab(key: string | undefined) {
   setActiveKey(key && tabByKey(key) ? key : undefined);
   persist();
