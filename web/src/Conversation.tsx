@@ -8,7 +8,7 @@ import { holdLazyRows } from '@/chatView';
 import { Composer } from '@/Composer';
 import { LinksAfter, LinksBefore } from '@/ConversationLinks';
 import type { ConversationState } from '@/conversationState';
-import { canClear, requestClear, requestSwitch } from '@/dialogs';
+import { canClear, openImage, requestClear, requestSwitch } from '@/dialogs';
 import { errorText, folderName } from '@/format';
 import { HandoffChip } from '@/HandoffChip';
 import { t } from '@/i18n';
@@ -19,6 +19,7 @@ import { MessageList } from '@/MessageList';
 import { PermissionDock } from '@/PermissionCard';
 import { TaskProgressBar } from '@/TaskProgressBar';
 import { ScreenQuestion } from '@/ScreenQuestion';
+import { narrow } from '@/store';
 import { tabByKey, updateTab } from '@/tabs';
 import { terminalFor } from '@/terminals';
 import type { Asset, ModelChoice, Provider, Session, SessionLinks } from '@/types';
@@ -42,6 +43,33 @@ export function Conversation(props: {
   onSubagents?: () => void;
 }) {
   let scroller!: HTMLDivElement;
+  // Some mobile browsers shrink only the visual viewport when the keyboard opens.
+  createEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport || !narrow() || props.hidden) return;
+    const workspace = scroller.closest<HTMLElement>('.workspace');
+    if (!workspace) return;
+    const reset = () => {
+      workspace.style.removeProperty('--chat-height');
+      workspace.style.removeProperty('--chat-top');
+    };
+    const resize = () => {
+      if (viewport.scale !== 1) return reset();
+      workspace.style.setProperty('--chat-height', viewport.height + 'px');
+      workspace.style.setProperty('--chat-top', viewport.offsetTop + 'px');
+    };
+    // Let the previously active tab clean up its viewport styles first.
+    queueMicrotask(() => {
+      if (scroller.isConnected && narrow() && !props.hidden) resize();
+    });
+    viewport.addEventListener('resize', resize);
+    viewport.addEventListener('scroll', resize);
+    onCleanup(() => {
+      viewport.removeEventListener('resize', resize);
+      viewport.removeEventListener('scroll', resize);
+      reset();
+    });
+  });
   /** The messages column: what find in chat searches and quotes are taken from. */
   let column!: HTMLDivElement;
   const [pinned, setPinned] = createSignal(true);
@@ -231,7 +259,12 @@ export function Conversation(props: {
   const working = () => c.activity().state !== 'idle';
 
   return (
-    <div class="chat" classList={{ hidden: props.hidden }}>
+    <div class="chat" classList={{ hidden: props.hidden }} onClick={(event) => {
+      const img = event.target;
+      if (narrow() && img instanceof HTMLImageElement && img.currentSrc && img.closest('.markdown') && !img.closest('a, button')) {
+        openImage(img.currentSrc, img.alt || t('images.view.stage'));
+      }
+    }}>
       <Show when={finding()}>
         <FindBar
           root={() => column}

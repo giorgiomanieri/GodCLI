@@ -6,14 +6,14 @@ import { canClear, openAgents, requestClear } from '@/dialogs';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { usePopover } from '@/popover';
-import { startNew } from '@/store';
+import { openPalette, startChoosing, startNew } from '@/store';
 import { closeTab } from '@/tabs';
 import type { Session } from '@/types';
 import { Kbd } from '@/ui';
 
 /** The whole session saved as a file, in each format. */
 /** "⋯" in the session header: what can be done with this conversation. */
-export function HeaderMenu(props: { session: Session; tabKey: string }) {
+export function HeaderMenu(props: { session: Session; tabKey: string; phoneChat: boolean }) {
   const pop = usePopover();
   const run = (fn: () => void) => () => {
     pop.close(false);
@@ -26,6 +26,16 @@ export function HeaderMenu(props: { session: Session; tabKey: string }) {
       </button>
       <Show when={pop.open()}>
         <div class="menu header-menu" role="menu" aria-label={t('header.menuAria')} onKeyDown={pop.onKeyDown}>
+          <Show when={props.phoneChat}>
+            <button type="button" role="menuitem" data-item class="menu-item" onClick={run(() => startChoosing())}>
+              <Icon name="plus" size={16} />
+              <span class="grow">{t('common.newSession')}</span>
+            </button>
+            <button type="button" role="menuitem" data-item class="menu-item" onClick={run(() => openPalette({ mode: 'all' }))}>
+              <Icon name="command" size={16} />
+              <span class="grow">{t('common.commands')}</span>
+            </button>
+          </Show>
           <Show when={canClear(props.tabKey)}>
             <button type="button" role="menuitem" data-item class="menu-item" onClick={run(() => requestClear(props.tabKey))}>
               <Icon name="eraser" size={15} />

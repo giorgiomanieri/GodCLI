@@ -103,6 +103,7 @@ export function SessionHeader(props: {
 }) {
   const title = () => (props.session.id ? sessionTitle(props.session) : t('common.newSession'));
   const view = () => props.view;
+  const phoneChat = () => narrow() && props.pane === 'chat' && view() === 'chat';
   const setView = (v: View) => props.onView(v);
   const canTerminal = () => !!props.session.id && !isPerTurn(props.session.provider);
   const canFiles = () => !!props.session.cwd;
@@ -142,15 +143,14 @@ export function SessionHeader(props: {
       </Show>
       <Show when={sidebarHidden()}>
         <button class="icon-btn" onClick={toggleSidebar} aria-label={t('header.showSidebar')} title={t('header.showSidebarTitle')}>
-          <Icon name="menu" size={18} />
+          <Icon name={phoneChat() ? 'arrowLeft' : 'menu'} size={phoneChat() ? 22 : 18} />
         </button>
       </Show>
       <div class="head-main">
-        {/* The title is on the tab already: here only while renaming. */}
         <Show
           when={editing()}
           fallback={
-            <h1 class="head-title sr-only" title={props.session.id ? title() + '\n' + t('sessions.renameHint') : title()} onDblClick={() => props.session.id && setEditing(true)}>
+            <h1 class="head-title" classList={{ 'sr-only': !phoneChat() }} title={props.session.id ? title() + '\n' + t('sessions.renameHint') : title()} onDblClick={() => props.session.id && setEditing(true)}>
               {title()}
             </h1>
           }
@@ -230,7 +230,7 @@ export function SessionHeader(props: {
       >
         <Icon name="cpu" size={17} />
       </button>
-      <HeaderMenu session={props.session} tabKey={props.tabKey} />
+      <HeaderMenu session={props.session} tabKey={props.tabKey} phoneChat={phoneChat()} />
       <button class="icon-btn head-commands" onClick={() => openPalette({ mode: 'all' })} aria-label={t('common.commands')} title={t('header.commandsTitle')}>
         <Icon name="command" size={18} />
       </button>

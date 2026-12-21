@@ -532,7 +532,7 @@ export function Composer(props: {
         <VoiceButton onText={insertText} onError={setExtrasError} />
         <ScheduleButton canSchedule={!!session()} hasText={!!text().trim()} onSchedule={schedule} />
         <Show when={sideOk()}>
-          <button type="button" class="icon-btn" onClick={() => openSideQuestion(props.provider, props.sessionId!)} aria-label={t('palette.sideQuestion')} title={t('palette.sideQuestionDetail') + ' (/btw)'}>
+          <button type="button" class="icon-btn side-question-btn" onClick={() => openSideQuestion(props.provider, props.sessionId!)} aria-label={t('palette.sideQuestion')} title={t('palette.sideQuestionDetail') + ' (/btw)'}>
             <ExtrasIcon name="ask" size={17} />
           </button>
         </Show>
