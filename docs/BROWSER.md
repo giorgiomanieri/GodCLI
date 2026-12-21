@@ -22,7 +22,7 @@ an empty 404 there. `/api/hooks/browser` is under `/api/hooks`, which the gate n
   `BROWSER_NOT_FOUND`, and the settings send `installUrl`.
 - Each session is its own browser process, started without a shell, headless unless the
   setting `visible` is on, DevTools on a random port of 127.0.0.1 (read from the profile's
-  `DevToolsActivePort`), viewport 1280×800. Never the user's own profile:
+  `DevToolsActivePort`), viewport 1280×800. Never the user's own profile (for that, see "The person's own Chrome"):
   - without a profile name, a temporary folder `<DataDir>/browser/sessions/<id>`, deleted when
     the session closes (and, if left by a crash, at the next start);
   - with `profileName`, `<DataDir>/browser/profiles/<name>` (made when missing; its cookies and
@@ -38,9 +38,32 @@ an empty 404 there. `/api/hooks/browser` is under `/api/hooks`, which the gate n
 - Page dialogs are answered at once: an alert is acknowledged, leaving a page allowed, a
   confirm or prompt refused. The last one is reported (`dialog`).
 
+## The person's own Chrome
+
+GodCLI's extension (`internal/chromeext/files`, Manifest V3) lets the agents work in the Chrome the
+person uses, where they are signed in already. `browser_create_session` with `chrome: true` starts such a
+session; every other tool works on it as on the others. Nothing to sign in to: GodCLI and the extension
+find each other on this computer.
+
+- **Files**: `POST /api/browser/extension` (only from this computer) writes them in `<DataDir>/chrome-extension`
+  with `config.json` = `{ port, token }`, and answers `{ connected, installed, path }`, the same object as
+  `extension` in `BrowserStatus`. The person loads that folder from `chrome://extensions` (Developer mode).
+  GodCLI writes the files again at each start; the extension reloads itself when the `version` of the manifest
+  changed, so **raise it with every change to the files**. The id is fixed by the manifest's `key`.
+- **Connection**: WebSocket `GET /api/hooks/extension`, only from loopback, never through the tunnel, and only
+  with the extension's own `Origin`. Each side then proves it knows the token (HMAC of the other's nonce), so
+  neither a program on GodCLI's port nor one posing as the extension gets anywhere. One Chrome at a time.
+  Messages carry DevTools commands per session: `{ ch, msg }`; `internal/browser/bridge.go` is the other end.
+- **Tabs**: a session opens a window of its own and reaches only its tabs, those they open, and the ones the
+  person gives with the extension's button. Closing the session leaves the tabs open; a given tab is let go, never closed.
+- **Consent**: the first command on a site opens a window: No, Always, Just now (this session). No answer in 50 s is a
+  refusal for that command. Only http(s) pages, never GodCLI's own interface, and only the DevTools methods the
+  tools use. "Stop the agents" in the extension, or "Cancel" on Chrome's debugging bar, ends every session.
+- No extension connected: 409 `CHROME_NOT_CONNECTED`.
+
 ## Settings
 
-`BrowserStatus`: `{ "enabled": false, "visible": false, "idleMinutes": 30, "browser": "Google Chrome" | "",
+`BrowserStatus` also carries `extension` (see "The person's own Chrome"): `{ "enabled": false, "visible": false, "idleMinutes": 30, "browser": "Google Chrome" | "",
 "installUrl": "https://www.google.com/chrome/", "local": true, "sessions": 0, "maxSessions": 4 }`
 
 `enabled` is off by default. Off, the browser MCP server is not in the MCP config given to the
@@ -88,7 +111,7 @@ into MCP content (the image first). Its instructions tell the agent that page co
 
 | Tool | Arguments | Does |
 |---|---|---|
-| `browser_create_session` | `profileName?` | starts a session, returns `sessionId` |
+| `browser_create_session` | `profileName?` \| `chrome?` | starts a session, returns `sessionId`; `chrome`: in the person's own Chrome |
 | `browser_list_sessions` | — | the running sessions |
 | `browser_snapshot` | `sessionId` | the page as text: headings, text, each actionable element as `[eN] role "name"` (40 000 characters, 1 500 lines at most; iframes not read) |
 | `browser_take_screenshot` | `sessionId` | JPEG of the viewport |

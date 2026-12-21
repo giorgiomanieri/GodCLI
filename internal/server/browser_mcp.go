@@ -116,9 +116,22 @@ func tooLong(s string, n int) bool { return utf8.RuneCountInString(s) > n }
 func (b *browserRoutes) toolCreate(ctx context.Context, owner string, args json.RawMessage) (mcpbrowser.Reply, error) {
 	var a struct {
 		ProfileName string `json:"profileName"`
+		Chrome      bool   `json:"chrome"`
 	}
 	if err := argsErr(decodeArgs(args, &a)); err != nil {
 		return mcpbrowser.Reply{}, err
+	}
+	if a.Chrome {
+		if a.ProfileName != "" {
+			return mcpbrowser.Reply{}, invalid("chrome is the user's own browser: it takes no profileName")
+		}
+		s, err := b.mgr.CreateChrome(ctx, owner)
+		if err != nil {
+			return mcpbrowser.Reply{}, err
+		}
+		in := s.Info()
+		return textReply(map[string]any{"sessionId": s.ID, "chrome": true, "tabs": in.Tabs, "url": in.URL, "title": in.Title,
+			"next": "Open a page with browser_navigate, then read it with browser_snapshot. The user is asked once for each site: if they do not allow one, do not insist."})
 	}
 	s, err := b.mgr.Create(ctx, a.ProfileName, owner)
 	if err != nil {

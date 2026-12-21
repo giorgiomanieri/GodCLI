@@ -469,7 +469,7 @@ export function BrowserPanel(props: { onClose: () => void }) {
                     <span class="browser-item-title">{s.title || s.url || 'about:blank'}</span>
                     <span class="browser-item-url mono">{s.url}</span>
                     <span class="browser-item-meta muted">
-                      <span class="chip">{s.profile || t('browser.temp')}</span> {ownerText(s)} · {t('browser.tabs', { count: s.tabs })} · {ago(s.lastUsedAt)}
+                      <span class="chip">{s.chrome ? t('browser.chrome.yours') : s.profile || t('browser.temp')}</span> {ownerText(s)} · {t('browser.tabs', { count: s.tabs })} · {ago(s.lastUsedAt)}
                       <Show when={s.visible}> · {t('browser.visible')}</Show>
                     </span>
                   </button>

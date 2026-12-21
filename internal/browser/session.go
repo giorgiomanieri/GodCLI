@@ -18,6 +18,8 @@ type Session struct {
 	Profile string // "" for a temporary profile
 	Owner   string
 	Visible bool
+	// Chrome: it works in the person's own Chrome, through the extension.
+	Chrome  bool
 	Created time.Time
 
 	p       *process
@@ -53,6 +55,7 @@ type Info struct {
 	Title      string    `json:"title"`
 	Tabs       int       `json:"tabs"`
 	Visible    bool      `json:"visible"`
+	Chrome     bool      `json:"chrome"`
 	Busy       bool      `json:"busy"`
 	Dialog     string    `json:"dialog,omitempty"`
 	CreatedAt  time.Time `json:"createdAt"`
@@ -88,7 +91,7 @@ func (s *Session) LastUsed() time.Time { return time.UnixMilli(s.last.Load()) }
 func (s *Session) Info() Info {
 	s.st.Lock()
 	defer s.st.Unlock()
-	in := Info{ID: s.ID, Profile: s.Profile, Owner: s.Owner, Visible: s.Visible, Busy: s.busy.Load(), Dialog: s.dialog,
+	in := Info{ID: s.ID, Profile: s.Profile, Owner: s.Owner, Visible: s.Visible, Chrome: s.Chrome, Busy: s.busy.Load(), Dialog: s.dialog,
 		Tabs: len(s.order), CreatedAt: s.Created, LastUsedAt: s.LastUsed().UTC()}
 	if t := s.tabs[s.active]; t != nil {
 		in.URL, in.Title = t.URL, t.Title

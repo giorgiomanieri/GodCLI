@@ -65,6 +65,7 @@ const (
 )
 
 // process is a running browser: its program, the job holding it and the DevTools connection.
+// The person's own Chrome is not GodCLI's process: only conn is set.
 type process struct {
 	cmd    *exec.Cmd
 	job    *job
@@ -170,6 +171,10 @@ func readPortFile(path string) (string, bool) {
 
 // stop closes the browser: politely first (a profile keeps its cookies), then the job ends what is left.
 func (p *process) stop() {
+	if p.cmd == nil {
+		p.conn.close() // the person's Chrome and its tabs stay open
+		return
+	}
 	if p.conn != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		_ = p.conn.call(ctx, "", "Browser.close", nil, nil)

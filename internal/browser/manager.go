@@ -41,6 +41,8 @@ type Manager struct {
 	opts    func() Options
 	// Exe is the browser to start ("" = Find's).
 	Exe string
+	// Bridge reaches the person's own Chrome (the extension).
+	Bridge *Bridge
 
 	mu       sync.Mutex
 	sessions map[string]*Session
@@ -72,7 +74,7 @@ func NewManager(dataDir string, opts func() Options) *Manager {
 	if opts == nil {
 		opts = func() Options { return Options{} }
 	}
-	m := &Manager{dataDir: dataDir, opts: opts, sessions: map[string]*Session{}, starting: map[string]string{}}
+	m := &Manager{dataDir: dataDir, Bridge: &Bridge{}, opts: opts, sessions: map[string]*Session{}, starting: map[string]string{}}
 	_ = os.RemoveAll(m.tempRoot())
 	allMu.Lock()
 	all[m] = true
@@ -198,6 +200,44 @@ func (m *Manager) Create(ctx context.Context, profile, owner string) (*Session, 
 		s.shutdown()
 		return nil, errf(502, "BROWSER_START_FAILED", "the browser did not open a page: "+err.Error())
 	}
+	return m.admit(id, s)
+}
+
+// CreateChrome starts a session in the person's own Chrome, where they are signed in to their
+// sites: in a window of its own, plus the tabs the person gave.
+func (m *Manager) CreateChrome(ctx context.Context, owner string) (*Session, error) {
+	m.mu.Lock()
+	if m.closed {
+		m.mu.Unlock()
+		return nil, ErrShutdown
+	}
+	if len(m.sessions)+len(m.starting) >= MaxSessions {
+		m.mu.Unlock()
+		return nil, ErrTooMany
+	}
+	id := newID()
+	m.starting[id] = ""
+	m.mu.Unlock()
+	defer func() {
+		m.mu.Lock()
+		delete(m.starting, id)
+		m.mu.Unlock()
+	}()
+	ch, err := m.Bridge.open(ctx, id, owner)
+	if err != nil {
+		return nil, err
+	}
+	s := newSession(id, "", owner, true, &process{conn: newCDP(ch)}, "", false)
+	s.Chrome = true
+	if err := s.init(ctx); err != nil {
+		s.shutdown()
+		return nil, errf(502, "BROWSER_START_FAILED", "the user's Chrome did not open a page: "+err.Error())
+	}
+	return m.admit(id, s)
+}
+
+// admit adds a session that has started, until its browser goes away.
+func (m *Manager) admit(id string, s *Session) (*Session, error) {
 	m.mu.Lock()
 	if m.closed {
 		m.mu.Unlock()
@@ -208,7 +248,7 @@ func (m *Manager) Create(ctx context.Context, profile, owner string) (*Session, 
 	m.mu.Unlock()
 	go func() {
 		// The browser went away by itself (the user closed its window, a crash).
-		<-p.conn.done
+		<-s.p.conn.done
 		m.mu.Lock()
 		if m.sessions[id] == s {
 			delete(m.sessions, id)
