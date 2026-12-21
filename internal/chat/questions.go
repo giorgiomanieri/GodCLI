@@ -117,11 +117,17 @@ func (s *Service) watchClaude(t *terminals.Terminal, fallback key, cwd string, r
 				// The same question already came through Claude's hook as a card: the screen's copy would double it.
 				lastAsked = key
 				s.dropQuestions(t.ID)
+				s.setAsking(t.ID, false)
 			} else if key != lastAsked || !s.hasQuestion(t.ID) {
 				lastAsked = key
 				s.askPrompt(t, k, cwd, p)
+				s.setAsking(t.ID, true)
+			} else {
+				// Asked while the session was starting: ready now, and still waiting.
+				s.setAsking(t.ID, true)
 			}
 		} else {
+			s.setAsking(t.ID, false)
 			if open {
 				open, lastAsked, answered = false, "", ""
 				s.dropQuestions(t.ID)

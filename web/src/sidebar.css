@@ -70,7 +70,7 @@ body.side-resizing iframe, body.side-resizing .xterm { pointer-events: none; }
 
 /* Stable shapes distinguish waiting, working and idle. */
 .status-dot { flex: 0 0 8px; align-self: center; box-sizing: border-box; width: 8px; height: 8px; min-width: 8px; max-width: 8px; min-height: 8px; max-height: 8px; aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; line-height: 0; }
-.status-dot.waiting { background: var(--danger); border-radius: 2px; transform: rotate(45deg); }
+.status-dot.waiting { background: var(--danger); border-radius: 2px; transform: rotate(45deg); animation: pulse 1.6s ease-in-out infinite; }
 .status-dot.working { background: var(--warning); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warning) 18%, transparent); }
 .sess-row.waiting:not(.selected) .tree-session:not(.active):not(:hover) { background: color-mix(in srgb, var(--danger) 9%, transparent); }
 .status-dot.idle { border: 2px solid var(--success); }

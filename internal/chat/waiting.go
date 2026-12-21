@@ -1,0 +1,118 @@
+package chat
+
+import (
+	"time"
+
+	"github.com/giorgiomanieri/godcli/internal/terminals"
+)
+
+// A session shows "waiting" for as long as something in it waits for the person: a request
+// held by a hook, or a question on its terminal's screen. What the turn does is kept apart:
+// Claude's other hooks are asynchronous, so a tool's PreToolUse may come after the question it
+// asks, and tools and subagents running beside it go on reporting work. None of them may hide
+// the question.
+
+// publish records what the turn of a session does ("" leaves it as it was) and tells the
+// interfaces the state to show. tool is the one in use, or the one that asks.
+func (s *Service) publish(k key, turn, tool string) {
+	// One at a time, so the interfaces get the states in the order they were decided.
+	s.stateMu.Lock()
+	defer s.stateMu.Unlock()
+	open := s.Permissions.ForSession(k.provider, k.session)
+	s.mu.Lock()
+	shown := turn
+	asking := len(open) > 0
+	if tp := s.turns[k]; tp != nil {
+		if turn != "" {
+			tp.turn = turn
+		}
+		shown = tp.turn
+		if asking {
+			shown = "waiting"
+		}
+		tp.state = orIdle(shown)
+	} else if l := s.running[k]; l != nil {
+		if turn != "" {
+			l.turn = turn
+		}
+		shown = l.turn
+		asking = asking || l.asking
+		if asking {
+			shown = "waiting"
+		}
+		l.state = orIdle(shown)
+	} else if asking {
+		shown = "waiting"
+	} else if turn == "" {
+		// It has ended meanwhile, and that was told.
+		s.mu.Unlock()
+		return
+	}
+	s.mu.Unlock()
+	if publicID(k.session) == "" {
+		return
+	}
+	e := Event{"type": "activity", "provider": k.provider, "sessionId": k.session, "state": orIdle(shown)}
+	if tool == "" && len(open) > 0 {
+		tool = open[0].ToolName
+	}
+	if tool != "" {
+		e["tool"] = tool
+	}
+	s.Bus.Broadcast(e)
+}
+
+func orIdle(state string) string {
+	if state == "" {
+		return "idle"
+	}
+	return state
+}
+
+// setAsking records whether a question only the terminal shows waits for an answer. Before the
+// session is ready its questions are told as "attention" alone (see trust.go).
+func (s *Service) setAsking(terminalID string, asking bool) {
+	s.mu.Lock()
+	k, l := s.liveOf(terminalID)
+	if l == nil || !l.ready || l.asking == asking || publicID(k.session) == "" {
+		s.mu.Unlock()
+		return
+	}
+	l.asking = asking
+	s.mu.Unlock()
+	s.publish(k, "", "")
+}
+
+// watchCodex follows a Codex terminal once it is ready: Codex has no hooks and does not write
+// in its rollout that it waits for an approval, but it says so on its screen ("blocked").
+func (s *Service) watchCodex(t *terminals.Terminal) {
+	sub, stop := t.Hub.Subscribe()
+	defer stop()
+	var raw []byte
+	state, lastChunk := "", time.Now()
+	tick := time.NewTicker(250 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		select {
+		case chunk, ok := <-sub.C:
+			if !ok {
+				return
+			}
+			raw = append(raw, chunk...)
+			if st := codexState(raw); st != "" {
+				state = st
+			}
+			// Only the end is kept: a mark may come split between two chunks.
+			if len(raw) > 256 {
+				raw = append([]byte(nil), raw[len(raw)-256:]...)
+			}
+			lastChunk = time.Now()
+		case <-tick.C:
+			if time.Since(lastChunk) >= 400*time.Millisecond || state != "blocked" {
+				s.setAsking(t.ID, state == "blocked")
+			}
+		case <-t.Hub.Done():
+			return
+		}
+	}
+}

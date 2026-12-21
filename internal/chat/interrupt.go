@@ -15,13 +15,11 @@ import (
 func (s *Service) markInterrupted(k key) {
 	s.mu.Lock()
 	l := s.running[k]
-	working := l != nil && l.state == "working"
-	if working {
-		l.state = "idle"
-	}
+	busy := l != nil && (l.state == "working" || l.state == "waiting")
 	s.mu.Unlock()
-	if working {
-		s.Bus.Broadcast(Event{"type": "activity", "provider": k.provider, "sessionId": k.session, "state": "idle"})
+	if busy {
+		// Interrupted at a question: it shows until Claude drops it, a moment later.
+		s.publish(k, "idle", "")
 	}
 }
 

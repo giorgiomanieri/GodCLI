@@ -204,11 +204,9 @@ func (s *Service) scanCodexTurns(ctx context.Context) {
 		s.setOffset(j.k, end)
 		for _, e := range events {
 			if e.started {
-				s.setState(j.k, "working")
-				s.Bus.Broadcast(Event{"type": "activity", "provider": "codex", "sessionId": j.k.session, "state": "working"})
+				s.publish(j.k, "working", "")
 			} else {
-				s.setState(j.k, "idle")
-				s.Bus.Broadcast(Event{"type": "activity", "provider": "codex", "sessionId": j.k.session, "state": "idle"})
+				s.publish(j.k, "idle", "")
 				s.endTurn(j.k, e.message)
 			}
 		}
