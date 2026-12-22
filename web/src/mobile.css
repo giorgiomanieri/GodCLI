@@ -161,10 +161,9 @@
   .dock { display: flex; flex-direction: column; padding: 0 0 4px; max-height: 100%; }
   /* The jump target floats over the end of the chat: a row of its own would be a band hiding the text. */
   .chat .jump { top: -52px; z-index: 2; }
-  .chat .sub-running-row { align-items: center; gap: var(--s2); }
-  .chat .sub-running-row .jump { position: static; transform: none; flex: none; order: 1; }
-  .chat .dock-status-state .pill { max-width: 100%; font-size: 14px; }
-  .chat .dock-status:not(:has(.chattools-strip)) { grid-template-columns: 1fr auto auto; }
+  .chat .dock-status-state .jump { position: static; transform: none; flex: none; }
+  .chat .dock-status-state .pill { font-size: 14px; }
+  .chat .dock-status:not(:has(.chattools-strip)) { grid-template-columns: minmax(max-content, 1fr) auto auto; }
   .chat .chattools-strip { padding-inline: 6px; overflow-x: auto; }
   .chat .chattools-strip-title { display: none; }
   .chat .chattools-task { flex: none; }

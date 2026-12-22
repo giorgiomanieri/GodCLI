@@ -24,8 +24,15 @@
 .chattools-bg.asked { color: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
 
 /* The line over the composer: state | send to background | commands in the background. */
-.dock-status { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--s2); min-height: 28px; min-width: 0; }
-.dock-status-state { display: flex; align-items: center; min-width: 0; justify-self: start; }
+.dock-status { --state-slot: 14rem; display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--s2); min-height: 28px; min-width: 0; }
+.dock-status-state { display: flex; align-items: center; gap: var(--s2); min-width: 0; justify-self: start; }
+/* One width whatever the state says, or none at all: what follows it never moves. */
+.dock-state-slot { display: flex; flex: none; width: var(--state-slot); min-width: 0; }
+.dock-state-slot .pill { max-width: 100%; }
+.dock-status-state .sub-running { flex: none; white-space: nowrap; }
+@media (max-width: 899px) { .dock-status { --state-slot: 11rem; } }
+/* The pill is its dot alone here (see styles.css). */
+@media (max-width: 720px) { .dock-status { --state-slot: 2.25rem; } }
 .dock-status-mid { display: flex; justify-content: center; }
 .dock-status-cmds { display: flex; justify-content: flex-end; min-width: 0; justify-self: end; max-width: 100%; }
 .dock-status-cmds .chattools-strip { flex-wrap: nowrap; }
