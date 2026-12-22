@@ -19,3 +19,37 @@ func (s *Store) AutoNest(ctx context.Context, child, parent Ref) (bool, error) {
 	_, err := s.db.ExecContext(ctx, "INSERT OR IGNORE INTO sidebar_auto_nested (provider, session_id, at) VALUES (?, ?, ?)", child.Provider, child.ID, time.Now().UnixMilli())
 	return true, err
 }
+
+// AutoNested is a session GodCLI nested by itself, and whether it is set aside.
+type AutoNested struct {
+	Ref
+	Archived bool
+}
+
+// AutoNested lists the sessions AutoNest put under another.
+func (s *Store) AutoNested(ctx context.Context) ([]AutoNested, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT provider, session_id, archived_at IS NOT NULL FROM sidebar_auto_nested")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []AutoNested
+	for rows.Next() {
+		var a AutoNested
+		if err := rows.Scan(&a.Provider, &a.ID, &a.Archived); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
+// SetAside takes an auto-nested session out of the lists once its work is done, or brings it back.
+func (s *Store) SetAside(ctx context.Context, r Ref, on bool) error {
+	var at any
+	if on {
+		at = time.Now().UnixMilli()
+	}
+	_, err := s.db.ExecContext(ctx, "UPDATE sidebar_auto_nested SET archived_at = ? WHERE provider = ? AND session_id = ?", at, r.Provider, r.ID)
+	return err
+}

@@ -62,7 +62,15 @@ func New(d Deps) http.Handler {
 			cr.end = d.Chat.End
 		}
 		if d.DB != nil {
-			cr.nest = sidebar.New(d.DB).AutoNest
+			st := sidebar.New(d.DB)
+			as := &aside{store: st, cat: d.Catalog, open: cr.running}
+			if d.Chat != nil {
+				as.changed = func() { d.Chat.Bus.Broadcast(chat.Event{"type": "catalog_changed"}) }
+			}
+			cr.nest, cr.nested = st.AutoNest, as.sweep
+			if d.Ctx != nil {
+				go as.run(d.Ctx, 10*time.Second)
+			}
 		}
 		cr.register(mux)
 	}

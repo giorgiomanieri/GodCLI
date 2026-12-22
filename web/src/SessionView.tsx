@@ -130,6 +130,7 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
         meta={c.meta()}
         active={props.active}
         subagents={subagents.running().length}
+        subagentsDone={subagents.finished().filter((a) => a.sessionId).length}
         panelOpen={panel() !== undefined}
         onSubagents={() => setPanel(panel() === undefined ? '' : undefined)}
         codaCount={coda.waitingCount()}

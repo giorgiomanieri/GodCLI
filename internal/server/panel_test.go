@@ -20,7 +20,10 @@ import (
 	"github.com/giorgiomanieri/godcli/internal/store"
 )
 
-const panelSID = "88888888-8888-8888-8888-888888888888"
+const (
+	panelSID   = "88888888-8888-8888-8888-888888888888"
+	panelLoose = "77777777-7777-7777-7777-777777777777"
+)
 
 func newPanel(t *testing.T) (*panelRoutes, *httptest.Server) {
 	t.Helper()
@@ -36,6 +39,12 @@ func newPanel(t *testing.T) (*panelRoutes, *httptest.Server) {
 	}
 	t.Cleanup(func() { db.Close() })
 	cat := catalog.New(db, roots)
+	cat.Loose = filepath.Join(data, "chat")
+	loose := filepath.Join(roots.ClaudeProjects, "loose", panelLoose+".jsonl")
+	os.MkdirAll(filepath.Dir(loose), 0o755)
+	cwd, _ := json.Marshal(cat.Loose)
+	os.WriteFile(loose, []byte(`{"type":"user","uuid":"u","parentUuid":null,"sessionId":"`+panelLoose+`","cwd":`+string(cwd)+`,"timestamp":"2026-12-19T10:00:00.000Z","message":{"role":"user","content":"libera"}}
+`), 0o644)
 	cat.Scan(context.Background())
 	if err := chromeext.Install(data, 3021); err != nil {
 		t.Fatal(err)
@@ -125,8 +134,12 @@ func TestPanelShowsASessionAndAnswersItsRequests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out, _ := c.call("list", "{}"); !strings.Contains(out, panelSID) || !strings.Contains(out, `"name":"x"`) {
+	if out, _ := c.call("list", "{}"); !strings.Contains(out, panelSID) || !strings.Contains(out, `"project":"x"`) || !strings.Contains(out, panelLoose) {
 		t.Fatalf("list: %s", out)
+	}
+	// The panel's own chats are no project.
+	if ps, err := p.cat.Projects(context.Background()); err != nil || len(ps) != 1 || ps[0].Path != `D:\x` {
+		t.Fatalf("projects: %+v %v", ps, err)
 	}
 	req, answer := p.chat.Permissions.Open(chat.PermissionRequest{Provider: "claude", SessionID: panelSID, ToolName: "Bash", Input: json.RawMessage(`{"command":"ls"}`)})
 	if out, _ := c.call("open", `{"provider":"claude","sessionId":"`+panelSID+`"}`); !strings.Contains(out, "ciao") || !strings.Contains(out, req.ID) {
@@ -150,11 +163,14 @@ func TestPanelShowsASessionAndAnswersItsRequests(t *testing.T) {
 	}
 	for method, params := range map[string]string{
 		"nope": "{}",
-		"send": `{"provider":"claude","cwd":"D:\\elsewhere","text":"x"}`,
+		"send": `{"provider":"claude","sessionId":"`+panelSID+`","cwd":"D:\\elsewhere","text":"x"}`,
 	} {
 		if _, e := c.call(method, params); e == "" {
 			t.Errorf("%s was accepted", method)
 		}
+	}
+	if _, e := c.call("send", `{"provider":"claude","text":"x","model":"--nope"}`); e != "unknown model" {
+		t.Errorf("an unknown model: %q", e)
 	}
 }
 

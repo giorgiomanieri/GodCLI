@@ -5,10 +5,10 @@ import (
 	"testing"
 )
 
-// The worker and the popup carry the manifest's version: without it a worker Chrome had stored
+// The worker and the panel's settings carry the manifest's version: without it a worker Chrome had stored
 // would go on running after an update.
 func TestTheScriptsCarryTheManifestVersion(t *testing.T) {
-	for _, name := range []string{"background.js", "popup.js"} {
+	for _, name := range []string{"background.js", "settings.js"} {
 		b, err := files.ReadFile("files/" + name)
 		if err != nil {
 			t.Fatal(err)

@@ -75,6 +75,8 @@ export async function openSessionById(provider: Provider, id: string): Promise<b
     await loadMany(200);
     s = find();
   }
+  // One the lists leave out: a Codex another session started, once its work is done.
+  s ??= await api<Session>('/sessions/' + encodeURIComponent(provider) + '/' + encodeURIComponent(id)).catch(() => undefined);
   if (s) selectSession(s);
   return !!s;
 }

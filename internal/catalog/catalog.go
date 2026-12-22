@@ -84,6 +84,9 @@ type Project struct {
 type Catalog struct {
 	db    *sql.DB
 	roots Roots
+	// Loose is the folder of the chats that belong to no project (Chrome's side panel): it is not
+	// listed among the projects. Set before use.
+	Loose string
 	// extra gives more roots to scan: the folders of the other accounts.
 	extraMu sync.Mutex
 	extra   func() []Roots
@@ -324,11 +327,17 @@ func (c *Catalog) Projects(ctx context.Context) ([]Project, error) {
 	return out, nil
 }
 
+// setAside: a session another one started, whose work is done (sidebar.Store.SetAside). A favourite,
+// or one taken out from under the other, is listed all the same.
+const setAside = `(sp.pinned_at IS NULL AND EXISTS (SELECT 1 FROM sidebar_auto_nested d
+	JOIN more_nested_sessions n ON n.provider = d.provider AND n.session_id = d.session_id
+	WHERE d.provider = t.provider AND d.session_id = t.session_id AND d.archived_at IS NOT NULL))`
+
 // projectRows aggregates the folders (only path when it is not empty). The count and the last
 // activity leave archived sessions out.
 func (c *Catalog) projectRows(ctx context.Context, path string) ([]Project, error) {
 	q := `SELECT t.cwd,
-		COUNT(DISTINCT CASE WHEN sp.archived_at IS NULL AND NOT EXISTS (SELECT 1 FROM session_links l WHERE l.from_provider = t.provider AND l.from_id = t.session_id AND l.reason IN ('clear', 'account')) THEN t.provider || char(31) || t.session_id END),
+		COUNT(DISTINCT CASE WHEN sp.archived_at IS NULL AND NOT ` + setAside + ` AND NOT EXISTS (SELECT 1 FROM session_links l WHERE l.from_provider = t.provider AND l.from_id = t.session_id AND l.reason IN ('clear', 'account')) THEN t.provider || char(31) || t.session_id END),
 		COALESCE(MAX(CASE WHEN sp.archived_at IS NULL THEN t.last_ts END), MAX(t.last_ts)),
 		COALESCE(pp.name, ''), COALESCE(pp.pinned_at, 0), COALESCE(pp.archived_at, 0)
 		FROM transcripts t
@@ -350,6 +359,9 @@ func (c *Catalog) projectRows(ctx context.Context, path string) ([]Project, erro
 		var p Project
 		if err := rows.Scan(&p.Path, &p.Sessions, &p.LastActivity, &p.CustomName, &p.pinnedAt, &p.TrashedAt); err != nil {
 			return nil, err
+		}
+		if path == "" && c.Loose != "" && strings.EqualFold(filepath.Clean(p.Path), filepath.Clean(c.Loose)) {
+			continue
 		}
 		p.Pinned = p.pinnedAt != 0
 		p.Archived = p.TrashedAt != 0
@@ -426,10 +438,15 @@ func (c *Catalog) Sessions(ctx context.Context, project string, limit int) ([]Se
 	}
 	// A conversation cleared with /clear goes on in its new session: only that one is listed,
 	// the old part stays reachable from the new one's links.
-	return c.querySessions(ctx, `WHERE t.cwd = ? AND t.subagent = 0 AND sp.archived_at IS NULL
+	return c.querySessions(ctx, `WHERE t.cwd = ? AND t.subagent = 0 AND sp.archived_at IS NULL AND NOT `+setAside+`
 		AND NOT EXISTS (SELECT 1 FROM session_links l WHERE l.from_provider = t.provider AND l.from_id = t.session_id AND l.reason IN ('clear', 'account'))
 		GROUP BY t.provider, t.session_id
 		ORDER BY sp.pinned_at IS NULL, sp.pinned_at DESC, MAX(t.last_ts) DESC LIMIT ?`, project, limit)
+}
+
+// Session returns one session, set aside or not, or ErrNotFound.
+func (c *Catalog) Session(ctx context.Context, provider, id string) (Session, error) {
+	return c.session(ctx, provider, id)
 }
 
 // session returns one session, or ErrNotFound.

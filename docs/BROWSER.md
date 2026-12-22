@@ -56,27 +56,29 @@ find each other on this computer.
   Messages carry DevTools commands per session: `{ ch, msg }`; `internal/browser/bridge.go` is the other end.
 - **Tabs**: a session opens a window of its own and reaches only its tabs, those they open, and the ones the
   person gives with the extension's button. Closing the session leaves the tabs open; a given tab is let go, never closed.
-- **Consent**: the first command on a site opens a window: No, Always, Just now (this session). "Allow all sites", in the extension's
-  popup and off by default, asks for none, except the domains of the "Always ask for" list (subdomains included): those win over
+- **Consent**: the first command on a site opens a window: No, Always, Just now (this session). "Allow all sites", in the
+  panel's settings and off by default, asks for none, except the domains of the "Always ask for" list (subdomains included): those win over
   every other choice and cannot be allowed for good. No answer in 50 s is a
   refusal for that command. Only http(s) pages, never GodCLI's own interface, and only the DevTools methods the
   tools use. "Stop the agents" in the extension, or "Cancel" on Chrome's debugging bar, ends every session.
 - Chrome closed: `browser_create_session` opens it (`internal/browser/person.go`) on the profile that has the extension,
   found by its entry in the profile's settings, and waits for the connection. Chrome already open gets 35 s to connect
   first. The person's Chrome is never closed by GodCLI.
-- Extension not installed or not connecting: 409 `CHROME_NOT_CONNECTED`. The `version` is written in `background.js` and `popup.js`
+- Extension not installed or not connecting: 409 `CHROME_NOT_CONNECTED`. The `version` is written in `background.js` and `settings.js`
   too (a test checks it): Chrome may keep running the worker it had stored under a new manifest, and the extension then
   starts again. With Chrome's Developer mode off, Chrome turns
   the extension off when it reloads after an update.
 
 ## The chat in Chrome's side panel
 
-The extension's popup opens it (`panel.html`): a GodCLI session, or a new one, beside the page.
+A click on the extension's button opens it (`panel.html`) and closes it: a GodCLI session, or a new one, beside the page.
+The settings (this tab for the agents, sites) are behind the button at its top right.
 
 - **Connection**: WebSocket `GET /api/hooks/extension/panel` (`internal/server/panel.go`), with the same rules as the
   extension's own: loopback, the extension's `Origin`, both sides prove the token. It has a short list of methods
-  (`list`, `agents`, `open`, `send`, `interrupt`, `answer`, `question`), nothing else of GodCLI's API; a new chat starts
-  only in a project GodCLI knows.
+  (`list`, `agents`, `open`, `send`, `interrupt`, `answer`, `question`), nothing else of GodCLI's API.
+- **New chats** belong to no project: they run in `~/.godcli/chat` (`Catalog.Loose`), which the projects' list leaves
+  out, and start with the model chosen in the panel. The model of a chat already started does not change.
 - **The page**: read only when the person presses "Ask about this page", for that one message. It is saved as an
   attachment marked as data, not instructions (text cut at 200,000 bytes, selection at 20,000). Reading it shows Chrome's
   debugging bar for a moment.

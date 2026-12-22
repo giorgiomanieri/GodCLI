@@ -277,6 +277,26 @@ func startedByExec(file string) bool {
 	return bytes.Contains(head[:n], []byte(`"codex_exec"`))
 }
 
+// quietCodex is how long a Codex in a turn may write nothing before it counts as interrupted.
+const quietCodex = 30 * time.Minute
+
+// CodexWorking reports whether a Codex session is in a turn; ok is false when it has no transcript.
+func (c *Catalog) CodexWorking(ctx context.Context, id string) (working, ok bool) {
+	file := c.Path(ctx, string(transcript.ProviderCodex), id)
+	if file == "" {
+		return false, false
+	}
+	st := c.subState()
+	st.launchMu.Lock()
+	s := st.codexState(file)
+	st.launchMu.Unlock()
+	at, err := time.Parse(time.RFC3339, s.last)
+	if err != nil {
+		return false, false
+	}
+	return s.running && time.Since(at) < quietCodex, true
+}
+
 // codexState reads, from where it stopped last time, whether a Codex session is in a turn.
 func (s *subagentState) codexState(file string) codexState {
 	info, err := os.Stat(file)

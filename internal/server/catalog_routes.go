@@ -23,11 +23,14 @@ type catalogRoutes struct {
 	end func(provider, id string) bool
 	// nest puts a session under the one that started it, once; nil without the sidebar's store.
 	nest func(ctx context.Context, child, parent sidebar.Ref) (bool, error)
+	// nested runs after nest put some session there.
+	nested func(ctx context.Context)
 }
 
 func (c *catalogRoutes) register(mux *http.ServeMux) {
 	mux.Handle("GET /api/projects", c.auth.RequireUser(http.HandlerFunc(c.projects)))
 	mux.Handle("GET /api/projects/sessions", c.auth.RequireUser(http.HandlerFunc(c.sessions)))
+	mux.Handle("GET /api/sessions/{provider}/{id}", c.auth.RequireUser(http.HandlerFunc(c.oneSession)))
 	mux.Handle("GET /api/sessions/{provider}/{id}/messages", c.auth.RequireUser(http.HandlerFunc(c.messages)))
 	mux.Handle("GET /api/sessions/claude/{id}/subagents", c.auth.RequireUser(http.HandlerFunc(c.subagents)))
 	mux.Handle("GET /api/sessions/claude/{id}/subagents/{agentId}/messages", c.auth.RequireUser(http.HandlerFunc(c.subagentMessages)))
@@ -217,6 +220,19 @@ func (c *catalogRoutes) subagents(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
+// oneSession answers a session by its id, also one the lists leave out (not one in the trash).
+func (c *catalogRoutes) oneSession(w http.ResponseWriter, r *http.Request) {
+	s, err := c.cat.Session(r.Context(), r.PathValue("provider"), r.PathValue("id"))
+	switch {
+	case errors.Is(err, catalog.ErrNotFound), err == nil && s.Archived:
+		writeCoded(w, http.StatusNotFound, "SESSION_NOT_FOUND", "session not found")
+	case err != nil:
+		writeCoded(w, http.StatusInternalServerError, "INTERNAL", "could not read the session")
+	default:
+		writeJSON(w, http.StatusOK, s)
+	}
+}
+
 // recentWork is how long ago a session started from another's shell may have worked and still be
 // put under it: older ones stay where the person is used to seeing them.
 const recentWork = 24 * time.Hour
@@ -226,6 +242,7 @@ func (c *catalogRoutes) nestOutside(ctx context.Context, parent string, list []c
 	if c.nest == nil {
 		return
 	}
+	any := false
 	for _, a := range list {
 		if a.SessionID == "" {
 			continue
@@ -234,7 +251,11 @@ func (c *catalogRoutes) nestOutside(ctx context.Context, parent string, list []c
 			continue
 		}
 		// Refused (too deep, a cycle): it stays at the top.
-		_, _ = c.nest(ctx, sidebar.Ref{Provider: a.Provider, ID: a.SessionID}, sidebar.Ref{Provider: string(transcript.ProviderClaude), ID: parent})
+		did, _ := c.nest(ctx, sidebar.Ref{Provider: a.Provider, ID: a.SessionID}, sidebar.Ref{Provider: string(transcript.ProviderClaude), ID: parent})
+		any = any || did
+	}
+	if any && c.nested != nil {
+		c.nested(ctx)
 	}
 }
 
