@@ -5,9 +5,9 @@ import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { renderMarkdown } from '@/markdown';
 import { QuestionImageStrip } from '@/QuestionImageStrip';
-import { comparisonKey, findRecentImagePaths, questionDisplayText, selectQuestionImages, type QuestionImages } from '@/questionImages';
+import { questionDisplayText, selectQuestionImages } from '@/questionImages';
 import { toolIcon } from '@/tools';
-import { providerLabel, type Message, type PermissionAnswer, type PermissionRequest } from '@/types';
+import { providerLabel, type PermissionAnswer, type PermissionRequest } from '@/types';
 import { Kbd } from '@/ui';
 
 export type { PermissionAnswer };
@@ -136,7 +136,7 @@ function QuestionBlock(props: {
   onToggleOther: () => void;
   onOther: (text: string) => void;
   /** The thumbnails under the question; none when they repeat the question above. */
-  images?: QuestionImages;
+  images: string[];
   provider: string;
   sessionId: string;
 }) {
@@ -152,8 +152,8 @@ function QuestionBlock(props: {
           <span class="muted"> · {t('perm.multi')}</span>
         </Show>
       </legend>
-      <Show when={props.images}>
-        {(img) => <QuestionImageStrip provider={props.provider} sessionId={props.sessionId} paths={img().paths} recent={img().source === 'recent'} />}
+      <Show when={props.images.length}>
+        <QuestionImageStrip provider={props.provider} sessionId={props.sessionId} paths={props.images} />
       </Show>
       <div class="options">
         <For each={props.question.options}>
@@ -195,20 +195,9 @@ function QuestionBlock(props: {
   );
 }
 
-function QuestionPermission(props: { request: PermissionRequest; busy: boolean; respond: Respond; messages?: Message[] }) {
+function QuestionPermission(props: { request: PermissionRequest; busy: boolean; respond: Respond }) {
   const questions = () => parseQuestions(props.request.input);
-  /** What the person was last shown in this turn, for questions that name no image. */
-  const recent = createMemo(() => findRecentImagePaths(props.messages ?? []), [], { equals: (a, b) => a.join('\n') === b.join('\n') });
-  /** Each question's images; all questions show at once, so a list equal to the one above is not repeated. */
-  const images = createMemo(() => {
-    const qs = questions();
-    const key = (i: QuestionImages) => i.source + '\n' + i.paths.map(comparisonKey).join('\n');
-    return qs.map((_, i) => {
-      const own = selectQuestionImages(qs, i, recent());
-      if (own.paths.length === 0) return undefined;
-      return i > 0 && key(own) === key(selectQuestionImages(qs, i - 1, recent())) ? undefined : own;
-    });
-  });
+  const images = createMemo(() => questions().map((_, i, qs) => selectQuestionImages(qs, i)));
   const [chosen, setChosen] = createSignal<Record<number, string[]>>({});
   const [others, setOthers] = createSignal<Record<number, string | undefined>>({});
 
@@ -344,7 +333,7 @@ function PlanPermission(props: { request: PermissionRequest; busy: boolean; resp
 }
 
 /** One open permission request, answered with the buttons (and keys) that fit its tool. */
-export function PermissionCard(props: { request: PermissionRequest; messages?: Message[]; onRespond: (answer: PermissionAnswer) => Promise<void> }) {
+export function PermissionCard(props: { request: PermissionRequest; onRespond: (answer: PermissionAnswer) => Promise<void> }) {
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal('');
   const respond: Respond = async (answer) => {
@@ -362,7 +351,7 @@ export function PermissionCard(props: { request: PermissionRequest; messages?: M
     <section class="card" aria-label={t('perm.requestAria', { tool: props.request.toolName })}>
       <Switch fallback={<GenericPermission request={props.request} busy={busy()} respond={respond} />}>
         <Match when={props.request.toolName === 'AskUserQuestion'}>
-          <QuestionPermission request={props.request} busy={busy()} respond={respond} messages={props.messages} />
+          <QuestionPermission request={props.request} busy={busy()} respond={respond} />
         </Match>
         <Match when={props.request.toolName === 'ExitPlanMode'}>
           <PlanPermission request={props.request} busy={busy()} respond={respond} />
@@ -378,13 +367,13 @@ export function PermissionCard(props: { request: PermissionRequest; messages?: M
 }
 
 /** The oldest open request, pinned above the composer; the others wait their turn. */
-export function PermissionDock(props: { requests: PermissionRequest[]; messages?: Message[]; active?: boolean; onRespond: (request: PermissionRequest, answer: PermissionAnswer) => Promise<void> }) {
+export function PermissionDock(props: { requests: PermissionRequest[]; active?: boolean; onRespond: (request: PermissionRequest, answer: PermissionAnswer) => Promise<void> }) {
   return (
     <DockActive.Provider value={() => props.active !== false}>
     <Show when={props.requests[0]} keyed>
       {(first) => (
         <div class="dock-card">
-          <PermissionCard request={first} messages={props.messages} onRespond={(a) => props.onRespond(first, a)} />
+          <PermissionCard request={first} onRespond={(a) => props.onRespond(first, a)} />
           <Show when={props.requests.length > 1}>
             <p class="dock-more">
               {t('perm.queued', { count: props.requests.length - 1 })}

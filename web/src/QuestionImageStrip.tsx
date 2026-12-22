@@ -2,7 +2,7 @@ import { createSignal, For, onCleanup, Show } from 'solid-js';
 
 import { openImage } from '@/dialogs';
 import { t } from '@/i18n';
-import { fileName } from '@/questionImages';
+import { fileName, isVideoPath } from '@/questionImages';
 
 /** Waits before asking again for a missing image: the transcript that names it may still be on its way to the disk. */
 const RETRY_DELAYS_MS = [500, 1500, 3000];
@@ -18,7 +18,7 @@ export function questionImageUrl(provider: string, sessionId: string, path: stri
  * The images of a question as thumbnails under it; a click shows one large,
  * with the arrows moving between them. One that cannot be loaded is left out.
  */
-export function QuestionImageStrip(props: { provider: string; sessionId: string; paths: string[]; recent: boolean }) {
+export function QuestionImageStrip(props: { provider: string; sessionId: string; paths: string[] }) {
   const [attempts, setAttempts] = createSignal<Record<string, number>>({});
   const [failed, setFailed] = createSignal<Record<string, true>>({});
   const timers = new Set<number>();
@@ -39,22 +39,26 @@ export function QuestionImageStrip(props: { provider: string; sessionId: string;
     timers.add(id);
   };
   const open = (i: number) => {
-    const list = shown().map((p) => ({ src: src(p), alt: fileName(p) }));
-    openImage(list[i].src, list[i].alt, list, i);
+    const pictures = shown().filter((p) => !isVideoPath(p));
+    const list = pictures.map((p) => ({ src: src(p), alt: fileName(p) }));
+    const n = pictures.indexOf(shown()[i]);
+    openImage(list[n].src, list[n].alt, list, n);
   };
 
   return (
     <Show when={props.sessionId && shown().length}>
       <div class="question-images">
-        <Show when={props.recent}>
-          <span class="question-images-label">{t('more.recentImages')}</span>
-        </Show>
         <div class="question-images-row">
           <For each={shown()}>
             {(path, i) => (
+              <Show
+                when={!isVideoPath(path)}
+                fallback={<video class="question-video" src={src(path)} controls playsinline preload="metadata" title={path} onError={() => missing(path)} />}
+              >
               <button type="button" class="thumb" title={path} aria-label={t('more.openImage', { name: fileName(path) })} onClick={() => open(i())}>
                 <img src={src(path)} alt="" loading="lazy" onError={() => missing(path)} />
               </button>
+              </Show>
             )}
           </For>
         </div>

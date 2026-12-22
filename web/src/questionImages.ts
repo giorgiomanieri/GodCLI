@@ -1,22 +1,14 @@
-import { parseInput } from '@/tools';
-import type { Message } from '@/types';
-
 /**
- * Picks the images a question card shows (as CodeCLI's questionImages.ts).
- * Claude is asked to name the file in every question about an image
- * (internal/server/question_images_routes.go); when it does not, the images
- * the person was last shown are offered instead.
+ * The pictures and videos a question card shows: only those the question names. The agent
+ * decides whether to attach any (internal/server/question_images_routes.go).
  */
 
 const MAX_IMAGES = 6;
 
-/** `recent`: the question named none, so these may have nothing to do with it and are labelled so. */
-export type QuestionImages = { paths: string[]; source: 'question' | 'recent' };
-
 /** What a question card question carries: its text and its options. */
 export type QuestionLike = { question: string; options: { label: string; description: string }[] };
 
-const IMAGE_EXTENSION = String.raw`\.(?:png|jpe?g|gif|webp)`;
+const IMAGE_EXTENSION = String.raw`\.(?:png|jpe?g|gif|webp|mp4|webm|mov)`;
 /** One value that is a whole path (spaces allowed: backtick and link contents). */
 const WHOLE = new RegExp(String.raw`^(?:[A-Za-z]:[\\/]|[\\/]|\.{1,2}[\\/])?[^\r\n\t<>"|*?]*${IMAGE_EXTENSION}$`, 'i');
 /** A path inside running text: no spaces, not the tail of a longer word or path, ending at the extension. */
@@ -79,53 +71,18 @@ function namedImages(question: QuestionLike): string[] {
   return [...byKey.values()].slice(0, MAX_IMAGES);
 }
 
-/** The images for the question at `index`: its own, else those of the nearest earlier question, else the recent ones. */
-export function selectQuestionImages(questions: QuestionLike[], index: number, recentPaths: string[]): QuestionImages {
-  for (let current = index; current >= 0; current -= 1) {
-    const paths = namedImages(questions[current]);
-    if (paths.length > 0) return { paths, source: 'question' };
-  }
-  return { paths: recentPaths, source: 'recent' };
-}
-
-/** An AskUserQuestion input's questions, loosely read. */
-function inputQuestions(input: Record<string, unknown>): QuestionLike[] {
-  if (!Array.isArray(input.questions)) return [];
-  return input.questions.map((raw) => {
-    const q = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-    const options = (Array.isArray(q.options) ? q.options : []).map((o) => {
-      const r = (o && typeof o === 'object' ? o : {}) as Record<string, unknown>;
-      return { label: String(r.label ?? ''), description: String(r.description ?? '') };
-    });
-    return { question: String(q.question ?? ''), options };
-  });
-}
-
-/** The images a message put before the person; a file the agent only read for itself is not one. */
-function shownImages(m: Message): string[] {
-  if (m.kind === 'text') return m.role === 'user' ? [] : extractImagePaths(String(m.content || ''));
-  if (m.kind !== 'tool_use') return [];
-  const input = parseInput(m.toolInput);
-  if (m.toolName === 'SendUserFile' && Array.isArray(input.files)) {
-    return input.files.flatMap((file) => extractImagePaths('`' + String(file) + '`'));
-  }
-  if (m.toolName === 'AskUserQuestion') return inputQuestions(input).flatMap(namedImages);
-  return [];
-}
-
-/** The images of the last message that showed the person any, within the current turn. */
-export function findRecentImagePaths(messages: Message[]): string[] {
-  for (let i = messages.length - 1; i >= 0; i -= 1) {
-    const m = messages[i];
-    if (m.kind === 'text' && m.role === 'user') return [];
-    const paths = shownImages(m);
-    if (paths.length > 0) return paths.slice(0, MAX_IMAGES);
-  }
-  return [];
+/** The pictures and videos the agent attached to the question at `index`; none when they repeat the question above. */
+export function selectQuestionImages(questions: QuestionLike[], index: number): string[] {
+  const own = namedImages(questions[index]);
+  const key = (paths: string[]) => paths.map(comparisonKey).join('\n');
+  return index > 0 && key(own) === key(namedImages(questions[index - 1])) ? [] : own;
 }
 
 /** The file name of a path. */
 export const fileName = (path: string): string => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+
+/** Whether a named path is a video, shown with a player. */
+export const isVideoPath = (path: string): boolean => /\.(?:mp4|webm|mov)$/i.test(path);
 
 /** A question's text with each image path cut to its file name: the image itself is shown below it. */
 export function questionDisplayText(text: string): string {
