@@ -1,3 +1,4 @@
+const VERSION = '1.1.1';
 const $ = (id) => document.getElementById(id);
 const t = (k, ...a) => chrome.i18n.getMessage(k, a);
 const ask = (m) => chrome.runtime.sendMessage(m);
@@ -5,6 +6,11 @@ const ask = (m) => chrome.runtime.sendMessage(m);
 async function show() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const s = await ask({ type: 'state', tabId: tab?.id });
+  // An older worker behind this page: the extension starts again, once per version.
+  if (s.version !== VERSION && (await chrome.storage.local.get('healedFor')).healedFor !== VERSION) {
+    await chrome.storage.local.set({ healedFor: VERSION });
+    return chrome.runtime.reload();
+  }
   $('dot').classList.toggle('on', s.connected);
   $('status').textContent = !s.connected ? t('off') : s.sessions ? t('working', String(s.sessions)) : t('on');
   const web = /^https?:/.test(tab?.url || '');
