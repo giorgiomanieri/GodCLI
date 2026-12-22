@@ -5,6 +5,9 @@
 // DevTools commands of internal/browser to the tabs it opened, or that the person gave it.
 // No other tab can be reached, and each site needs the person's consent (approve.html).
 
+// The manifest's version, written here too: Chrome may read a new manifest and still run the
+// worker it had stored, which only the worker's own number gives away.
+const VERSION = '1.1.1';
 const PROMPT_MS = 50_000;
 const RETRY_MINUTES = 0.5;
 
@@ -58,7 +61,7 @@ function open(cfg) {
   ws = sock;
   const nonce = hex(crypto.getRandomValues(new Uint8Array(16)));
   let checked = false;
-  sock.onopen = () => sock.send(JSON.stringify({ hello: 1, nonce, version: chrome.runtime.getManifest().version }));
+  sock.onopen = () => sock.send(JSON.stringify({ hello: 1, nonce, version: VERSION }));
   // One message after the other: a command may depend on the one before it.
   let chain = Promise.resolve();
   sock.onmessage = (e) => {
@@ -83,7 +86,7 @@ function open(cfg) {
 
 /** GodCLI updated these files: Chrome reads them again. Once per version, whatever happens. */
 async function updateFiles(version) {
-  if (!version || version === chrome.runtime.getManifest().version) return false;
+  if (!version || version === VERSION) return false;
   const { reloadedFor } = await chrome.storage.local.get('reloadedFor');
   if (reloadedFor === version) return false;
   await chrome.storage.local.set({ reloadedFor: version });
@@ -359,7 +362,7 @@ async function answerPage(m) {
   switch (m.type) {
     case 'state': {
       const { sites = [], all = false, askFor = [] } = await chrome.storage.local.get(['sites', 'all', 'askFor']);
-      return { connected: ready, sessions: channels.size, sites, all, askFor, given: tabs.has(m.tabId), shared: !!tabs.get(m.tabId)?.shared };
+      return { version: VERSION, connected: ready, sessions: channels.size, sites, all, askFor, given: tabs.has(m.tabId), shared: !!tabs.get(m.tabId)?.shared };
     }
     case 'give': {
       const tab = await chrome.tabs.get(m.tabId);

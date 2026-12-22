@@ -64,7 +64,9 @@ find each other on this computer.
 - Chrome closed: `browser_create_session` opens it (`internal/browser/person.go`) on the profile that has the extension,
   found by its entry in the profile's settings, and waits for the connection. Chrome already open gets 35 s to connect
   first. The person's Chrome is never closed by GodCLI.
-- Extension not installed or not connecting: 409 `CHROME_NOT_CONNECTED`. With Chrome's Developer mode off, Chrome turns
+- Extension not installed or not connecting: 409 `CHROME_NOT_CONNECTED`. The `version` is written in `background.js` and `popup.js`
+  too (a test checks it): Chrome may keep running the worker it had stored under a new manifest, and the extension then
+  starts again. With Chrome's Developer mode off, Chrome turns
   the extension off when it reloads after an update.
 
 ## Settings
