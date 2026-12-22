@@ -1,5 +1,6 @@
 import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js';
 
+import { isSpoken, keepFrom } from '@/chatWindow';
 import { clip, stringify } from '@/format';
 import { effortLabel } from '@/agents';
 import { t } from '@/i18n';
@@ -300,9 +301,6 @@ function MessageView(props: { message: Message; ctx: ListContext; files?: string
   );
 }
 
-/** The newest rows of the chat are always drawn, wherever the view is. */
-const KEEP_LAST = 10;
-
 /**
  * The conversation's messages, with runs of tool calls grouped and folded.
  * Rows far from the visible part keep only their height (ChatViewLazyRow).
@@ -402,10 +400,12 @@ export function MessageList(props: { messages: Message[]; answered?: AnsweredQue
     cache = next;
     return out;
   });
+  // The last messages and the rows among them are always drawn, wherever the view is.
+  const keptFrom = createMemo(() => keepFrom(items(), (it) => it.kind === 'message' && isSpoken(it.message)));
   return (
     <For each={items()}>
       {(it, i) => (
-        <ChatViewLazyRow keep={i() >= items().length - KEEP_LAST} timestamp={it.kind === 'work' ? it.messages[0]?.timestamp : it.kind === 'answered' ? it.item.askedAt : it.message.timestamp}>
+        <ChatViewLazyRow keep={i() >= keptFrom()} timestamp={it.kind === 'work' ? it.messages[0]?.timestamp : it.kind === 'answered' ? it.item.askedAt : it.message.timestamp}>
           {it.kind === 'work' ? (
             <WorkGroup item={it} ctx={ctx} open={open} />
           ) : it.kind === 'session' ? (
