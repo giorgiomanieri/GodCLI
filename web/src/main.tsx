@@ -1,6 +1,7 @@
 import { render } from 'solid-js/web';
 
 import { App } from '@/App';
+import { installBackClose } from '@/backClose';
 import { installExternalLinks } from '@/externalLinks';
 import '@/settings';
 import '@/styles.css';
@@ -22,5 +23,6 @@ import '@/chattools.css';
 import '@/mobile.css';
 
 installExternalLinks();
+installBackClose();
 
 render(() => <App />, document.getElementById('root')!);

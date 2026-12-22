@@ -19,6 +19,7 @@ import { rememberTerminal } from '@/terminals';
 import { TerminalPane } from '@/TerminalPane';
 import { providerLabel } from '@/types';
 import { openInFiles, paneOf, setPane } from '@/workspaceState';
+import { useBackStep } from '@/backClose';
 
 // The Files and Git views load with their first use.
 const FilesPane = lazy(() => import('@/FilesPane').then((m) => ({ default: m.FilesPane })));
@@ -38,6 +39,25 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
   createEffect(() => {
     if (pane() === 'files') setFilesUsed(true);
     if (pane() === 'usage') setUsageUsed(true);
+  });
+  // The views gone through since the chat, for the phone's Back; reaching the chat starts over.
+  const [trail, setTrail] = createSignal<string[]>([]);
+  const screen = () => (pane() === 'chat' ? view() : pane());
+  createEffect(
+    on(screen, (now, before) => {
+      if (now === 'chat') setTrail([]);
+      else if (before && before !== now) setTrail((all) => (all.at(-1) === now ? all.slice(0, -1) : [...all, before]));
+    }),
+  );
+  useBackStep(() => {
+    const to = trail().at(-1);
+    if (!props.active || !to) return;
+    return () => {
+      if (to === 'chat' || to === 'terminal') {
+        setPane(props.tabKey, 'chat');
+        setView(to);
+      } else setPane(props.tabKey, to as ReturnType<typeof paneOf>);
+    };
   });
   const chatPaths = chatPathHandlers(
     () => session().cwd,
