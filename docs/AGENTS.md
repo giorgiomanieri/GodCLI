@@ -151,11 +151,13 @@ Claude Code starts in Code Mode when `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` is set
   when idle so the next message resumes the session with the new mode; `waiting` true means it closes at the end of
   the running turn.
 
-## Mods (Claude)
+## Plugins (Claude)
 
-A mod is an installed Claude Code plugin whose `hooks/hooks.json` has a non-empty `modules` list.
+Every Claude Code plugin installed in the active account, called `mods` in the routes. `interface` is true when its
+`hooks/hooks.json` has a non-empty `modules` list, so it changes Claude's own interface. Plugins built into Claude Code
+have no folder and are left out.
 
-`Mod`: `{ "id": "theme@market", "name": "Nice theme", "marketplace": "market", "version": "1.0.0", "description": "...", "enabled": true, "scope": "user" }`
+`Mod`: `{ "id": "theme@market", "name": "Nice theme", "marketplace": "market", "version": "1.0.0", "description": "...", "enabled": true, "scope": "user", "interface": true }`
 
 - `GET /api/agents/claude/mods` → `{ "mods": Mod[] }`, from `claude plugin list --json` (active account) and the
   plugin's `.claude-plugin/plugin.json`. 404 `CLI_MISSING`, 502 `CLI_FAILED` / `MODS_UNREADABLE`.
@@ -180,6 +182,6 @@ Version, latest release and the update button stay in `GET /api/agents` and `POS
 ## Interface
 
 Settings → Agents: one card per agent (version, update) with sections Account, Permessi, MCP, Skill and, for
-Claude, Code Mode, Mod, Hook; Modelli lists the models. A project picker (the catalog's projects) appears for
+Claude, Code Mode, Plugin, Hook (the plugins are also in Settings → Plugins); Modelli lists the models. A project picker (the catalog's projects) appears for
 Permessi, MCP and Skill. `CodeModeSwitch` (web/src/CodeModeSwitch.tsx) is the per-session switch for the composer
 and the choice before a new session (`codeModeForNewSession()` in web/src/agentcfg.ts).

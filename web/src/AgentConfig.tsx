@@ -32,7 +32,7 @@ const TABS: { id: Tab; key: Key; icon: IconName; claudeOnly?: boolean }[] = [
   { id: 'mcp', key: 'agentcfg.tab.mcp', icon: 'link' },
   { id: 'skills', key: 'agentcfg.tab.skills', icon: 'sparkle' },
   { id: 'codeMode', key: 'agentcfg.tab.codeMode', icon: 'tool', claudeOnly: true },
-  { id: 'mods', key: 'agentcfg.tab.mods', icon: 'palette', claudeOnly: true },
+  { id: 'mods', key: 'agentcfg.tab.mods', icon: 'panel', claudeOnly: true },
   { id: 'hooks', key: 'agentcfg.tab.hooks', icon: 'command', claudeOnly: true },
   { id: 'models', key: 'agentcfg.tab.models', icon: 'list' },
 ];
@@ -845,8 +845,14 @@ function CodeModeTab() {
   );
 }
 
-function ModsTab() {
-  const l = loader(() => agentCfg.mods());
+/** The plugins of the active Claude account. Also shown in Settings → Plugins. */
+export function ModsTab(props: { onError?: (e: unknown) => void }) {
+  const l = loader(() =>
+    agentCfg.mods().catch((e) => {
+      props.onError?.(e);
+      throw e;
+    }),
+  );
   const [busy, setBusy] = createSignal('');
   const [note, setNote] = createSignal('');
   onMount(() => void l.reload());
@@ -882,6 +888,9 @@ function ModsTab() {
                         {m.name}
                         <Show when={m.version}>
                           <span class="acfg-tag">{m.version}</span>
+                        </Show>
+                        <Show when={m.interface}>
+                          <span class="acfg-tag">{t('agentcfg.mods.interface')}</span>
                         </Show>
                       </div>
                       <Show when={m.description}>

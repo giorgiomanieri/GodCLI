@@ -60,7 +60,7 @@ export type Skill = { name: string; description: string; scope: SkillScope; plug
 /** trash: "recycle" (Windows Recycle Bin) or "delete" (gone for good). */
 export type Skills = { skills: Skill[]; trash: 'recycle' | 'delete' };
 
-export type Mod = { id: string; name: string; marketplace: string; version: string; description: string; enabled: boolean; scope: string };
+export type Mod = { id: string; name: string; marketplace: string; version: string; description: string; enabled: boolean; scope: string; interface: boolean };
 export type HookStatus = {
   file: string;
   present: boolean;
