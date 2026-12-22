@@ -206,6 +206,24 @@ export function Conversation(props: {
     updateTab(props.tabKey, { pick: model === answered ? undefined : { model } });
   };
 
+  /** On a phone the jump button shares the subagents' line, over the composer. */
+  const jumpInRow = () => narrow() && (props.subagentsRunning ?? 0) > 0;
+  const jumpButton = () => (
+    <Show when={!pinned()}>
+      <button
+        class="jump"
+        onClick={() => {
+          setPinned(true);
+          scrollToBottom();
+        }}
+        aria-label={t('chat.jump')}
+        title={t('chat.jump')}
+      >
+        <Icon name="arrowDown" />
+      </button>
+    </Show>
+  );
+
   const send = async (text: string, images: Asset[], choice: ModelChoice | undefined) => {
     const handoff = tab()?.handoff;
     // A running Claude session takes the effort last picked for it: the server types /effort when it changed.
@@ -393,19 +411,7 @@ export function Conversation(props: {
         </div>
       </div>
       <div class="dock">
-        <Show when={!pinned()}>
-          <button
-            class="jump"
-            onClick={() => {
-              setPinned(true);
-              scrollToBottom();
-            }}
-            aria-label={t('chat.jump')}
-            title={t('chat.jump')}
-          >
-            <Icon name="arrowDown" />
-          </button>
-        </Show>
+        <Show when={!jumpInRow()}>{jumpButton()}</Show>
         <div class="column dock-column">
           <Show when={screenQuestion()}>
             {(sq) => (
@@ -479,6 +485,7 @@ export function Conversation(props: {
           <PermissionDock requests={c.permissions()} messages={c.messages()} active={props.active} onRespond={c.answer} />
           <Show when={(props.subagentsRunning ?? 0) > 0}>
             <div class="sub-running-row">
+              <Show when={jumpInRow()}>{jumpButton()}</Show>
               <button type="button" class="sub-running" onClick={() => props.onSubagents?.()} title={t('header.subagentsTitle')}>
                 <span class="sub-running-dot" aria-hidden="true" />
                 <Icon name="bot" size={14} />
