@@ -158,7 +158,7 @@ const base = {
   'picker.titleNew': 'Modello e ragionamento per l’avvio della CLI',
   'picker.menuAria': 'Modello e agente',
   'picker.running': 'La CLI è già avviata: modello e ragionamento restano questi fino al prossimo avvio.',
-  'picker.runningEffort': 'La CLI è già avviata: il modello resta questo. Il ragionamento scelto qui vale dal prossimo messaggio.',
+  'picker.runningEffort': 'La CLI è già avviata: il modello resta questo. Il ragionamento scelto vale dal prossimo messaggio.',
   'picker.runningSwitch': 'La CLI è avviata: con il modello scelto qui la sessione riparte sulla stessa conversazione al prossimo messaggio, e la rilegge tutta.',
   'picker.ownModel': 'Vale per questa sessione: il modello scelto qui parte con il prossimo messaggio.',
   'picker.runningBusy': 'La sessione è occupata: il modello che scegli vale dal primo messaggio dopo la fine del lavoro, attività in background comprese.',

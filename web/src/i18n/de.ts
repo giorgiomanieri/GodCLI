@@ -159,7 +159,7 @@ const base: BaseDict = {
   'picker.titleNew': 'Modell und Denkaufwand für den Start der CLI',
   'picker.menuAria': 'Modell und Agent',
   'picker.running': 'Die CLI läuft bereits: Modell und Denkaufwand bleiben bis zum nächsten Start unverändert.',
-  'picker.runningEffort': 'Die CLI läuft bereits: das Modell bleibt. Die hier gewählte Denkstufe gilt ab der nächsten Nachricht.',
+  'picker.runningEffort': 'Die CLI läuft bereits: Das Modell bleibt. Die gewählte Denkstufe gilt ab der nächsten Nachricht.',
   'picker.runningSwitch': 'Die CLI läuft: Mit dem hier gewählten Modell startet die Sitzung bei der nächsten Nachricht in derselben Unterhaltung neu und liest sie ganz erneut.',
   'picker.ownModel': 'Gilt für diese Sitzung: Das hier gewählte Modell startet mit der nächsten Nachricht.',
   'picker.runningBusy': 'Die Sitzung ist beschäftigt: Das gewählte Modell gilt ab der ersten Nachricht nach Ende der Arbeit, Hintergrundaufgaben eingeschlossen.',

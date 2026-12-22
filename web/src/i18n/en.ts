@@ -159,7 +159,7 @@ const base: BaseDict = {
   'picker.titleNew': 'Model and reasoning the CLI starts with',
   'picker.menuAria': 'Model and agent',
   'picker.running': 'The CLI is already running: model and reasoning stay as they are until the next start.',
-  'picker.runningEffort': 'The CLI is already running: the model stays. The reasoning picked here applies from the next message.',
+  'picker.runningEffort': 'The CLI is already running: the model stays. The reasoning level you pick applies from the next message.',
   'picker.runningSwitch': 'The CLI is running: with the model picked here the session restarts on the same conversation at the next message, and reads it all again.',
   'picker.ownModel': 'For this session only: the model picked here starts with the next message.',
   'picker.runningBusy': 'The session is busy: the model you pick applies from the first message after the work ends, background tasks included.',
