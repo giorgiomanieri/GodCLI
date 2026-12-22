@@ -12,8 +12,10 @@ export function RowIconPickerHost() {
     <Show when={picking()}>
       {(p) => {
         const choose = (icon: string) => {
+          // Read before closing: once the picker is gone, p() throws and nothing was saved.
+          const { key } = p();
           closeRowIconPicker();
-          void setRowIcon(p().key, icon).catch((e) => showNotice(errorText(e), 'error'));
+          void setRowIcon(key, icon).catch((e) => showNotice(errorText(e), 'error'));
         };
         return (
           <Modal label={t('rowIcon.title')} class="dialog row-icon-dialog" onClose={closeRowIconPicker}>
