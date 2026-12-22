@@ -3,7 +3,6 @@ import * as plugins from './morePlugins';
 
 export const it = {
   ...plugins.it,
-  'more.recentImages': 'Immagini recenti',
   'more.openImage': 'Apri {name}',
   'more.installPage': 'Come installarlo',
   'more.notInstalledOpen': 'Non installato: apri la pagina ufficiale',
@@ -29,7 +28,6 @@ type D = Record<keyof typeof it, string>;
 
 export const en: D = {
   ...plugins.en,
-  'more.recentImages': 'Recent images',
   'more.openImage': 'Open {name}',
   'more.installPage': 'How to install it',
   'more.notInstalledOpen': 'Not installed: open the official page',
@@ -52,7 +50,6 @@ export const en: D = {
 };
 export const fr: D = {
   ...plugins.fr,
-  'more.recentImages': 'Images récentes',
   'more.openImage': 'Ouvrir {name}',
   'more.installPage': 'Comment l’installer',
   'more.notInstalledOpen': 'Non installé : ouvrir la page officielle',
@@ -75,7 +72,6 @@ export const fr: D = {
 };
 export const es: D = {
   ...plugins.es,
-  'more.recentImages': 'Imágenes recientes',
   'more.openImage': 'Abrir {name}',
   'more.installPage': 'Cómo instalarlo',
   'more.notInstalledOpen': 'No instalado: abrir la página oficial',
@@ -98,7 +94,6 @@ export const es: D = {
 };
 export const de: D = {
   ...plugins.de,
-  'more.recentImages': 'Neueste Bilder',
   'more.openImage': '{name} öffnen',
   'more.installPage': 'So wird es installiert',
   'more.notInstalledOpen': 'Nicht installiert: offizielle Seite öffnen',

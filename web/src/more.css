@@ -113,7 +113,7 @@
 
 /* Images of a question card: what the question names, or what the person was last shown. */
 .question-images { display: grid; gap: var(--s1); }
-.question-images-label { font-size: var(--fs-xs); color: var(--text-3); }
+.question-video { width: 100%; max-width: 360px; max-height: 240px; border-radius: 6px; background: #000; }
 .question-images-row { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .question-images .thumb { width: 96px; height: 72px; }
 @media (max-width: 480px) {

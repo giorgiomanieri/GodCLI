@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -12,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 	"unicode"
 
 	"github.com/giorgiomanieri/godcli/internal/chat"
@@ -30,14 +30,13 @@ const OpenSessionsPrompt = "# Other sessions\n" +
 
 // QuestionImagesPrompt asks Claude to name the image a question is about: the
 // question card shows only the images a question names (web/src/questionImages.ts).
-// The same words as CodeCLI's server/shared/claude-session-prompt.ts.
-const QuestionImagesPrompt = "# Questions about images\n" +
-	"The person often answers on a phone, where your question covers the chat and the images in it. " +
-	"When a question you ask with AskUserQuestion is about one or more image files on this computer, " +
-	"end that question's text with the full path of each image, in backticks: the app shows the picture itself, " +
-	"which the person can open and zoom, with only its file name in the text. " +
-	"Do this in every question about an image, including further questions about the same one. " +
-	"When an option stands for one image, put that image's path at the end of the option's description instead."
+const QuestionImagesPrompt = "# Pictures in questions\n" +
+	"The app shows no picture in a question card on its own: you decide. " +
+	"When a picture or a short video on this computer helps the person answer an AskUserQuestion (what it is about, or a demonstration of a choice), " +
+	"end that question's text with the full path of each file (png, jpg, gif, webp, mp4, webm, mov), in backticks: the app shows them under the question, " +
+	"with only the file name in the text. Attach again in each further question that needs them. " +
+	"When an option stands for one file, put its path at the end of the option's description instead. " +
+	"Attach nothing otherwise: not the last pictures you made or read, unless the question is about them."
 
 // FileCardsPrompt leaves to Claude which files get a card under its answer (web/src/mentionedFiles.ts).
 const FileCardsPrompt = "# File cards\n" +
@@ -70,10 +69,16 @@ var questionImageTypes = map[string]string{
 	".jpeg": "image/jpeg",
 	".gif":  "image/gif",
 	".webp": "image/webp",
+	".mp4":  "video/mp4",
+	".webm": "video/webm",
+	".mov":  "video/quicktime",
 }
 
 // maxQuestionImage is the largest image served (as CodeCLI).
 const maxQuestionImage = 25 << 20
+
+// maxQuestionVideo is the largest video served: the player asks for it in pieces.
+const maxQuestionVideo = 1 << 30
 
 // maxTranscriptLine is the longest transcript line read; longer ones (pasted images) are skipped.
 const maxTranscriptLine = 64 << 20
@@ -123,10 +128,10 @@ func (q *questionImages) get(w http.ResponseWriter, r *http.Request) {
 	}
 	kind, ok := questionImageTypes[strings.ToLower(filepath.Ext(path))]
 	if !ok {
-		writeError(w, http.StatusBadRequest, "only png, jpg, jpeg, gif and webp images are served")
+		writeError(w, http.StatusBadRequest, "only png, jpg, jpeg, gif, webp, mp4, webm and mov files are served")
 		return
 	}
-	real, size, ok := q.find(r.Context(), provider, sessionID, path)
+	real, _, ok := q.find(r.Context(), provider, sessionID, path)
 	if !ok {
 		writeError(w, http.StatusNotFound, "image not found")
 		return
@@ -139,12 +144,11 @@ func (q *questionImages) get(w http.ResponseWriter, r *http.Request) {
 	defer f.Close()
 	h := w.Header()
 	h.Set("Content-Type", kind)
-	h.Set("Content-Length", strconv.FormatInt(size, 10))
 	h.Set("Cache-Control", "private, max-age=60")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
-	w.WriteHeader(http.StatusOK)
-	_, _ = io.CopyN(w, f, size)
+	// Ranges are answered too: a video player asks for them.
+	http.ServeContent(w, r, "", time.Time{}, f)
 }
 
 // find checks the request and answers the file to open (symlinks resolved) and its size.
@@ -167,7 +171,11 @@ func (q *questionImages) find(ctx context.Context, provider, sessionID, path str
 		return "", 0, false
 	}
 	info, err := os.Stat(real)
-	if err != nil || !info.Mode().IsRegular() || info.Size() > maxQuestionImage {
+	limit := int64(maxQuestionImage)
+	if strings.HasPrefix(questionImageTypes[strings.ToLower(filepath.Ext(real))], "video/") {
+		limit = maxQuestionVideo
+	}
+	if err != nil || !info.Mode().IsRegular() || info.Size() > limit {
 		return "", 0, false
 	}
 	return real, info.Size(), true

@@ -482,7 +482,7 @@ export function Conversation(props: {
           <Show when={props.session.id} keyed>
             {(_id) => <TaskProgressBar messages={c.messages()} working={working()} project={props.session.cwd} sessionId={props.session.id} />}
           </Show>
-          <PermissionDock requests={c.permissions()} messages={c.messages()} active={props.active} onRespond={c.answer} />
+          <PermissionDock requests={c.permissions()} active={props.active} onRespond={c.answer} />
           {/* One line over the composer: the state and the subagents at the left, the commands in the
               background at the right, and between them the button that sends the running one there. The
               state has a slot of one width, so the subagents' button stays where it is as the state changes. */}
