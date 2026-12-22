@@ -79,8 +79,19 @@ func (s *Service) setAsking(terminalID string, asking bool) {
 		return
 	}
 	l.asking = asking
+	held := !asking && len(l.queue) > 0
+	terminalID, cwd := l.terminalID, l.cwd
 	s.mu.Unlock()
 	s.publish(k, "", "")
+	if asking && k.provider == "codex" {
+		// Codex has no hook to hold its approvals: without this they show only in its
+		// terminal. The banner goes when the turn works again; phones are told too.
+		s.Bus.Broadcast(Event{"type": "attention", "provider": k.provider, "sessionId": k.session, "cwd": cwd,
+			"terminalId": terminalID, "reason": agentName[k.provider] + " aspetta un'autorizzazione nel terminale"})
+	}
+	if held {
+		go s.flush(k)
+	}
 }
 
 // watchCodex follows a Codex terminal once it is ready: Codex has no hooks and does not write

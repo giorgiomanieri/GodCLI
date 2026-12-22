@@ -203,9 +203,12 @@ func (s *Service) scanCodexTurns(ctx context.Context) {
 		end, events := readTurnEvents(j.path, j.offset, info.Size())
 		s.setOffset(j.k, end)
 		for _, e := range events {
-			if e.started {
+			switch {
+			case e.started:
 				s.publish(j.k, "working", "")
-			} else {
+			case e.aborted:
+				s.publish(j.k, "idle", "")
+			default:
 				s.publish(j.k, "idle", "")
 				s.endTurn(j.k, e.message)
 			}
@@ -223,6 +226,8 @@ func (s *Service) setOffset(k key, off int64) {
 
 type turnEvent struct {
 	started bool
+	// aborted: the turn was interrupted, so there is no answer to carry on from.
+	aborted bool
 	message string
 }
 
@@ -246,7 +251,7 @@ func readTurnEvents(path string, from, to int64) (int64, []turnEvent) {
 	}
 	var out []turnEvent
 	for _, line := range bytes.Split(buf[:last], []byte("\n")) {
-		if !bytes.Contains(line, []byte(`"task_`)) {
+		if !bytes.Contains(line, []byte(`"task_`)) && !bytes.Contains(line, []byte(`"turn_aborted"`)) {
 			continue
 		}
 		var e struct {
@@ -264,6 +269,8 @@ func readTurnEvents(path string, from, to int64) (int64, []turnEvent) {
 			out = append(out, turnEvent{started: true})
 		case "task_complete":
 			out = append(out, turnEvent{message: e.Payload.Message})
+		case "turn_aborted":
+			out = append(out, turnEvent{aborted: true})
 		}
 	}
 	return from + int64(last) + 1, out
