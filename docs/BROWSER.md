@@ -69,6 +69,21 @@ find each other on this computer.
   starts again. With Chrome's Developer mode off, Chrome turns
   the extension off when it reloads after an update.
 
+## The chat in Chrome's side panel
+
+The extension's popup opens it (`panel.html`): a GodCLI session, or a new one, beside the page.
+
+- **Connection**: WebSocket `GET /api/hooks/extension/panel` (`internal/server/panel.go`), with the same rules as the
+  extension's own: loopback, the extension's `Origin`, both sides prove the token. It has a short list of methods
+  (`list`, `agents`, `open`, `send`, `interrupt`, `answer`, `question`), nothing else of GodCLI's API; a new chat starts
+  only in a project GodCLI knows.
+- **The page**: read only when the person presses "Ask about this page", for that one message. It is saved as an
+  attachment marked as data, not instructions (text cut at 200,000 bytes, selection at 20,000). Reading it shows Chrome's
+  debugging bar for a moment.
+- Permission requests, the agent's questions, plans, and the extension's site requests are answered there too. A
+  question of the terminal that was already open when the panel connects does not show.
+- Answers are drawn as DOM nodes (`markdown.js`), never as HTML.
+
 ## Settings
 
 `BrowserStatus` also carries `extension` (see "The person's own Chrome"): `{ "enabled": false, "visible": false, "idleMinutes": 30, "browser": "Google Chrome" | "",

@@ -73,5 +73,106 @@
   },
   "askExample": {
     "message": "banque.fr"
+  },
+  "openChat": {
+    "message": "Ouvrir le chat"
+  },
+  "newChat": {
+    "message": "Nouveau chat"
+  },
+  "chatWith": {
+    "message": "Discuter avec"
+  },
+  "project": {
+    "message": "Projet"
+  },
+  "agentLabel": {
+    "message": "Agent"
+  },
+  "write": {
+    "message": "Écrivez un message"
+  },
+  "send": {
+    "message": "Envoyer"
+  },
+  "pageAsk": {
+    "message": "Interroger cette page"
+  },
+  "pageOn": {
+    "message": "Avec la page : $X$",
+    "placeholders": {
+      "x": {
+        "content": "$1"
+      }
+    }
+  },
+  "pageUnread": {
+    "message": "Impossible de lire cette page. Écrivez sans la joindre."
+  },
+  "panelOff": {
+    "message": "GodCLI n’est pas connecté. Nouvel essai en cours."
+  },
+  "panelEmpty": {
+    "message": "Choisissez une session, ou écrivez pour en commencer une."
+  },
+  "stateWorking": {
+    "message": "$X$ travaille",
+    "placeholders": {
+      "x": {
+        "content": "$1"
+      }
+    }
+  },
+  "stateWaiting": {
+    "message": "Attend votre réponse"
+  },
+  "interrupt": {
+    "message": "Interrompre"
+  },
+  "wantsTool": {
+    "message": "$X$ veut utiliser $Y$",
+    "placeholders": {
+      "x": {
+        "content": "$1"
+      },
+      "y": {
+        "content": "$2"
+      }
+    }
+  },
+  "allow": {
+    "message": "Autoriser"
+  },
+  "deny": {
+    "message": "Refuser"
+  },
+  "planTitle": {
+    "message": "Approuvez-vous ce plan ?"
+  },
+  "approve": {
+    "message": "Approuver"
+  },
+  "asksYou": {
+    "message": "$X$ vous demande",
+    "placeholders": {
+      "x": {
+        "content": "$1"
+      }
+    }
+  },
+  "other": {
+    "message": "Autre réponse"
+  },
+  "sendAnswer": {
+    "message": "Envoyer la réponse"
+  },
+  "answerAll": {
+    "message": "Répondez à chaque question."
+  },
+  "cancel": {
+    "message": "Annuler"
+  },
+  "trust": {
+    "message": "Je fais confiance"
   }
 }
