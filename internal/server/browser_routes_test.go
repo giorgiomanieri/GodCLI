@@ -261,6 +261,8 @@ func TestBrowserMCPBridgeRefusals(t *testing.T) {
 		"field no target":  {"browser_fill_form", `{"sessionId":"b0123456789ab","fields":[{"value":"x"}]}`, "INVALID_ARGUMENTS"},
 		"select no values": {"browser_select_option", `{"sessionId":"b0123456789ab","selector":"#a","values":[]}`, "INVALID_ARGUMENTS"},
 		"long wait":        {"browser_wait_for", `{"sessionId":"b0123456789ab","timeoutMs":60000}`, "INVALID_ARGUMENTS"},
+		"no script":        {"browser_evaluate", `{"sessionId":"b0123456789ab"}`, "INVALID_ARGUMENTS"},
+		"script nowhere":   {"browser_evaluate", `{"sessionId":"b0123456789ab","script":"return 1"}`, "SESSION_NOT_FOUND"},
 		"bad profile":      {"browser_create_session", `{"profileName":"a/b"}`, "PROFILE_INVALID"},
 		"close unknown":    {"browser_close_session", `{"sessionId":"b0123456789ab"}`, "SESSION_NOT_FOUND"},
 	}
@@ -318,6 +320,22 @@ func TestBrowserLiveThroughTheBridge(t *testing.T) {
 	if rec := e.tool("browser_wait_for", `{"sessionId":"`+id+`","text":"Done"}`, nil); rec.Code != 200 {
 		t.Fatalf("wait: %d %s", rec.Code, rec.Body)
 	}
+	for script, want := range map[string]string{
+		"const r = await fetch('/x'); return { ok: r.ok, n: (await r.text()).length > 9 }": `"ok": true`,
+		"document.title = 'x'":             "returned nothing",
+		"return 'é'.repeat(150000)":        "cut: the result is 150002",
+		"throw new Error('no such thing')": "no such thing",
+		"return (":                         "SyntaxError",
+		"location.href = '/other'; await new Promise(() => {})": "PAGE_CHANGED",
+	} {
+		args, _ := json.Marshal(map[string]string{"sessionId": id, "script": script})
+		rec := e.tool("browser_evaluate", string(args), nil)
+		var reply mcpbrowser.Reply
+		json.Unmarshal(rec.Body.Bytes(), &reply)
+		if !strings.Contains(reply.Text+rec.Body.String(), want) {
+			t.Fatalf("evaluate %s: %d %.300s", script, rec.Code, rec.Body)
+		}
+	}
 	rec = e.tool("browser_take_screenshot", `{"sessionId":"`+id+`"}`, nil)
 	json.Unmarshal(rec.Body.Bytes(), &reply)
 	if reply.Image == nil || len(reply.Image.Data) < 1000 || reply.Image.MimeType != "image/jpeg" {
@@ -335,7 +353,7 @@ func TestBrowserLiveThroughTheBridge(t *testing.T) {
 	rec = e.req("POST", "/api/browser/sessions/"+id+"/inspect", `{"x":14,"y":14}`, nil)
 	var el browser.Element
 	json.Unmarshal(rec.Body.Bytes(), &el)
-	if rec.Code != 200 || el.Tag != "button" || el.Selector == "" || !strings.Contains(el.HTML, "Done") || el.Width == 0 || len(el.Styles) == 0 {
+	if rec.Code != 200 || el.Tag != "button" || el.Selector == "" || !strings.Contains(el.HTML, "Press") || el.Width == 0 || len(el.Styles) == 0 {
 		t.Fatalf("inspect: %d %s", rec.Code, rec.Body)
 	}
 	t.Logf("inspect: %s", rec.Body)
