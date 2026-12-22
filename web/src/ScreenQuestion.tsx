@@ -135,12 +135,15 @@ export function ScreenQuestion(props: {
         </form>
       </Show>
       <div class="screen-q-foot">
-        <button class="btn ghost" disabled={busy()} onClick={() => void send({ cancel: true })}>
-          {t('chat.back')}
-        </button>
-        <button class="btn ghost" disabled={busy()} onClick={() => void send({ choice: 'no' }, true)}>
-          {t('chat.closeSession')}
-        </button>
+        {/* An approval has its own "no" among the options; going back would refuse it too. */}
+        <Show when={!props.prompt.approval}>
+          <button class="btn ghost" disabled={busy()} onClick={() => void send({ cancel: true })}>
+            {t('chat.back')}
+          </button>
+          <button class="btn ghost" disabled={busy()} onClick={() => void send({ choice: 'no' }, true)}>
+            {t('chat.closeSession')}
+          </button>
+        </Show>
         <span class="grow" />
         <button class="btn ghost" onClick={() => props.onOpenTerminal()}>
           {t('chat.openTerminal')}

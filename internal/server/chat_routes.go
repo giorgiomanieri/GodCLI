@@ -241,6 +241,7 @@ func (c *chatRoutes) events(w http.ResponseWriter, r *http.Request) {
 			}
 			if json.Unmarshal(data, &msg) == nil && msg.Type == "watch" {
 				client.Watch(msg.Provider, msg.SessionID)
+				c.svc.ShowQuestion(client, msg.Provider, msg.SessionID)
 			}
 		}
 	}()

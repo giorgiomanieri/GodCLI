@@ -115,6 +115,25 @@ func (s *Service) askPrompt(t *terminals.Terminal, k key, cwd string, p *screen.
 		"reason": p.Title, "question": map[string]any{"id": q.id, "kind": "prompt", "folder": cwd, "prompt": p}})
 }
 
+// ShowQuestion sends a client the question its session has open: it was asked before this
+// client looked (a chat opened later, say from a phone's notification).
+func (s *Service) ShowQuestion(c *Client, provider, sessionID string) {
+	var e Event
+	s.mu.Lock()
+	for _, q := range s.questions {
+		k, ok := s.byTerminal[q.terminalID]
+		if !ok || q.prompt == nil || k.provider != provider || k.session != sessionID {
+			continue
+		}
+		e = Event{"type": "attention", "provider": provider, "sessionId": sessionID, "cwd": q.folder, "terminalId": q.terminalID,
+			"reason": q.prompt.Title, "question": map[string]any{"id": q.id, "kind": "prompt", "folder": q.folder, "prompt": q.prompt}}
+	}
+	s.mu.Unlock()
+	if e != nil {
+		s.Bus.ToClient(c, e)
+	}
+}
+
 func (s *Service) hasQuestion(terminalID string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -167,6 +186,12 @@ func (s *Service) AnswerQuestion(id string, a Answer) error {
 	case a.Choice != nil:
 		if q.prompt == nil || *a.Choice < 0 || *a.Choice >= len(q.prompt.Options) {
 			return errors.New("unknown option")
+		}
+		// An approval of Codex runs a command: the menu answered must still be the one shown.
+		if q.provider == "codex" {
+			if p := screen.Find(liveScreen(t)); p == nil || p.Key() != q.prompt.Key() {
+				return errors.New("the request on screen has changed: answer in the terminal")
+			}
 		}
 		return chooseIndex(t, *a.Choice)
 	case a.Text != "":

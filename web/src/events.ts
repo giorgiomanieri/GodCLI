@@ -5,6 +5,8 @@ import type { ActivityState, Message, PermissionRequest, Provider } from '@/type
 /** The events the server pushes on /api/events. */
 /** A question read from a CLI's screen: a menu, a field to fill, a link and a code. */
 export type ScreenPrompt = {
+  /** A running turn asks to do something. */
+  approval?: boolean;
   title: string;
   lines: string[];
   options: { label: string; description?: string }[];

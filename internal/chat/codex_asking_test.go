@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/giorgiomanieri/godcli/internal/screen"
 	"github.com/giorgiomanieri/godcli/internal/terminals"
 )
 
@@ -31,6 +32,15 @@ func TestCodexMessageWaitsForTheApproval(t *testing.T) {
 	}
 	if !told {
 		t.Error("the approval was not announced")
+	}
+	// A chat opened after the question was asked is told of it too.
+	s.askPrompt(term, k, os.TempDir(), &screen.Prompt{Title: "Run it?", Options: []screen.Option{{Label: "Yes"}, {Label: "No"}}})
+	for len(client.Out) > 0 {
+		<-client.Out
+	}
+	s.ShowQuestion(client, k.provider, k.session)
+	if len(client.Out) != 1 || !strings.Contains(string(<-client.Out), "Run it?") {
+		t.Error("the open question was not sent to a client that looks later")
 	}
 	if _, _, err := s.deliver(t.Context(), SendRequest{Provider: "codex", SessionID: k.session}, "ciao"); err != nil {
 		t.Fatal(err)
