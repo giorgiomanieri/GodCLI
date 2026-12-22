@@ -44,6 +44,9 @@ type Manager struct {
 	// Bridge reaches the person's own Chrome (the extension).
 	Bridge *Bridge
 
+	// opening is held while the person's Chrome is being reached (person.go).
+	opening sync.Mutex
+
 	mu       sync.Mutex
 	sessions map[string]*Session
 	starting map[string]string // session id → profile ("" for a temporary one)
@@ -223,6 +226,9 @@ func (m *Manager) CreateChrome(ctx context.Context, owner string) (*Session, err
 		delete(m.starting, id)
 		m.mu.Unlock()
 	}()
+	if err := m.reachChrome(ctx); err != nil {
+		return nil, err
+	}
 	ch, err := m.Bridge.open(ctx, id, owner)
 	if err != nil {
 		return nil, err

@@ -24,7 +24,7 @@ type Bridge struct {
 }
 
 // ErrNoChrome says the extension is not there.
-var ErrNoChrome = errf(http.StatusConflict, "CHROME_NOT_CONNECTED", "GodCLI's extension is not connected: the user's Chrome is closed, or the extension is not installed (GodCLI's Settings, Browser)")
+var ErrNoChrome = errf(http.StatusConflict, "CHROME_NOT_CONNECTED", "GodCLI's extension did not connect: it is not installed in the user's Chrome (GodCLI's Settings, Browser), or it is turned off there (Chrome's Developer mode must stay on)")
 
 // errTaken: another Chrome (or another profile of it) is connected already.
 var errTaken = errors.New("another Chrome is connected")

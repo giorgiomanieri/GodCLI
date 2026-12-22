@@ -37,7 +37,7 @@ var Tools = []Tool{
 		Description: "Starts a browser (Chrome or Edge, headless unless the user chose otherwise in GodCLI) that you can drive, and returns its sessionId. " +
 			"Without profileName its profile is temporary and deleted when the session closes; with profileName a saved GodCLI profile is used (made if missing), " +
 			"keeping the sign-ins the user did there. The user can watch and act in the session from GodCLI's Browser panel. Close it with browser_close_session when you are done. " +
-			"With chrome true it works in the user's own Chrome instead, where they are already signed in to their sites (through GodCLI's extension, no sign-in needed): use it when the task needs the user's accounts or a tab they gave you. " +
+			"With chrome true it works in the user's own Chrome instead, where they are already signed in to their sites (through GodCLI's extension, no sign-in needed; it is opened if closed, which can take a minute): use it when the task needs the user's accounts or a tab they gave you. " +
 			"There you act as the user: ask them before sending, publishing, buying, paying or deleting anything, and never type passwords or payment data.",
 		InputSchema: obj(map[string]any{"chrome": map[string]any{"type": "boolean", "description": "Work in the user's own Chrome. No profileName then."}, "profileName": str("Optional saved profile: 1 to 48 letters, digits, '-' or '_'.")}),
 	},
