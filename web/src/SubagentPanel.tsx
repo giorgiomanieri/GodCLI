@@ -51,7 +51,7 @@ export function SubagentPanel(props: {
             </h2>
           }
         >
-          <button type="button" class="icon-btn" onClick={() => props.onSelect(undefined)} aria-label={t('sub.all')} title={t('sub.all')}>
+          <button type="button" class="icon-btn" data-back onClick={() => props.onSelect(undefined)} aria-label={t('sub.all')} title={t('sub.all')}>
             <Icon name="arrowLeft" size={16} />
           </button>
           <h2 class="side-panel-title" title={current()?.description}>
