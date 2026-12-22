@@ -59,6 +59,7 @@
 .iv-bar > * { pointer-events: auto; }
 .iv-info { display: flex; gap: var(--s3); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgb(0 0 0 / .6); }
 .iv-btns { display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: var(--r-pill); background: rgb(24 25 29 / .72); backdrop-filter: blur(6px); }
+.iv-menu { z-index: 5; min-width: 200px; }
 .iv-btn { display: inline-grid; place-items: center; min-width: 34px; height: 34px; padding: 0 6px; border: 0; border-radius: var(--r-pill); background: transparent; color: #f2f2f4; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
 .iv-btn:hover { background: rgb(255 255 255 / .16); }
 .iv-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; cursor: zoom-in; -webkit-user-select: none; user-select: none; }
