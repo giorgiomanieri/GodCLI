@@ -80,6 +80,11 @@ func (b *Bus) drop(c *Client) {
 // Broadcast sends an event to every client.
 func (b *Bus) Broadcast(e Event) { b.send(e, func(*Client) bool { return true }) }
 
+// ToClient sends an event to one client.
+func (b *Bus) ToClient(c *Client, e Event) {
+	b.send(e, func(x *Client) bool { return x == c })
+}
+
 // ToWatchers sends an event to the clients showing a session.
 func (b *Bus) ToWatchers(provider, session string, e Event) {
 	b.send(e, func(c *Client) bool {

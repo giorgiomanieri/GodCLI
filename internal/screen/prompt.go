@@ -22,6 +22,8 @@ type Prompt struct {
 	Selected int      `json:"selected"`
 	// Input is true when the screen waits for typed text (a code, a key).
 	Input bool `json:"input"`
+	// Approval: a running turn asks to do something (set by the caller, not read here).
+	Approval bool `json:"approval,omitempty"`
 	// Links are web addresses shown (to sign in, for instance).
 	Links []string `json:"links"`
 }

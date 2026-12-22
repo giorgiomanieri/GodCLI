@@ -3,6 +3,7 @@ package chat
 import (
 	"time"
 
+	"github.com/giorgiomanieri/godcli/internal/screen"
 	"github.com/giorgiomanieri/godcli/internal/terminals"
 )
 
@@ -94,6 +95,16 @@ func (s *Service) setAsking(terminalID string, asking bool) {
 	}
 }
 
+// cwdOf is the folder of a running session.
+func (s *Service) cwdOf(k key) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if l := s.running[k]; l != nil {
+		return l.cwd
+	}
+	return ""
+}
+
 // watchCodex follows a Codex terminal once it is ready: Codex has no hooks and does not write
 // in its rollout that it waits for an approval, but it says so on its screen ("blocked").
 func (s *Service) watchCodex(t *terminals.Terminal) {
@@ -101,6 +112,8 @@ func (s *Service) watchCodex(t *terminals.Terminal) {
 	defer stop()
 	var raw []byte
 	state, lastChunk := "", time.Now()
+	scr := screen.New(screenCols, screenRows)
+	lastAsked, askedAt := "", time.Time{}
 	tick := time.NewTicker(250 * time.Millisecond)
 	defer tick.Stop()
 	for {
@@ -109,6 +122,7 @@ func (s *Service) watchCodex(t *terminals.Terminal) {
 			if !ok {
 				return
 			}
+			scr.Write(chunk)
 			raw = append(raw, chunk...)
 			if st := codexState(raw); st != "" {
 				state = st
@@ -119,8 +133,29 @@ func (s *Service) watchCodex(t *terminals.Terminal) {
 			}
 			lastChunk = time.Now()
 		case <-tick.C:
-			if time.Since(lastChunk) >= 400*time.Millisecond || state != "blocked" {
+			quiet := time.Since(lastChunk) >= 400*time.Millisecond
+			if quiet || state != "blocked" {
 				s.setAsking(t.ID, state == "blocked")
+			}
+			switch {
+			case state != "blocked":
+				if lastAsked != "" {
+					lastAsked = ""
+					s.dropQuestions(t.ID)
+				}
+			case quiet:
+				// The menu goes in the chat, to be answered there. One just answered may
+				// still be on screen for a moment: it is not asked again at once.
+				k, ready, chat := s.terminalState(t.ID, key{})
+				p := screen.Find(scr)
+				if !chat || !ready || publicID(k.session) == "" || p == nil || len(p.Options) < 2 {
+					continue
+				}
+				if pk := p.Key(); pk != lastAsked || (!s.hasQuestion(t.ID) && time.Since(askedAt) > 3*time.Second) {
+					lastAsked, askedAt = pk, time.Now()
+					p.Approval = true
+					s.askPrompt(t, k, s.cwdOf(k), p)
+				}
 			}
 		case <-t.Hub.Done():
 			return
