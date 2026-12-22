@@ -171,4 +171,7 @@ export type SubagentInfo = {
   lastTimestamp: string;
   /** Its transcript does not say it ended (an older server does not say). */
   running?: boolean;
+  /** The session that does the work, when it is one of its own: a Codex started from the shell. */
+  provider?: Provider;
+  sessionId?: string;
 };

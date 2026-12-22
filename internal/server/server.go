@@ -17,6 +17,7 @@ import (
 	"github.com/giorgiomanieri/godcli/internal/chat"
 	"github.com/giorgiomanieri/godcli/internal/hookcli"
 	"github.com/giorgiomanieri/godcli/internal/settings"
+	"github.com/giorgiomanieri/godcli/internal/sidebar"
 	"github.com/giorgiomanieri/godcli/internal/terminals"
 	"github.com/giorgiomanieri/godcli/internal/update"
 )
@@ -59,6 +60,9 @@ func New(d Deps) http.Handler {
 		if d.Chat != nil {
 			cr.running = func(provider, id string) bool { return d.Chat.TerminalOf(provider, id) != "" }
 			cr.end = d.Chat.End
+		}
+		if d.DB != nil {
+			cr.nest = sidebar.New(d.DB).AutoNest
 		}
 		cr.register(mux)
 	}

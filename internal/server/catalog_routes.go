@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/giorgiomanieri/godcli/internal/catalog"
+	"github.com/giorgiomanieri/godcli/internal/sidebar"
 	"github.com/giorgiomanieri/godcli/internal/transcript"
 )
 
@@ -19,6 +21,8 @@ type catalogRoutes struct {
 	running func(provider, id string) bool
 	// end closes a session's CLI, also during a turn; false when it did not exit.
 	end func(provider, id string) bool
+	// nest puts a session under the one that started it, once; nil without the sidebar's store.
+	nest func(ctx context.Context, child, parent sidebar.Ref) (bool, error)
 }
 
 func (c *catalogRoutes) register(mux *http.ServeMux) {
@@ -209,7 +213,29 @@ func (c *catalogRoutes) subagents(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not list the subagents")
 		return
 	}
+	c.nestOutside(r.Context(), r.PathValue("id"), out)
 	writeJSON(w, http.StatusOK, out)
+}
+
+// recentWork is how long ago a session started from another's shell may have worked and still be
+// put under it: older ones stay where the person is used to seeing them.
+const recentWork = 24 * time.Hour
+
+// nestOutside puts the sessions a Claude session started from its shell under it.
+func (c *catalogRoutes) nestOutside(ctx context.Context, parent string, list []catalog.Subagent) {
+	if c.nest == nil {
+		return
+	}
+	for _, a := range list {
+		if a.SessionID == "" {
+			continue
+		}
+		if at, err := time.Parse(time.RFC3339, a.LastTimestamp); err != nil || time.Since(at) > recentWork {
+			continue
+		}
+		// Refused (too deep, a cycle): it stays at the top.
+		_, _ = c.nest(ctx, sidebar.Ref{Provider: a.Provider, ID: a.SessionID}, sidebar.Ref{Provider: string(transcript.ProviderClaude), ID: parent})
+	}
 }
 
 func (c *catalogRoutes) subagentMessages(w http.ResponseWriter, r *http.Request) {

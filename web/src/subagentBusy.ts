@@ -1,7 +1,7 @@
 import { createSignal } from 'solid-js';
 
 import { api } from '@/api';
-import { runningSessions } from '@/sidebarState';
+import { loadSidebarState, runningSessions } from '@/sidebarState';
 import { isSubagentAtWork } from '@/subagents';
 import type { SubagentInfo } from '@/types';
 
@@ -19,11 +19,20 @@ async function check() {
     .filter((k) => k.startsWith('claude:'));
   const now = Date.now();
   const found = new Set<string>();
+  let fresh = false;
   await Promise.all(
     keys.map(async (k) => {
       try {
         const list = await api<SubagentInfo[]>('/sessions/claude/' + encodeURIComponent(k.slice(7)) + '/subagents');
-        if ((list ?? []).some((a) => isSubagentAtWork(a, true, now))) found.add(k);
+        for (const a of list ?? []) {
+          if (!isSubagentAtWork(a, true, now)) continue;
+          found.add(k);
+          // One with a session of its own is marked on its row too, and may have just gone under this one.
+          if (!a.sessionId) continue;
+          const own = (a.provider ?? 'codex') + ':' + a.sessionId;
+          found.add(own);
+          if (!busy().has(own)) fresh = true;
+        }
       } catch {
         // not available: no mark
       }
@@ -31,6 +40,7 @@ async function check() {
   );
   const was = busy();
   if (was.size !== found.size || [...found].some((k) => !was.has(k))) setBusy(found);
+  if (fresh) void loadSidebarState();
 }
 
 /** Starts watching while a sidebar is shown; the returned function stops it. */

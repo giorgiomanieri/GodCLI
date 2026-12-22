@@ -3,6 +3,7 @@ import { For, Show } from 'solid-js';
 import { ago } from '@/format';
 import { formatNumber, t } from '@/i18n';
 import { Icon } from '@/icons';
+import { openSessionById } from '@/store';
 import { SubagentThread } from '@/SubagentThread';
 import type { SubagentInfo } from '@/types';
 
@@ -21,14 +22,15 @@ export function SubagentPanel(props: {
   const current = () => props.list.find((a) => a.agentId === props.selected) ?? props.finished.find((a) => a.agentId === props.selected);
   const item = (a: SubagentInfo, running: boolean) => (
     <li>
-      <button type="button" class="subagent-item" onClick={() => props.onSelect(a.agentId)}>
+      <button type="button" class="subagent-item" onClick={() => (a.sessionId ? void openSessionById(a.provider ?? 'codex', a.sessionId) : props.onSelect(a.agentId))}>
         <Show when={running} fallback={<Icon name="bot" size={15} />}>
           <span class="spinner" aria-hidden="true" />
         </Show>
         <span class="subagent-desc">{a.description || a.agentId}</span>
         <span class="subagent-meta">
           <Show when={running}>{t('sub.running')} · </Show>
-          {t('sub.messages', { count: formatNumber(a.total) })} · {ago(a.lastTimestamp)}
+          <Show when={!a.sessionId}>{t('sub.messages', { count: formatNumber(a.total) })} · </Show>
+          {ago(a.lastTimestamp)}
         </span>
       </button>
     </li>
