@@ -20,11 +20,18 @@ const ImageEditor = lazy(() => import('@/ImageEditor').then((m) => ({ default: m
 type View = { s: number | null; tx: number; ty: number };
 const FIT: View = { s: null, tx: 0, ty: 0 };
 
-/** A PNG of any picture the page can show, for the clipboard (which only takes PNG everywhere). */
-async function pngBlob(src: string): Promise<Blob> {
+/** The picture's bytes. A data: address is decoded here: the page's policy (connect-src) refuses to fetch it. */
+async function imageBlob(src: string): Promise<Blob> {
+  const data = /^data:([^;,]*);base64,/.exec(src);
+  if (data) return new Blob([Uint8Array.from(atob(src.slice(data[0].length)), (c) => c.charCodeAt(0))], { type: data[1] });
   const res = await fetch(src);
   if (!res.ok) throw new Error('fetch');
-  const blob = await res.blob();
+  return await res.blob();
+}
+
+/** A PNG of any picture the page can show, for the clipboard (which only takes PNG everywhere). */
+async function pngBlob(src: string): Promise<Blob> {
+  const blob = await imageBlob(src);
   if (blob.type === 'image/png') return blob;
   const bmp = await createImageBitmap(blob);
   const c = newCanvas(bmp.width, bmp.height);
@@ -42,7 +49,7 @@ async function saveImage(src: string, alt: string) {
   let ext = '';
   let made = '';
   try {
-    const blob = await (await fetch(src)).blob();
+    const blob = await imageBlob(src);
     ext = EXT[blob.type] ?? '';
     made = URL.createObjectURL(blob);
     href = made;
@@ -128,6 +135,7 @@ export function ImageViewer(props: { src: string; alt: string; list?: ViewImage[
   };
   createEffect(
     on(idx, () => {
+      setMenu(undefined);
       setView(FIT);
       setNat({ w: 0, h: 0 });
       setBroken(false);
@@ -147,6 +155,19 @@ export function ImageViewer(props: { src: string; alt: string; list?: ViewImage[
       say(t('images.view.copyFailed'));
     }
   }
+
+  // The window has no context menu of its own (WebView2), so the picture has this one.
+  const [menu, setMenu] = createSignal<{ x: number; y: number }>();
+  let root!: HTMLDivElement;
+  function openMenu(e: MouseEvent) {
+    e.preventDefault();
+    const r = root.getBoundingClientRect();
+    setMenu({ x: clamp(e.clientX - r.left, 0, Math.max(0, r.width - 200)), y: clamp(e.clientY - r.top, 0, Math.max(0, r.height - 90)) });
+  }
+  const fromMenu = (act: () => Promise<void>) => {
+    setMenu(undefined);
+    void act();
+  };
 
   // Pointers on the stage: one drags, two pinch; a quick second tap in the same place toggles the zoom.
   const pointers = new Map<number, { x: number; y: number }>();
@@ -230,6 +251,13 @@ export function ImageViewer(props: { src: string; alt: string; list?: ViewImage[
   });
 
   function onKeyDown(e: KeyboardEvent) {
+    if (menu() && e.key === 'Escape') {
+      // Esc closes the menu, not the viewer.
+      e.preventDefault();
+      e.stopPropagation();
+      setMenu(undefined);
+      return;
+    }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     switch (e.key) {
       case 'ArrowLeft':
@@ -271,7 +299,15 @@ export function ImageViewer(props: { src: string; alt: string; list?: ViewImage[
 
   return (
     <Modal label={cur().alt || t('images.view.stage')} class="image-viewer" onClose={props.onClose}>
-      <div class="iv" classList={{ 'has-attach': canAttach() }} tabIndex={-1} onKeyDown={onKeyDown}>
+      <div
+        ref={root}
+        class="iv"
+        classList={{ 'has-attach': canAttach() }}
+        tabIndex={-1}
+        onKeyDown={onKeyDown}
+        onPointerDown={(e) => e.button === 0 && !(e.target as Element).closest('.iv-menu') && setMenu(undefined)}
+        onWheel={() => setMenu(undefined)}
+      >
         <div class="iv-bar">
           <span class="iv-info">
             <Show when={many()}>
@@ -319,6 +355,7 @@ export function ImageViewer(props: { src: string; alt: string; list?: ViewImage[
               src={cur().src}
               alt={cur().alt}
               draggable={false}
+              onContextMenu={openMenu}
               onLoad={(e) => setNat({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
               onError={() => setBroken(true)}
               style={{
@@ -346,6 +383,20 @@ export function ImageViewer(props: { src: string; alt: string; list?: ViewImage[
             <Icon name="edit" size={16} />
             {t('images.view.editAttach')}
           </button>
+        </Show>
+        <Show when={menu()}>
+          {(m) => (
+            <div class="menu iv-menu" role="menu" style={{ left: m().x + 'px', top: m().y + 'px' }}>
+              <button type="button" class="menu-item" role="menuitem" ref={(el) => queueMicrotask(() => el.focus())} onClick={() => fromMenu(copy)}>
+                <Icon name="copy" size={16} />
+                {t('images.view.copy')}
+              </button>
+              <button type="button" class="menu-item" role="menuitem" onClick={() => fromMenu(() => saveImage(cur().src, cur().alt))}>
+                <Icon name="download" size={16} />
+                {t('images.view.download')}
+              </button>
+            </div>
+          )}
         </Show>
         <p class="iv-status" role="status">
           {status()}
