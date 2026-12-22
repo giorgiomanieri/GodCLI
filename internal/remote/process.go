@@ -49,6 +49,7 @@ func startCloudflared(name string, args, env []string) (*exec.Cmd, io.Reader, er
 	if err := cmd.Start(); err != nil {
 		return nil, nil, err
 	}
+	endWithUs(cmd)
 	go func() { _ = cmd.Wait(); _ = w.Close() }()
 	return cmd, r, nil
 }

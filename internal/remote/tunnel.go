@@ -482,6 +482,8 @@ func (t *Tunnel) Start(port int) error {
 	if !s.Enabled || t.findBinary() == "" {
 		return nil
 	}
+	// Beside the start: only one GodCLI runs on this folder, so any other is a leftover.
+	go endOrphans(t.path("config.yml"), os.Getpid())
 	return t.startProcess(s)
 }
 
