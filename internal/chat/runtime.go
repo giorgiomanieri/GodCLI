@@ -251,8 +251,9 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 				if sw != "" {
 					s.switchEffort(l, sw)
 				}
-				if provider == "claude" && (l.question || l.copying) {
-					// A question is open: the message goes once it is answered.
+				if (provider == "claude" && (l.question || l.copying)) || (provider == "codex" && l.asking) {
+					// A question is open: the message goes once it is answered. Typed into
+					// it, the text would be lost and its Enter would answer for the person.
 					s.mu.Lock()
 					l.queue = append(l.queue, text)
 					s.mu.Unlock()
@@ -461,7 +462,7 @@ func (s *Service) markReady(k key) {
 	s.flush(k)
 }
 
-// flush types the messages waiting for a Claude session, once its screen has
+// flush types the messages waiting for a session. For Claude, once its screen has
 // been read after now and shows no question (Claude may ask one, about the
 // account, right as it says it is ready).
 func (s *Service) flush(k key) {
@@ -478,7 +479,7 @@ func (s *Service) flush(k key) {
 	}
 	s.mu.Lock()
 	l := s.running[k]
-	if l == nil || !l.ready || l.question || l.copying || len(l.queue) == 0 {
+	if l == nil || !l.ready || l.question || l.copying || (k.provider == "codex" && l.asking) || len(l.queue) == 0 {
 		s.mu.Unlock()
 		return
 	}
