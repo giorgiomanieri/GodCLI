@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 
-import { modelLabel, choiceText, autoEffort } from '@/agents';
+import { agentFor, modelLabel, choiceText, autoEffort, validChoice } from '@/agents';
 import { api } from '@/api';
 import { BackgroundButton, BackgroundStrip, FindBar, QuoteButton } from '@/ChatToolsUI';
 import { backgroundTasks, canBackground, chatToolRequest, exportTranscript, findQuoteSource, flash, quoteAtPoint, quoteBlock, quoteInto, sendToBackground } from '@/chatTools';
@@ -17,6 +17,7 @@ import { Icon } from '@/icons';
 import { MessageImages } from '@/MessageImages';
 import { MessageList } from '@/MessageList';
 import { PermissionDock } from '@/PermissionCard';
+import { lastAnswer, shownModel } from '@/shownModel';
 import { TaskProgressBar } from '@/TaskProgressBar';
 import { ScreenQuestion } from '@/ScreenQuestion';
 import { narrow } from '@/store';
@@ -180,26 +181,45 @@ export function Conversation(props: {
   };
 
   const running = () => !!props.session.id && !!terminalFor(props.session.provider, props.session.id);
+  const claude = () => props.session.provider === 'claude';
+  const runningModel = () => shownModel(c.messages(), tab()?.pick, tab()?.launch?.model || props.session.model) || undefined;
   const fixedModel = () => {
+    const model = runningModel();
     const launch = tab()?.launch;
-    if (launch?.model) return choiceText(props.session.provider, launch);
-    if (props.session.model) return props.session.model;
-    // A session opened in this tab: the model of its newest answer.
-    const msgs = c.messages();
-    for (let i = msgs.length - 1; i >= 0; i--) {
-      const m = msgs[i].model;
-      if (msgs[i].role === 'assistant' && m && !m.startsWith('<')) return modelLabel(props.session.provider, m);
-    }
-    return undefined;
+    if (!model) return undefined;
+    // The effort belongs to the model it was chosen for.
+    return launch?.model === model ? choiceText(props.session.provider, launch) : modelLabel(props.session.provider, model);
+  };
+  /** A conversation whose CLI is stopped keeps its own model, not the one last picked elsewhere. */
+  const ownModel = () => !running() && !!props.session.id && (claude() || props.session.provider === 'codex') && !!runningModel();
+  /** A model with its effort, the wanted one when it has it; an unlisted model goes as it is. */
+  const sessionChoice = (model: string, effort: string): ModelChoice => {
+    const p = props.session.provider;
+    const launch = tab()?.launch;
+    const wanted = launch?.model === model && launch.effort ? launch.effort : effort;
+    return agentFor(p)?.models.some((m) => m.id === model) ? validChoice(p, { model, effort: wanted }) : { model, effort: wanted };
+  };
+  /** Whether a running Claude session can be restarted with another model now. */
+  const canSwitchModel = () => claude() && !working() && !bgTasks().length;
+  const pickModel = (model: string) => {
+    const answered = lastAnswer(c.messages())?.model;
+    updateTab(props.tabKey, { pick: model === answered ? undefined : { model } });
   };
 
   const send = async (text: string, images: Asset[], choice: ModelChoice | undefined) => {
     const handoff = tab()?.handoff;
     // A running Claude session takes the effort last picked for it: the server types /effort when it changed.
-    const effort = choice?.effort ?? (running() && props.session.provider === 'claude' ? tab()?.launch?.effort : undefined);
+    const pick = tab()?.pick;
+    // A picked model goes with the next message, which restarts the session with it.
+    const swap = running() && pick && pick.after === undefined && canSwitchModel() ? pick.model : undefined;
+    const own = ownModel() ? runningModel() : undefined;
+    if (own) choice = sessionChoice(own, choice?.effort ?? '');
+    const next = swap ? sessionChoice(swap, tab()?.launch?.effort ?? '') : undefined;
+    const after = lastAnswer(c.messages())?.id ?? '';
+    const effort = next?.effort || (choice?.effort ?? (running() && claude() ? tab()?.launch?.effort : undefined));
     const effortAuto = autoEffort(props.session.provider);
-    const ok = await c.send(text, images, { model: choice?.model, effort, effortAuto, handoffId: handoff?.id });
-    if (ok) updateTab(props.tabKey, { handoff: undefined, ...(choice ? { launch: choice } : {}) });
+    const ok = await c.send(text, images, { model: swap ?? choice?.model, effort, effortAuto, handoffId: handoff?.id, switchModel: !!swap });
+    if (ok) updateTab(props.tabKey, { handoff: undefined, ...(choice ? { launch: choice } : {}), ...(next ? { launch: next, pick: { model: next.model, after } } : {}) });
     return ok;
   };
 
@@ -499,10 +519,12 @@ export function Conversation(props: {
             running={running()}
             fixedModel={fixedModel()}
             runningEffort={props.session.provider === 'claude' ? tab()?.launch?.effort : undefined}
-            runningModel={tab()?.launch?.model || props.session.model || undefined}
+            runningModel={runningModel()}
+            onRunningModel={(running() ? canSwitchModel() : ownModel()) ? pickModel : undefined}
+            ownModel={ownModel()}
             onRunningEffort={
               props.session.provider === 'claude'
-                ? (effort) => updateTab(props.tabKey, { launch: { model: tab()?.launch?.model || props.session.model || '', effort } })
+                ? (effort) => updateTab(props.tabKey, { launch: { model: runningModel() || '', effort } })
                 : undefined
             }
             canClear={canClear(props.tabKey)}

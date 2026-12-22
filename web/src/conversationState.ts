@@ -16,7 +16,7 @@ const PAGE = 50;
 export type PageMeta = { context?: ContextInfo; cache?: CacheInfo; serverNow?: number; at: number };
 
 /** What a send may add: model and effort for a CLI it starts, and a pending handoff. */
-export type SendExtras = { model?: string; effort?: string; effortAuto?: boolean; handoffId?: string };
+export type SendExtras = { model?: string; effort?: string; effortAuto?: boolean; handoffId?: string; switchModel?: boolean };
 
 export type Activity = { state: ActivityState; tool?: string };
 
@@ -312,6 +312,7 @@ export function useConversation(session: () => Session, active: () => boolean, t
           effort: extras.effort || undefined,
           effortAuto: extras.effortAuto || undefined,
           handoffId: extras.handoffId || undefined,
+          switchModel: extras.switchModel || undefined,
           codeMode: provider() === 'claude' && !id() ? codeModeForNewSession() : undefined,
         },
       });

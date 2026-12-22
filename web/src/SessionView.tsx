@@ -10,6 +10,7 @@ import { openTerminalDialog } from '@/dialogs';
 import { t } from '@/i18n';
 import { chatPathHandlers, useLinks } from '@/links';
 import { SessionHeader, type HeaderState } from '@/SessionHeader';
+import { shownModel } from '@/shownModel';
 import { narrow, setControls } from '@/store';
 import { SubagentPanel } from '@/SubagentPanel';
 import { useSubagents } from '@/subagents';
@@ -121,6 +122,7 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
     <section class="session" classList={{ hidden: !props.active }} aria-hidden={!props.active}>
       <SessionHeader
         session={session()}
+        model={shownModel(c.messages(), tab().pick, tab().launch?.model || session().model)}
         tabKey={props.tabKey}
         state={state()}
         view={view()}

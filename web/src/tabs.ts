@@ -1,3 +1,4 @@
+import type { ModelPick } from '@/shownModel';
 import { createSignal } from 'solid-js';
 
 import { isRecord } from '@/format';
@@ -8,7 +9,7 @@ export type View = 'chat' | 'terminal';
 /** A handoff written for the next agent, sent with the first message of the tab's new conversation. */
 export type Handoff = { id: string; text: string; fromProvider: Provider; fromSessionId: string };
 /** One open conversation. The key stays when the session id changes (new session, /clear, agent switch). */
-export type Tab = { key: string; session: Session; view: View; handoff?: Handoff; launch?: ModelChoice; choose?: boolean; preset?: Provider };
+export type Tab = { key: string; session: Session; view: View; handoff?: Handoff; launch?: ModelChoice; pick?: ModelPick; choose?: boolean; preset?: Provider };
 export type TabStatus = 'idle' | 'working' | 'waiting';
 
 const STORE_KEY = 'godcli.tabs';

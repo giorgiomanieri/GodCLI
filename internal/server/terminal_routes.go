@@ -65,6 +65,7 @@ func (t *terminalRoutes) start(w http.ResponseWriter, r *http.Request) {
 	req := terminals.Request{Kind: terminals.Kind(body.Kind), Dir: body.Dir, Resume: body.Resume, Cols: body.Cols, Rows: body.Rows}
 	if t.chat != nil {
 		req.Env = t.chat.TerminalEnv(r.Context(), body.Kind, body.Resume)
+		req.Model = t.chat.SessionModel(r.Context(), body.Kind, body.Resume)
 	}
 	term, err := t.mgr.Start(req)
 	if err != nil {
