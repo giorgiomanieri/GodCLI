@@ -2,7 +2,7 @@
 // does not spend a step (and a reread of the whole conversation) running the build itself: a
 // Stop hook ("godcli build-check <data dir>") runs go build and go vet, or tsc, in the session's
 // folder when its files changed since the last good check, and when they fail it keeps the turn
-// going with the errors. It is off unless the user turns it on.
+// going with the errors. It is on unless the user turns it off.
 //
 // Measured on GodCLI with Sonnet (three edit tasks, with and without): about 19% less spent and
 // about half the time, with the same results.
@@ -28,8 +28,8 @@ import (
 // Subcommand starts the hook: godcli build-check <data dir>.
 const Subcommand = "build-check"
 
-// OnFile, in GodCLI's data folder, turns the check on while it exists.
-const OnFile = "build-check-on"
+// OffFile, in GodCLI's data folder, turns the check off while it exists.
+const OffFile = "build-check-off"
 
 // maxBlocks is how many times in a row one session is kept going for the same failing build:
 // past it the turn ends, so a build the agent cannot fix never holds it forever.
@@ -40,15 +40,15 @@ func Enabled(dataDir string) bool {
 	if dataDir == "" {
 		return false
 	}
-	_, err := os.Stat(filepath.Join(dataDir, OnFile))
-	return err == nil
+	_, err := os.Stat(filepath.Join(dataDir, OffFile))
+	return errors.Is(err, os.ErrNotExist)
 }
 
 // SetEnabled turns it on or off.
 func SetEnabled(dataDir string, on bool) error {
-	p := filepath.Join(dataDir, OnFile)
-	if on {
-		return os.WriteFile(p, []byte("on\n"), 0o600)
+	p := filepath.Join(dataDir, OffFile)
+	if !on {
+		return os.WriteFile(p, []byte("off\n"), 0o600)
 	}
 	if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err

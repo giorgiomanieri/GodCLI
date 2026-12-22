@@ -672,7 +672,7 @@ func (s *Service) pollTranscripts(ctx context.Context) {
 // HookSettings is the claude --settings file content that routes Claude's hooks to "godcli hook".
 // With GodCLI's data folder, Bash commands also go to "godcli rtk-hook", which has rtk rewrite
 // them into their short-output form when the user turned it on (internal/rtk), and the end of a
-// turn to "godcli build-check", which checks the project's build when the user turned that on
+// turn to "godcli build-check", which checks the project's build unless the user turned that off
 // (internal/buildcheck).
 func HookSettings(exe string, dataDir ...string) []byte {
 	command := hookCommand(exe)

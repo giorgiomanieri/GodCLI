@@ -12,10 +12,10 @@ import { wsApi } from '@/workspaceApi';
 /** At most this many cards under one answer: the rest are named in a line. */
 export const MAX_CARDS = 10;
 
-// Code and the agent's own notes are read in the Files view and the work rows: no card for them.
+// Code, plain text and the agent's own notes are read in the Files view and the work rows: no card for them.
 const SKIP = new Set(
   ('go ts tsx js jsx mjs cjs json jsonc css scss less html htm vue svelte rs py rb java kt kts c h cpp hpp cc cs swift php sql ' +
-    'yaml yml toml ini cfg env xml sh bash ps1 psm1 bat cmd lock mod sum gradle lua dart ex exs erl scala r pl proto graphql md mdx log map snap gitignore').split(' '),
+    'yaml yml toml ini cfg env xml sh bash ps1 psm1 bat cmd lock mod sum gradle lua dart ex exs erl scala r pl proto graphql md mdx txt log map snap gitignore').split(' '),
 );
 const extOf = (p: string) => /\.([A-Za-z0-9]{1,10})$/.exec(p)?.[1]?.toLowerCase() ?? '';
 const MEDIA = /\.(png|jpe?g|gif|webp|bmp|avif|ico|mp4|m4v|webm|mov|ogv|mp3|wav|ogg|oga|m4a|flac|pdf)$/i;
