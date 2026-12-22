@@ -649,6 +649,8 @@ func TestMods(t *testing.T) {
 	writeFile(t, filepath.Join(modDir, ".claude-plugin", "plugin.json"), `{"displayName":"Nice theme"}`)
 	plain := filepath.Join(f.home, "mods", "plain")
 	writeFile(t, filepath.Join(plain, "hooks", "hooks.json"), `{"hooks":{}}`)
+	skills := filepath.Join(f.home, "mods", "council") // skills only, no hooks folder
+	writeFile(t, filepath.Join(skills, ".claude-plugin", "plugin.json"), `{"description":"Second opinions"}`)
 	enabled := false
 	f.s.RunCLI = func(_ context.Context, provider string, env []string, args ...string) ([]byte, error) {
 		f.calls = append(f.calls, append([]string{provider}, args...))
@@ -656,6 +658,8 @@ func TestMods(t *testing.T) {
 			list := []map[string]any{
 				{"id": "theme@mods", "version": "1.0.0", "scope": "user", "enabled": enabled, "installPath": modDir},
 				{"id": "plain@mods", "enabled": true, "installPath": plain},
+				{"id": "council@market", "scope": "user", "enabled": true, "installPath": skills},
+				{"id": "inside@builtin", "enabled": true},
 				{"id": "bad id", "installPath": modDir},
 			}
 			return json.Marshal(list)
@@ -667,11 +671,13 @@ func TestMods(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(mods) != 1 || mods[0].Name != "Nice theme" || mods[0].Description != "A theme" || mods[0].Enabled {
+	if len(mods) != 3 || mods[0].Name != "council" || mods[0].Description != "Second opinions" || !mods[0].Enabled || mods[0].Interface ||
+		mods[1].Name != "Nice theme" || mods[1].Description != "A theme" || mods[1].Enabled || !mods[1].Interface ||
+		mods[2].Name != "plain" || mods[2].Interface {
 		t.Fatalf("mods: %+v", mods)
 	}
 	mods, err = f.s.SetModEnabled(ctx, "theme@mods", true)
-	if err != nil || !mods[0].Enabled {
+	if err != nil || !mods[1].Enabled {
 		t.Fatalf("enable: %v %+v", err, mods)
 	}
 	last := f.calls[len(f.calls)-2]

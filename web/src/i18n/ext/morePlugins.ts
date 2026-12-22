@@ -1,6 +1,6 @@
 /** Strings of the GodCLI plugins (part of the providers block; merged into more.ts). Every language has exactly the keys of `it`. */
 export const it = {
-  'more.plugins.title': 'Plugin',
+  'more.plugins.title': 'Plugin di GodCLI',
   'more.plugins.intro': 'Un plugin aggiunge una scheda con la sua pagina e, se serve, un programma che gira su questo computer. Installa solo plugin di cui ti fidi.',
   'more.plugins.urlLabel': 'Indirizzo del repository git (https)',
   'more.plugins.installHint': 'Il plugin viene installato disattivato: attivalo quando sei pronto.',
@@ -43,7 +43,7 @@ export const it = {
 type D = Record<keyof typeof it, string>;
 
 export const en: D = {
-  'more.plugins.title': 'Plugins',
+  'more.plugins.title': 'GodCLI plugins',
   'more.plugins.intro': 'A plugin adds a tab with its own page and, when it needs one, a program that runs on this computer. Install only plugins you trust.',
   'more.plugins.urlLabel': 'Git repository address (https)',
   'more.plugins.installHint': 'The plugin is installed turned off: turn it on when you are ready.',
@@ -84,7 +84,7 @@ export const en: D = {
 };
 
 export const fr: D = {
-  'more.plugins.title': 'Plugins',
+  'more.plugins.title': 'Plugins de GodCLI',
   'more.plugins.intro': 'Un plugin ajoute un onglet avec sa propre page et, si nécessaire, un programme qui tourne sur cet ordinateur. N’installez que des plugins de confiance.',
   'more.plugins.urlLabel': 'Adresse du dépôt git (https)',
   'more.plugins.installHint': 'Le plugin est installé désactivé : activez-le quand vous êtes prêt.',
@@ -125,7 +125,7 @@ export const fr: D = {
 };
 
 export const es: D = {
-  'more.plugins.title': 'Plugins',
+  'more.plugins.title': 'Plugins de GodCLI',
   'more.plugins.intro': 'Un plugin añade una pestaña con su propia página y, si lo necesita, un programa que se ejecuta en este ordenador. Instala solo plugins de confianza.',
   'more.plugins.urlLabel': 'Dirección del repositorio git (https)',
   'more.plugins.installHint': 'El plugin se instala desactivado: actívalo cuando quieras.',
@@ -166,7 +166,7 @@ export const es: D = {
 };
 
 export const de: D = {
-  'more.plugins.title': 'Plugins',
+  'more.plugins.title': 'Plugins von GodCLI',
   'more.plugins.intro': 'Ein Plugin fügt einen Tab mit eigener Seite hinzu und bei Bedarf ein Programm, das auf diesem Computer läuft. Installiere nur Plugins, denen du vertraust.',
   'more.plugins.urlLabel': 'Adresse des Git-Repositorys (https)',
   'more.plugins.installHint': 'Das Plugin wird deaktiviert installiert: aktiviere es, wenn du bereit bist.',

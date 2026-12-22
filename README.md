@@ -109,7 +109,7 @@ the CLIs themselves.
 - **Permissions, MCP servers and skills** of each agent, for you or for one project, edited
   in place without touching the rest of the CLI's configuration (a .bak copy is kept).
 - **Code Mode** for Claude, for every new session or one session at a time, and Claude
-  **mods** turned on and off from the panel.
+  **plugins** (skills, commands, MCP servers, mods) listed and turned on and off from the panel.
 - **Sessions MCP server**: every session can list projects and sessions, open or start
   another one and hand it a message (no deletions).
 

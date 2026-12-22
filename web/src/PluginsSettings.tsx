@@ -1,4 +1,4 @@
-import { createSignal, For, onMount, Show } from 'solid-js';
+import { createSignal, For, lazy, onMount, Show } from 'solid-js';
 
 import { ApiError } from '@/api';
 import { errorText } from '@/format';
@@ -15,6 +15,8 @@ import {
   type Plugin,
   type PluginStatus,
 } from '@/plugins';
+
+const ClaudePluginList = lazy(() => import('@/AgentConfig').then((m) => ({ default: m.ModsTab })));
 
 const STATUS: Record<PluginStatus, Key> = {
   disabled: 'more.plugins.status.disabled',
@@ -153,6 +155,22 @@ function PluginRow(props: { plugin: Plugin; local: boolean; onChange: (p?: Plugi
   );
 }
 
+/** The plugins of Claude Code itself, a separate thing from GodCLI's own. Hidden on a phone, which cannot read them. */
+function ClaudePlugins() {
+  const [shown, setShown] = createSignal(true);
+  return (
+    <Show when={shown()}>
+      <section class="set-section plg-settings">
+        <h3 class="plg-title">
+          <Icon name="bot" size={16} /> {t('agentcfg.mods.title')}
+        </h3>
+        <p class="field-hint">{t('agentcfg.mods.intro')}</p>
+        <ClaudePluginList onError={(e) => hiddenFromPhone(e) && setShown(false)} />
+      </section>
+    </Show>
+  );
+}
+
 /** Settings → Plugins: install from a git URL, turn on and off, confirm builds, update, uninstall. */
 export function PluginsSettings() {
   const [list, setList] = createSignal<Plugin[]>();
@@ -189,54 +207,57 @@ export function PluginsSettings() {
     else void load();
   };
   return (
-    <section class="set-section plg-settings">
-      <h3 class="plg-title">
-        <Icon name="panel" size={16} /> {t('more.plugins.title')}
-      </h3>
-      <p class="field-hint">{t('more.plugins.intro')}</p>
-      <Show when={error()}>
-        <div class="banner error" role="alert">
-          <Icon name="alert" size={16} />
-          <span class="banner-text">{error()}</span>
-        </div>
-      </Show>
-      <Show when={local()} fallback={<p class="field-hint">{t('more.plugins.localOnly')}</p>}>
-        <form
-          class="plg-install"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void install();
-          }}
-        >
-          <label class="field grow">
-            {t('more.plugins.urlLabel')}
-            <input
-              class="input mono"
-              type="url"
-              inputmode="url"
-              autocomplete="off"
-              spellcheck={false}
-              placeholder="https://github.com/…/….git"
-              value={url()}
-              onInput={(e) => setUrl(e.currentTarget.value)}
-              disabled={installing()}
-            />
-          </label>
-          <button type="submit" class="btn primary" disabled={installing() || !url().trim().startsWith('https://')}>
-            {installing() ? t('more.plugins.installing') : t('more.plugins.install')}
-          </button>
-        </form>
-        <p class="field-hint">{t('more.plugins.installHint')}</p>
-      </Show>
-      <Show when={list()} fallback={<p class="muted">{t('more.plugins.loading')}</p>}>
-        {(items) => (
-          <Show when={items().length} fallback={<p class="muted">{t('more.plugins.empty')}</p>}>
-            <ul class="plg-list">
-              <For each={items()}>{(p) => <PluginRow plugin={p} local={local()} onChange={changed} onError={setError} />}</For>
-            </ul>
-          </Show>
-        )}
-      </Show>
-    </section>
+    <>
+      <ClaudePlugins />
+      <section class="set-section plg-settings">
+        <h3 class="plg-title">
+          <Icon name="panel" size={16} /> {t('more.plugins.title')}
+        </h3>
+        <p class="field-hint">{t('more.plugins.intro')}</p>
+        <Show when={error()}>
+          <div class="banner error" role="alert">
+            <Icon name="alert" size={16} />
+            <span class="banner-text">{error()}</span>
+          </div>
+        </Show>
+        <Show when={local()} fallback={<p class="field-hint">{t('more.plugins.localOnly')}</p>}>
+          <form
+            class="plg-install"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void install();
+            }}
+          >
+            <label class="field grow">
+              {t('more.plugins.urlLabel')}
+              <input
+                class="input mono"
+                type="url"
+                inputmode="url"
+                autocomplete="off"
+                spellcheck={false}
+                placeholder="https://github.com/…/….git"
+                value={url()}
+                onInput={(e) => setUrl(e.currentTarget.value)}
+                disabled={installing()}
+              />
+            </label>
+            <button type="submit" class="btn primary" disabled={installing() || !url().trim().startsWith('https://')}>
+              {installing() ? t('more.plugins.installing') : t('more.plugins.install')}
+            </button>
+          </form>
+          <p class="field-hint">{t('more.plugins.installHint')}</p>
+        </Show>
+        <Show when={list()} fallback={<p class="muted">{t('more.plugins.loading')}</p>}>
+          {(items) => (
+            <Show when={items().length} fallback={<p class="muted">{t('more.plugins.empty')}</p>}>
+              <ul class="plg-list">
+                <For each={items()}>{(p) => <PluginRow plugin={p} local={local()} onChange={changed} onError={setError} />}</For>
+              </ul>
+            </Show>
+          )}
+        </Show>
+      </section>
+    </>
   );
 }
