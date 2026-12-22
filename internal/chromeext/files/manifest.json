@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "GodCLI",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "__MSG_description__",
   "default_locale": "en",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA3FK943W5gBJyXdh95K2wXIA6lQHAp3BvxUYUa3JCaTYQzu8Pi2sDNX0Pbl1sbiHmn/AGJ8BhPAN30r6E4lPrQfT4v3ZgiGJlnGOtNJJzvd44W3r/pThpm+prIP+rqFRLJ2/FyIYJnxtfK/y8Kl3uTpnAvkqFTv7F5H8yclQAfOhXgvfpRR7K7wcGIxL0osjLK6k7szSX/nbqj4Nb/KjRjEHXmC54g+XcT0fm/zZfY+9y+VmYrk7eGRCkQyel4owQPTSdpgJorUNZbUic0nVi/e47eDmtzH+LQMg4+TL5c+AkCNSEkr6NU7aUhJRcUhD0472SxzDYuAUKsyGNAfAo0QIDAQAB",

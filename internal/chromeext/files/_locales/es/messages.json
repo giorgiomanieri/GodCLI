@@ -58,5 +58,20 @@
   },
   "once": {
     "message": "Solo ahora"
+  },
+  "all": {
+    "message": "Permitir todos los sitios"
+  },
+  "allHint": {
+    "message": "Los agentes usan cualquier sitio con tus accesos, sin preguntar, salvo los de abajo."
+  },
+  "askFor": {
+    "message": "Preguntar siempre por"
+  },
+  "add": {
+    "message": "Añadir"
+  },
+  "askExample": {
+    "message": "banco.es"
   }
 }

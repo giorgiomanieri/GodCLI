@@ -228,6 +228,16 @@ function siteOf(url) {
   return u.hostname;
 }
 
+/** The host of what the person wrote: "example.com", "www.example.com" or a whole address; '' if none. */
+function hostOf(text) {
+  try {
+    const t = String(text).trim();
+    return new URL(/^https?:/i.test(t) ? t : 'https://' + t).hostname.replace(/^www\./, '').replace(/\.$/, '');
+  } catch {
+    return '';
+  }
+}
+
 async function consentToShared(c, tabId) {
   // Giving a tab is a consent to its site, for the session that takes it.
   if (!tabs.get(tabId)?.shared) return;
@@ -242,22 +252,28 @@ async function consentToShared(c, tabId) {
 async function consent(c, ch, url) {
   const site = siteOf(url);
   if (!site || c.once.has(site)) return;
-  const { sites = [] } = await chrome.storage.local.get('sites');
-  if (sites.includes(site)) return;
+  const { sites = [], all = false, askFor = [] } = await chrome.storage.local.get(['sites', 'all', 'askFor']);
+  // The sites the person wants to be asked for win over everything else.
+  const strict = covers(askFor, site);
+  if (!strict && (all || sites.includes(site))) return;
   if (c.denied.has(site)) throw new Error('the user did not allow ' + site + ' in their Chrome: do not try again, ask them');
-  const answer = await ask(ch, c.owner, site);
+  const answer = await ask(ch, c.owner, site, strict);
   if (answer === 'once' || answer === 'always') return;
   if (answer === 'no') c.denied.add(site);
   throw new Error(answer === 'no' ? 'the user did not allow ' + site + ' in their Chrome: do not try again, ask them' : 'the user has not answered yet whether you may use ' + site + ' in their Chrome');
 }
 
-function ask(ch, owner, site) {
+/** Whether a list holds a site, or a domain it is under (example.com covers mail.example.com). */
+const covers = (list, site) => list.some((s) => site === s || site.endsWith('.' + s));
+
+function ask(ch, owner, site, strict) {
   const key = ch + ' ' + site;
   const open = prompts.get(key);
   if (open) return open.promise;
-  const p = { id: crypto.randomUUID(), ch, site, owner, windowId: undefined };
+  const p = { id: crypto.randomUUID(), ch, site, owner, strict, windowId: undefined };
   p.promise = new Promise((resolve) => {
     p.answer = async (value) => {
+      if (value === 'always' && strict) value = 'once';
       if (!prompts.delete(key)) return;
       clearTimeout(p.timer);
       const c = channels.get(ch);
@@ -342,8 +358,8 @@ function badge() {
 async function answerPage(m) {
   switch (m.type) {
     case 'state': {
-      const { sites = [] } = await chrome.storage.local.get('sites');
-      return { connected: ready, sessions: channels.size, sites, given: tabs.has(m.tabId), shared: !!tabs.get(m.tabId)?.shared };
+      const { sites = [], all = false, askFor = [] } = await chrome.storage.local.get(['sites', 'all', 'askFor']);
+      return { connected: ready, sessions: channels.size, sites, all, askFor, given: tabs.has(m.tabId), shared: !!tabs.get(m.tabId)?.shared };
     }
     case 'give': {
       const tab = await chrome.tabs.get(m.tabId);
@@ -368,13 +384,27 @@ async function answerPage(m) {
       const { sites = [] } = await chrome.storage.local.get('sites');
       return chrome.storage.local.set({ sites: sites.filter((s) => s !== m.site) });
     }
+    case 'all':
+      return chrome.storage.local.set({ all: m.on === true });
+    case 'askFor': {
+      const site = hostOf(m.site);
+      if (!site) throw new Error('not a site');
+      const { sites = [], askFor = [] } = await chrome.storage.local.get(['sites', 'askFor']);
+      // Sessions at work ask again too.
+      for (const c of channels.values()) for (const s of [...c.once]) if (covers([site], s)) c.once.delete(s);
+      return chrome.storage.local.set({ askFor: [...new Set([...askFor, site])].sort(), sites: sites.filter((s) => !covers([site], s)) });
+    }
+    case 'dontAskFor': {
+      const { askFor = [] } = await chrome.storage.local.get('askFor');
+      return chrome.storage.local.set({ askFor: askFor.filter((s) => s !== m.site) });
+    }
     case 'stop':
       return stopAll();
     case 'connect':
       return connect();
     case 'prompt': {
       const p = [...prompts.values()].find((x) => x.id === m.id);
-      return p && { site: p.site, owner: p.owner };
+      return p && { site: p.site, owner: p.owner, strict: p.strict };
     }
     case 'answer':
       return [...prompts.values()].find((x) => x.id === m.id)?.answer(m.value);
