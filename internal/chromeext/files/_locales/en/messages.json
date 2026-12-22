@@ -58,5 +58,20 @@
   },
   "once": {
     "message": "Just now"
+  },
+  "all": {
+    "message": "Allow all sites"
+  },
+  "allHint": {
+    "message": "The agents use every site with your sign-ins, without asking, except those below."
+  },
+  "askFor": {
+    "message": "Always ask for"
+  },
+  "add": {
+    "message": "Add"
+  },
+  "askExample": {
+    "message": "bank.com"
   }
 }

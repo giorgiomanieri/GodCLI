@@ -11,3 +11,5 @@ button.main{background:var(--acc);border-color:var(--acc);color:var(--bg)}
 .site{font-size:19px;font-weight:650;overflow-wrap:anywhere;margin:10px 0 4px}
 ul{list-style:none;margin:6px 0 0;padding:0;max-height:180px;overflow:auto}li{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:4px 0}
 li span{flex:1;overflow-wrap:anywhere}li button{padding:2px 8px}h2{font-size:12.5px;margin:16px 0 0;color:var(--mut);font-weight:600}
+[hidden]{display:none!important}.switch{display:flex;align-items:center;gap:8px;margin-top:16px;font-weight:600;cursor:pointer}.switch input{width:18px;height:18px;margin:0;accent-color:var(--acc)}.switch+.mut{margin:4px 0 0}
+form{display:flex;gap:6px;margin-top:6px}form input{flex:1;min-width:0;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}form input:focus-visible{outline:2px solid var(--acc)}form button{padding:6px 10px}

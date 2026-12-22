@@ -56,7 +56,9 @@ find each other on this computer.
   Messages carry DevTools commands per session: `{ ch, msg }`; `internal/browser/bridge.go` is the other end.
 - **Tabs**: a session opens a window of its own and reaches only its tabs, those they open, and the ones the
   person gives with the extension's button. Closing the session leaves the tabs open; a given tab is let go, never closed.
-- **Consent**: the first command on a site opens a window: No, Always, Just now (this session). No answer in 50 s is a
+- **Consent**: the first command on a site opens a window: No, Always, Just now (this session). "Allow all sites", in the extension's
+  popup and off by default, asks for none, except the domains of the "Always ask for" list (subdomains included): those win over
+  every other choice and cannot be allowed for good. No answer in 50 s is a
   refusal for that command. Only http(s) pages, never GodCLI's own interface, and only the DevTools methods the
   tools use. "Stop the agents" in the extension, or "Cancel" on Chrome's debugging bar, ends every session.
 - No extension connected: 409 `CHROME_NOT_CONNECTED`.

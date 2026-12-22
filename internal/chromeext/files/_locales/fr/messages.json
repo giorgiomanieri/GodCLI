@@ -58,5 +58,20 @@
   },
   "once": {
     "message": "Cette fois"
+  },
+  "all": {
+    "message": "Autoriser tous les sites"
+  },
+  "allHint": {
+    "message": "Les agents utilisent tous les sites avec vos connexions, sans demander, sauf ceux ci-dessous."
+  },
+  "askFor": {
+    "message": "Toujours demander pour"
+  },
+  "add": {
+    "message": "Ajouter"
+  },
+  "askExample": {
+    "message": "banque.fr"
   }
 }

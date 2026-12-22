@@ -58,5 +58,20 @@
   },
   "once": {
     "message": "Solo ora"
+  },
+  "all": {
+    "message": "Permetti tutti i siti"
+  },
+  "allHint": {
+    "message": "Gli agenti usano ogni sito con i tuoi accessi, senza chiedere, tranne quelli qui sotto."
+  },
+  "askFor": {
+    "message": "Chiedi sempre per"
+  },
+  "add": {
+    "message": "Aggiungi"
+  },
+  "askExample": {
+    "message": "banca.it"
   }
 }

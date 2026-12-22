@@ -58,5 +58,20 @@
   },
   "once": {
     "message": "Nur jetzt"
+  },
+  "all": {
+    "message": "Alle Seiten erlauben"
+  },
+  "allHint": {
+    "message": "Die Agenten nutzen jede Seite mit deinen Anmeldungen, ohne zu fragen, außer den unten genannten."
+  },
+  "askFor": {
+    "message": "Immer fragen bei"
+  },
+  "add": {
+    "message": "Hinzufügen"
+  },
+  "askExample": {
+    "message": "bank.de"
   }
 }

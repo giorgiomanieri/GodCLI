@@ -8,6 +8,7 @@ chrome.runtime.sendMessage({ type: 'prompt', id }).then((p) => {
   $('title').textContent = t('asks', NAMES[p.owner.split(' ')[0]] || t('agent'));
   $('site').textContent = p.site;
   $('hint').textContent = t('hint');
+  $('always').hidden = p.strict;
   for (const v of ['no', 'always', 'once']) {
     $(v).textContent = t(v);
     // The window may open under the pointer: a click already on its way is not an answer.
