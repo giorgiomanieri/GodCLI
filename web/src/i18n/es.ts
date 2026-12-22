@@ -159,7 +159,7 @@ const base: BaseDict = {
   'picker.titleNew': 'Modelo y razonamiento con los que arranca la CLI',
   'picker.menuAria': 'Modelo y agente',
   'picker.running': 'La CLI ya está en marcha: el modelo y el razonamiento no cambian hasta el próximo inicio.',
-  'picker.runningEffort': 'La CLI ya está en marcha: el modelo se mantiene. El razonamiento elegido aquí vale desde el próximo mensaje.',
+  'picker.runningEffort': 'La CLI ya está en marcha: el modelo no cambia. El razonamiento elegido vale desde el próximo mensaje.',
   'picker.runningSwitch': 'La CLI está en marcha: con el modelo elegido aquí la sesión se reinicia en la misma conversación con el próximo mensaje y la vuelve a leer entera.',
   'picker.ownModel': 'Vale para esta sesión: el modelo elegido aquí arranca con el próximo mensaje.',
   'picker.runningBusy': 'La sesión está ocupada: el modelo que elijas vale desde el primer mensaje tras terminar el trabajo, incluidas las tareas en segundo plano.',
