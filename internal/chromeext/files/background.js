@@ -7,7 +7,9 @@
 
 // The manifest's version, written here too: Chrome may read a new manifest and still run the
 // worker it had stored, which only the worker's own number gives away.
-const VERSION = '1.1.1';
+const VERSION = '1.2.0';
+importScripts('proof.js');
+
 const PROMPT_MS = 50_000;
 const RETRY_MINUTES = 0.5;
 
@@ -33,20 +35,12 @@ const prompts = new Map();
 
 // --- The connection ---
 
-const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
-
-async function proof(token, side, nonce) {
-  const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey('raw', enc.encode(token), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  return hex(await crypto.subtle.sign('HMAC', key, enc.encode(side + ':' + nonce)));
-}
-
 let connecting = false;
 async function connect() {
   if (connecting || (ws && ws.readyState <= WebSocket.OPEN)) return;
   connecting = true;
   try {
-    const cfg = await (await fetch(chrome.runtime.getURL('config.json'), { cache: 'no-store' })).json();
+    const cfg = await config();
     port = cfg.port;
     open(cfg);
   } catch {
@@ -278,6 +272,7 @@ function ask(ch, owner, site, strict) {
     p.answer = async (value) => {
       if (value === 'always' && strict) value = 'once';
       if (!prompts.delete(key)) return;
+      tellPrompts();
       clearTimeout(p.timer);
       const c = channels.get(ch);
       if (value === 'once' || value === 'always') c?.once.add(site);
@@ -291,6 +286,7 @@ function ask(ch, owner, site, strict) {
   });
   p.timer = setTimeout(() => p.answer('late'), PROMPT_MS);
   prompts.set(key, p);
+  tellPrompts();
   chrome.windows.create({ url: 'approve.html?id=' + p.id, type: 'popup', width: 440, height: 300, focused: true }).then(
     (w) => {
       p.windowId = w.id;
@@ -299,6 +295,30 @@ function ask(ch, owner, site, strict) {
     () => p.answer('late'),
   );
   return p.promise;
+}
+
+/** The open requests, for the side panel to show too. */
+const openPrompts = () => [...prompts.values()].map((p) => ({ id: p.id, site: p.site, owner: p.owner, strict: p.strict }));
+const tellPrompts = () => void chrome.runtime.sendMessage({ type: 'prompts', prompts: openPrompts() }).catch(() => {});
+
+// --- The page the person asks about, from the side panel ---
+
+const READ = `(() => ({ title: document.title, url: location.href, selection: String(getSelection() || '').slice(0, 20000),
+  text: (document.body ? document.body.innerText : '').slice(0, 200000) }))()`;
+
+/** The text of a tab, read once because the person pressed for it: the agent gets no hold on the tab. */
+async function readPage(tabId) {
+  if (!siteOf((await chrome.tabs.get(tabId)).url || '')) throw new Error('empty');
+  const held = tabs.get(tabId)?.attached;
+  if (held) await held;
+  else await chrome.debugger.attach({ tabId }, '1.3');
+  try {
+    const r = await chrome.debugger.sendCommand({ tabId }, 'Runtime.evaluate', { expression: READ, returnByValue: true });
+    return { page: r.result.value };
+  } finally {
+    // An agent may have taken the tab meanwhile.
+    if (!held && !tabs.get(tabId)?.attached) await chrome.debugger.detach({ tabId }).catch(() => {});
+  }
 }
 
 // --- What happens in the browser ---
@@ -409,6 +429,10 @@ async function answerPage(m) {
       const p = [...prompts.values()].find((x) => x.id === m.id);
       return p && { site: p.site, owner: p.owner, strict: p.strict };
     }
+    case 'prompts':
+      return { prompts: openPrompts() };
+    case 'readPage':
+      return readPage(m.tabId);
     case 'answer':
       return [...prompts.values()].find((x) => x.id === m.id)?.answer(m.value);
   }

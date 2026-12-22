@@ -49,7 +49,7 @@ func (b *Bridge) Connected() bool {
 // Serve checks who is at the other end of ws and relays the sessions until it closes.
 func (b *Bridge) Serve(ctx context.Context, ws *websocket.Conn, token string) error {
 	ws.SetReadLimit(maxMessage)
-	if err := greet(ctx, ws, token); err != nil {
+	if err := Greet(ctx, ws, token); err != nil {
 		return err
 	}
 	b.mu.Lock()
@@ -117,8 +117,8 @@ func (b *Bridge) Serve(ctx context.Context, ws *websocket.Conn, token string) er
 	}
 }
 
-// greet has each side prove it knows the secret of the extension's folder.
-func greet(ctx context.Context, ws *websocket.Conn, token string) error {
+// Greet has each side of an extension's connection prove it knows the secret of its folder.
+func Greet(ctx context.Context, ws *websocket.Conn, token string) error {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	read := func(v any) error {

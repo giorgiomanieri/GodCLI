@@ -16,10 +16,13 @@ import (
 // under /api/hooks, neither the tunnel nor a phone reaches it.
 const extensionPath = "/api/hooks/extension"
 
-// fromExtension reports whether a request is the extension's connection: a web page cannot
+// panelPath takes the connections of the extension's side panel, a chat (panel.go).
+const panelPath = extensionPath + "/panel"
+
+// fromExtension reports whether a request is a connection of the extension: a web page cannot
 // give itself this origin.
 func fromExtension(r *http.Request) bool {
-	return r.Method == http.MethodGet && r.URL.Path == extensionPath && r.Header.Get("Origin") == chromeext.Origin
+	return r.Method == http.MethodGet && (r.URL.Path == extensionPath || r.URL.Path == panelPath) && r.Header.Get("Origin") == chromeext.Origin
 }
 
 type extensionStatus struct {

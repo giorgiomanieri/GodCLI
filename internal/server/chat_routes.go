@@ -166,20 +166,29 @@ func (c *chatRoutes) permissions(w http.ResponseWriter, r *http.Request) {
 }
 
 func (c *chatRoutes) answer(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Allow        bool            `json:"allow"`
-		UpdatedInput json.RawMessage `json:"updatedInput"`
-		AlwaysAllow  bool            `json:"alwaysAllow"`
-		Message      string          `json:"message"`
-	}
+	var body permissionAnswer
 	if !readJSON(w, r, &body, 1<<20) {
 		return
 	}
-	id := r.PathValue("id")
-	req, ok := c.svc.Permissions.Get(id)
-	if !ok {
+	if !answerPermission(r.Context(), c.svc, c.db, r.PathValue("id"), body) {
 		writeError(w, http.StatusNotFound, "the request is no longer open")
 		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+type permissionAnswer struct {
+	Allow        bool            `json:"allow"`
+	UpdatedInput json.RawMessage `json:"updatedInput"`
+	AlwaysAllow  bool            `json:"alwaysAllow"`
+	Message      string          `json:"message"`
+}
+
+// answerPermission gives the person's answer to an open request; false when it is no longer open.
+func answerPermission(ctx context.Context, svc *chat.Service, db *sql.DB, id string, body permissionAnswer) bool {
+	req, ok := svc.Permissions.Get(id)
+	if !ok {
+		return false
 	}
 	d := &chat.Decision{Behavior: "deny", Message: body.Message}
 	if body.Allow {
@@ -193,10 +202,10 @@ func (c *chatRoutes) answer(w http.ResponseWriter, r *http.Request) {
 	} else if d.Message == "" {
 		d.Message = "Negato dall'utente da GodCLI"
 	}
-	if _, ok := c.svc.Permissions.Answer(id, d); ok && body.Allow {
-		saveAnswered(r.Context(), c.db, req, body.UpdatedInput)
+	if _, ok := svc.Permissions.Answer(id, d); ok && body.Allow {
+		saveAnswered(ctx, db, req, body.UpdatedInput)
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	return true
 }
 
 // events is the live channel of one interface: it says which session it shows,

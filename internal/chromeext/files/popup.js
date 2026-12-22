@@ -1,4 +1,4 @@
-const VERSION = '1.1.1';
+const VERSION = '1.2.0';
 const $ = (id) => document.getElementById(id);
 const t = (k, ...a) => chrome.i18n.getMessage(k, a);
 const ask = (m) => chrome.runtime.sendMessage(m);
@@ -47,6 +47,9 @@ function rows(id, sites, type) {
   );
 }
 
+$('chat').textContent = t('openChat');
+// The window is asked for beforehand: Chrome opens the panel only right at the click.
+void chrome.windows.getCurrent().then((w) => ($('chat').onclick = () => chrome.sidePanel.open({ windowId: w.id }).then(() => window.close())));
 $('sitesTitle').textContent = t('sites');
 $('allLabel').textContent = t('all');
 $('allHint').textContent = t('allHint');

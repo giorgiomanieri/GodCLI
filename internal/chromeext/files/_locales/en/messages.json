@@ -73,5 +73,106 @@
   },
   "askExample": {
     "message": "bank.com"
+  },
+  "openChat": {
+    "message": "Open the chat"
+  },
+  "newChat": {
+    "message": "New chat"
+  },
+  "chatWith": {
+    "message": "Chat with"
+  },
+  "project": {
+    "message": "Project"
+  },
+  "agentLabel": {
+    "message": "Agent"
+  },
+  "write": {
+    "message": "Write a message"
+  },
+  "send": {
+    "message": "Send"
+  },
+  "pageAsk": {
+    "message": "Ask about this page"
+  },
+  "pageOn": {
+    "message": "With the page: $X$",
+    "placeholders": {
+      "x": {
+        "content": "$1"
+      }
+    }
+  },
+  "pageUnread": {
+    "message": "This page cannot be read. Write without attaching it."
+  },
+  "panelOff": {
+    "message": "GodCLI is not connected. Trying again."
+  },
+  "panelEmpty": {
+    "message": "Choose a session, or write to start a new one."
+  },
+  "stateWorking": {
+    "message": "$X$ is working",
+    "placeholders": {
+      "x": {
+        "content": "$1"
+      }
+    }
+  },
+  "stateWaiting": {
+    "message": "Waiting for your answer"
+  },
+  "interrupt": {
+    "message": "Interrupt"
+  },
+  "wantsTool": {
+    "message": "$X$ wants to use $Y$",
+    "placeholders": {
+      "x": {
+        "content": "$1"
+      },
+      "y": {
+        "content": "$2"
+      }
+    }
+  },
+  "allow": {
+    "message": "Allow"
+  },
+  "deny": {
+    "message": "Deny"
+  },
+  "planTitle": {
+    "message": "Do you approve this plan?"
+  },
+  "approve": {
+    "message": "Approve"
+  },
+  "asksYou": {
+    "message": "$X$ asks you",
+    "placeholders": {
+      "x": {
+        "content": "$1"
+      }
+    }
+  },
+  "other": {
+    "message": "Another answer"
+  },
+  "sendAnswer": {
+    "message": "Send the answer"
+  },
+  "answerAll": {
+    "message": "Answer every question."
+  },
+  "cancel": {
+    "message": "Cancel"
+  },
+  "trust": {
+    "message": "I trust it"
   }
 }

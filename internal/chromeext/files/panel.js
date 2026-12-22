@@ -1,0 +1,500 @@
+// The side panel: a chat with GodCLI's sessions, beside the page. It talks to GodCLI on a
+// connection of its own (internal/server/panel.go), and to the worker only for the page the
+// person asks about and for the sites the agents want to use.
+
+const $ = (id) => document.getElementById(id);
+const t = (k, ...a) => chrome.i18n.getMessage(k, a);
+const NAMES = { claude: 'Claude', codex: 'Codex', cursor: 'Cursor', opencode: 'OpenCode', ollama: 'Ollama', api: 'API' };
+const nameOf = (p) => NAMES[p] || p;
+
+let sock;
+let ready = false;
+let calls = 0;
+const waiting = new Map();
+let projects = [];
+let sessions = [];
+/** The session shown: { provider, id, cwd }; id '' is a new one. */
+let cur = { provider: 'claude', id: '', cwd: '' };
+let shown = new Map();
+/** What the person wrote and the transcript does not have yet. */
+let sending = [];
+let state = '';
+let error = '';
+let requests = [];
+let question;
+let sites = [];
+let tab;
+let withPage = false;
+
+// --- The connection ---
+
+async function connect() {
+  let cfg;
+  try {
+    cfg = await config();
+  } catch {
+    return void setTimeout(connect, 3000);
+  }
+  const s = new WebSocket('ws://127.0.0.1:' + cfg.port + '/api/hooks/extension/panel');
+  const nonce = hex(crypto.getRandomValues(new Uint8Array(16)));
+  let checked = false;
+  sock = s;
+  s.onopen = () => s.send(JSON.stringify({ hello: 1, nonce }));
+  s.onmessage = async (e) => {
+    const m = JSON.parse(e.data);
+    if (!checked) {
+      checked = true;
+      if (m.proof !== (await proof(cfg.token, 'server', nonce))) return s.close(); // not GodCLI
+      return s.send(JSON.stringify({ proof: await proof(cfg.token, 'extension', m.nonce) }));
+    }
+    if (m.ready) {
+      ready = true;
+      return void start();
+    }
+    if (m.event) return onEvent(m.event);
+    const w = waiting.get(m.id);
+    waiting.delete(m.id);
+    if (m.error) w?.no(new Error(m.error));
+    else w?.ok(m.result);
+  };
+  s.onclose = () => {
+    ready = false;
+    for (const w of waiting.values()) w.no(new Error(t('panelOff')));
+    waiting.clear();
+    drawState();
+    setTimeout(connect, 2000);
+  };
+}
+
+function call(method, params = {}) {
+  if (!ready) return Promise.reject(new Error(t('panelOff')));
+  return new Promise((ok, no) => {
+    waiting.set(++calls, { ok, no });
+    sock.send(JSON.stringify({ id: calls, method, params }));
+  });
+}
+
+async function start() {
+  await list();
+  if (!cur.id && !cur.cwd) {
+    const { panel } = await chrome.storage.local.get('panel');
+    const s = panel && sessions.find((x) => x.provider === panel.provider && x.id === panel.id);
+    if (s) cur = { provider: s.provider, id: s.id, cwd: s.cwd };
+    else if (panel?.cwd) cur = { provider: panel.provider, id: '', cwd: panel.cwd };
+  }
+  call('agents').then(drawAgents, () => {});
+  await show(cur);
+}
+
+async function list() {
+  const r = await call('list').catch(() => undefined);
+  if (!r) return;
+  ({ projects, sessions } = r);
+  drawSessions();
+}
+
+// --- The session shown ---
+
+async function show(next) {
+  cur = next;
+  shown = new Map();
+  requests = [];
+  question = undefined;
+  state = error = '';
+  void chrome.storage.local.set({ panel: cur });
+  drawSessions();
+  const mine = cur;
+  try {
+    const r = await call('open', { provider: cur.provider, sessionId: cur.id });
+    if (cur !== mine) return;
+    merge(r.messages || []);
+    state = r.state || '';
+    requests = [...(r.permissions || [])];
+  } catch (e) {
+    if (cur === mine) error = e.message;
+  }
+  draw(true);
+}
+
+const isCur = (e) => e.provider === cur.provider && e.sessionId === cur.id && cur.id !== '';
+
+function onEvent(e) {
+  switch (e.type) {
+    case 'messages':
+      if (!isCur(e)) return;
+      merge(e.messages);
+      return draw();
+    case 'activity': {
+      const s = sessions.find((x) => x.provider === e.provider && x.id === e.sessionId);
+      if (s) s.state = e.closed ? '' : e.state;
+      if (!isCur(e)) return;
+      state = e.closed ? '' : e.state;
+      if (state !== 'waiting') question = undefined;
+      drawCards();
+      return drawState();
+    }
+    case 'session_started':
+      // After /clear, or on another account, the conversation goes on under a new id.
+      if (e.previousSessionId && e.previousSessionId === cur.id && e.provider === cur.provider) void show({ ...cur, id: e.sessionId });
+      return void setTimeout(list, 1500);
+    case 'permission':
+      if (isCur(e.request)) requests.push(e.request);
+      return drawCards();
+    case 'permission_resolved':
+      requests = requests.filter((r) => r.id !== e.id);
+      return drawCards();
+    case 'attention':
+      // A session that is starting may not have its id yet: then its folder tells.
+      if (!isCur(e) && !(sending.length && e.provider === cur.provider && e.cwd === cur.cwd && !e.sessionId)) return;
+      question = e.question ? { ...e.question, reason: e.reason } : undefined;
+      if (!e.question) error = e.reason;
+      drawCards();
+      return drawState();
+  }
+}
+
+function merge(list) {
+  for (const m of list) {
+    if (!shown.has(m.id) && m.kind === 'text' && m.role === 'user' && !m.isLocalCommand) sending.shift();
+    shown.set(m.id, m);
+  }
+}
+
+async function send() {
+  const text = $('text').value.trim();
+  if (!text || $('send').disabled) return;
+  error = '';
+  const to = cur;
+  $('send').disabled = true;
+  try {
+    let page;
+    if (withPage && tab) {
+      const r = await chrome.runtime.sendMessage({ type: 'readPage', tabId: tab.id });
+      if (!r?.ok || !(r.page?.text || r.page?.selection)) throw new Error(t('pageUnread'));
+      page = r.page;
+    }
+    const mine = { text, page: page?.title || page?.url };
+    sending.push(mine);
+    $('text').value = '';
+    grow();
+    withPage = false;
+    drawPage();
+    draw(true);
+    try {
+      const r = await call('send', { provider: to.provider, sessionId: to.id, cwd: to.cwd, text, page });
+      if (cur === to && r.sessionId !== to.id) {
+        const kept = sending;
+        await show({ ...to, id: r.sessionId });
+        if (!shown.size) sending = kept;
+        draw(true);
+        setTimeout(list, 1500);
+      }
+    } catch (e) {
+      sending = sending.filter((x) => x !== mine);
+      if (!$('text').value) $('text').value = text;
+      throw e;
+    }
+  } catch (e) {
+    error = e.message;
+  } finally {
+    $('send').disabled = false;
+    draw();
+  }
+}
+
+// --- What is on screen ---
+
+function option(value, text) {
+  const o = el('option', text);
+  o.value = value;
+  return o;
+}
+
+function drawSessions() {
+  const groups = new Map();
+  for (const s of sessions) {
+    if (!groups.has(s.project)) groups.set(s.project, []);
+    groups.get(s.project).push(s);
+  }
+  const key = (s) => s.provider + ' ' + s.id;
+  const opts = [option('', t('newChat'))];
+  if (cur.id && !sessions.some((s) => key(s) === cur.provider + ' ' + cur.id)) opts.push(option(cur.provider + ' ' + cur.id, t('newChat') + ' · ' + nameOf(cur.provider)));
+  for (const [name, items] of groups) {
+    const g = document.createElement('optgroup');
+    g.label = name;
+    g.append(...items.map((s) => option(key(s), (s.state === 'waiting' ? '● ' : '') + (s.title || s.id).slice(0, 70) + ' · ' + nameOf(s.provider))));
+    opts.push(g);
+  }
+  $('session').replaceChildren(...opts);
+  $('session').value = cur.id ? cur.provider + ' ' + cur.id : '';
+  $('fresh').hidden = !!cur.id;
+  $('project').replaceChildren(...projects.map((p) => option(p.path, p.name)));
+  if (!cur.cwd && projects[0]) cur.cwd = projects[0].path;
+  $('project').value = cur.cwd;
+}
+
+function drawAgents(list) {
+  $('agent').replaceChildren(...list.map((p) => option(p, nameOf(p))));
+  if (!cur.id && !list.includes(cur.provider) && list[0]) cur.provider = list[0];
+  $('agent').value = cur.provider;
+}
+
+/** The line that says what a tool call does. */
+function summary(input) {
+  if (typeof input === 'string') {
+    try {
+      input = JSON.parse(input);
+    } catch {
+      return input;
+    }
+  }
+  for (const k of ['command', 'file_path', 'path', 'pattern', 'url', 'query', 'description', 'prompt']) {
+    if (typeof input?.[k] === 'string' && input[k].trim()) return input[k];
+  }
+  return '';
+}
+
+function row(m) {
+  if (m.kind === 'tool_use') return el('p', (m.toolName || '').replace(/^mcp__/, '') + (summary(m.toolInput) ? ' · ' + summary(m.toolInput).slice(0, 200) : ''), 'tool' + (m.toolResult?.isError ? ' bad' : ''));
+  if (m.kind !== 'text' || m.isLocalCommand || m.isLocalCommandStdout || m.isCompactSummary || !(m.content || m.files?.length)) return;
+  const d = el('div', '', 'msg ' + (m.role === 'user' ? 'user' : 'agent'));
+  if (m.role === 'user') d.append(m.content || '');
+  else d.append(markdown(m.content || ''));
+  for (const f of m.files || []) d.append(el('span', '📄 ' + (f.name || f.path), 'file'));
+  return d;
+}
+
+const drawn = new Map();
+function draw(toEnd) {
+  const log = $('log');
+  // At the bottom it stays there; scrolled up, it does not move.
+  const end = toEnd || log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  const nodes = [];
+  const seen = new Set();
+  for (const m of shown.values()) {
+    const key = JSON.stringify([m.id, m.content?.length, !!m.toolResult]);
+    seen.add(key);
+    if (!drawn.has(key)) drawn.set(key, row(m));
+    if (drawn.get(key)) nodes.push(drawn.get(key));
+  }
+  for (const k of drawn.keys()) if (!seen.has(k)) drawn.delete(k);
+  for (const s of sending) {
+    const d = el('div', s.text, 'msg user wait');
+    if (s.page) d.append(el('span', '📄 ' + s.page, 'file'));
+    nodes.push(d);
+  }
+  if (!nodes.length) nodes.push(el('p', t('panelEmpty'), 'mut'));
+  // Only what changed: a selection in the text is kept.
+  nodes.forEach((n, i) => {
+    if (log.childNodes[i] !== n) log.insertBefore(n, log.childNodes[i] || null);
+  });
+  while (log.childNodes.length > nodes.length) log.lastChild.remove();
+  if (end) log.scrollTop = log.scrollHeight;
+  drawCards();
+  drawState();
+}
+
+function drawState() {
+  $('dot').classList.toggle('on', ready);
+  const p = $('state');
+  p.replaceChildren();
+  if (!ready) return p.append(t('panelOff'));
+  if (error) return p.append(el('span', error, 'err'));
+  const busy = state === 'working' || state === 'starting' || state === 'waiting' || sending.length;
+  if (!busy) return;
+  p.append(state === 'waiting' ? t('stateWaiting') : t('stateWorking', nameOf(cur.provider)));
+  if (state === 'working' && cur.id) {
+    const b = el('button', t('interrupt'));
+    b.onclick = () => call('interrupt', { provider: cur.provider, sessionId: cur.id }).catch(fail);
+    p.append(b);
+  }
+}
+
+function fail(e) {
+  error = e.message;
+  drawState();
+}
+
+// --- What waits for the person ---
+
+let cardKey = '';
+function drawCards() {
+  const r = requests[0];
+  const key = JSON.stringify([r?.id, r ? '' : question?.id, sites.map((s) => s.id)]);
+  if (key === cardKey) return; // an answer being written is not lost
+  cardKey = key;
+  const cards = sites.map(siteCard);
+  if (r) cards.push(r.toolName === 'AskUserQuestion' ? askCard(r) : toolCard(r));
+  else if (question) cards.push(screenCard(question));
+  $('cards').replaceChildren(...cards);
+}
+
+function card(title, ...rest) {
+  const c = el('section', '', 'card');
+  c.append(el('h2', title), ...rest);
+  return c;
+}
+
+function buttons(...list) {
+  const d = el('div', '', 'row');
+  for (const [text, run, main] of list) {
+    const b = el('button', text, main ? 'main' : '');
+    b.type = 'button';
+    b.onclick = async () => {
+      for (const x of d.children) x.disabled = true;
+      try {
+        await run();
+      } catch (e) {
+        fail(e);
+      }
+      for (const x of d.children) x.disabled = false;
+    };
+    d.append(b);
+  }
+  return d;
+}
+
+function siteCard(s) {
+  const say = (value) => () => chrome.runtime.sendMessage({ type: 'answer', id: s.id, value });
+  return card(t('asks', nameOf(s.owner.split(' ')[0]) || t('agent')), el('p', s.site, 'site'), el('p', t('hint'), 'mut'),
+    buttons([t('no'), say('no')], ...(s.strict ? [] : [[t('always'), say('always')]]), [t('once'), say('once'), true]));
+}
+
+function toolCard(r) {
+  const answer = (a) => () => call('answer', { requestId: r.id, ...a });
+  if (r.toolName === 'ExitPlanMode') {
+    const plan = el('div', '', 'msg');
+    plan.append(markdown(String(r.input?.plan || '')));
+    return card(t('planTitle'), plan, buttons([t('no'), answer({ allow: false })], [t('approve'), answer({ allow: true }), true]));
+  }
+  return card(t('wantsTool', nameOf(r.provider), r.toolName), el('pre', (summary(r.input) || JSON.stringify(r.input, null, 2)).slice(0, 4000)),
+    buttons([t('deny'), answer({ allow: false })], [t('always'), answer({ allow: true, alwaysAllow: true })], [t('allow'), answer({ allow: true }), true]));
+}
+
+function askCard(r) {
+  const fields = (r.input?.questions || []).map((q, i) => {
+    const f = el('fieldset');
+    f.append(el('legend', q.question));
+    const boxes = (q.options || []).map((o) => {
+      const l = el('label');
+      const b = el('input');
+      b.type = q.multiSelect ? 'checkbox' : 'radio';
+      b.name = 'q' + i;
+      b.value = o.label;
+      const s = el('span', o.label);
+      if (o.description) s.append(el('small', o.description));
+      l.append(b, s);
+      f.append(l);
+      return b;
+    });
+    const other = el('input');
+    other.type = 'text';
+    other.placeholder = t('other');
+    other.setAttribute('aria-label', t('other'));
+    if (!q.multiSelect) {
+      other.oninput = () => other.value && boxes.forEach((b) => (b.checked = false));
+      for (const b of boxes) b.onchange = () => (other.value = '');
+    }
+    f.append(other);
+    return { f, q, answer: () => [...boxes.filter((b) => b.checked).map((b) => b.value), other.value.trim()].filter(Boolean).join(', ') };
+  });
+  return card(t('asksYou', nameOf(r.provider)), ...fields.map((x) => x.f), buttons(
+    [t('cancel'), () => call('answer', { requestId: r.id, allow: false })],
+    [t('sendAnswer'), () => {
+      if (!fields.every((x) => x.answer())) throw new Error(t('answerAll'));
+      return call('answer', { requestId: r.id, allow: true, updatedInput: { ...r.input, answers: Object.fromEntries(fields.map((x) => [x.q.question, x.answer()])) } });
+    }, true]));
+}
+
+/** A question the CLI shows on its terminal's screen. */
+function screenCard(q) {
+  const say = (a) => () => call('question', { questionId: q.id, ...a }).then(() => {
+    question = undefined;
+    drawCards();
+  });
+  if (q.kind === 'trust') return card(q.reason, el('pre', q.folder), buttons([t('no'), say({ no: true })], [t('trust'), say({ yes: true }), true]));
+  const p = q.prompt || {};
+  const c = card(p.title || q.reason);
+  if (p.lines?.length) c.append(el('pre', p.lines.join('\n')));
+  if (p.options?.length) c.append(buttons(...p.options.map((o, i) => [o.label, say({ choice: i })])));
+  if (p.input) {
+    const f = el('input');
+    f.type = 'text';
+    f.setAttribute('aria-label', p.title || q.reason);
+    c.append(f, buttons([t('sendAnswer'), () => say({ text: f.value })(), true]));
+  }
+  c.append(buttons([t('cancel'), say({ cancel: true })]));
+  return c;
+}
+
+// --- The page beside ---
+
+async function lookAtTab() {
+  const [now] = await chrome.tabs.query({ active: true, currentWindow: true });
+  // Another page: what was chosen for the one before does not hold.
+  if (now?.id !== tab?.id || now?.url !== tab?.url) withPage = false;
+  tab = now;
+  drawPage();
+}
+
+function drawPage() {
+  const web = /^https?:/.test(tab?.url || '');
+  $('page').hidden = !web;
+  $('page').setAttribute('aria-pressed', String(withPage));
+  $('page').title = tab?.title || '';
+  $('pageMark').textContent = withPage ? '✓' : '+';
+  $('pageText').textContent = withPage ? t('pageOn', tab?.title || '') : t('pageAsk');
+}
+
+function grow() {
+  const x = $('text');
+  x.style.height = 'auto';
+  x.style.height = x.scrollHeight + 2 + 'px';
+}
+
+document.documentElement.lang = chrome.i18n.getUILanguage();
+$('session').setAttribute('aria-label', t('chatWith'));
+$('project').setAttribute('aria-label', t('project'));
+$('agent').setAttribute('aria-label', t('agentLabel'));
+$('text').placeholder = t('write');
+$('text').setAttribute('aria-label', t('write'));
+$('send').textContent = t('send');
+$('session').onchange = () => {
+  const [provider, id] = $('session').value.split(' ');
+  const s = sessions.find((x) => x.provider === provider && x.id === id);
+  sending = [];
+  void show(s ? { provider, id, cwd: s.cwd } : { provider: $('agent').value || 'claude', id: '', cwd: cur.cwd });
+};
+// Not while it is in use: the open list would close under the pointer.
+setInterval(() => ready && !document.hidden && document.activeElement !== $('session') && void list(), 20_000);
+$('project').onchange = () => (cur.cwd = $('project').value);
+$('agent').onchange = () => (cur.provider = $('agent').value);
+$('page').onclick = () => {
+  withPage = !withPage;
+  drawPage();
+  $('text').focus();
+};
+$('text').oninput = grow;
+$('text').onkeydown = (e) => {
+  if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+  e.preventDefault();
+  void send();
+};
+$('form').onsubmit = (e) => {
+  e.preventDefault();
+  void send();
+};
+chrome.tabs.onActivated.addListener(() => void lookAtTab());
+chrome.tabs.onUpdated.addListener((id, change) => id === tab?.id && (change.url || change.title) && void lookAtTab());
+chrome.runtime.onMessage.addListener((m, sender) => {
+  if (sender.id !== chrome.runtime.id || m.type !== 'prompts' || !Array.isArray(m.prompts)) return;
+  sites = m.prompts;
+  drawCards();
+});
+void chrome.runtime.sendMessage({ type: 'prompts' }).then((r) => {
+  sites = r?.prompts || [];
+  drawCards();
+});
+void lookAtTab();
+drawState();
+void connect();

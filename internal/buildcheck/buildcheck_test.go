@@ -27,7 +27,13 @@ func TestDecide(t *testing.T) {
 	proj := goProject(t, "package p\n\nfunc F() int { return 1 }\n")
 	ctx := context.Background()
 	in := hookInput{SessionID: "s1", Cwd: proj}
+	if !Enabled(data) || Enabled("") {
+		t.Fatal("on by default, off without a data folder")
+	}
 	// Off: nothing runs.
+	if err := SetEnabled(data, false); err != nil {
+		t.Fatal(err)
+	}
 	if out := Decide(ctx, data, in); out != "" {
 		t.Fatalf("off: %q", out)
 	}

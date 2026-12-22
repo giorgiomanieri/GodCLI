@@ -91,6 +91,7 @@ func New(d Deps) http.Handler {
 	registerExtras(mux, a, d)
 	registerMore(mux, a, d)
 	registerBrowser(mux, a, d)
+	registerPanel(mux, d)
 	registerTaskmaster(mux, a, d)
 	registerTailscale(mux, a, d)
 	registerUsage(mux, a, d)
