@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -180,40 +181,51 @@ type panelSession struct {
 	State        string `json:"state"`
 }
 
-// list gives the projects and the sessions used last, whatever their project.
+// list gives the sessions used last: the panel's own chats, then those of the projects.
 func (p *panelRoutes) list(ctx context.Context, _ *chat.Client, _ json.RawMessage) (any, error) {
 	projects, err := p.cat.Projects(ctx)
 	if err != nil {
 		return nil, errors.New("could not read the projects")
 	}
-	folders := make([]map[string]string, 0, len(projects))
 	sessions := []panelSession{}
-	for i, pr := range projects {
-		folders = append(folders, map[string]string{"path": pr.Path, "name": pr.Name})
-		if i >= 40 {
-			continue
-		}
-		list, err := p.cat.Sessions(ctx, pr.Path, 20)
+	add := func(path, name string) {
+		list, err := p.cat.Sessions(ctx, path, 20)
 		if err != nil {
-			continue
+			return
 		}
 		for _, s := range list {
-			sessions = append(sessions, panelSession{s.Provider, s.ID, s.Title, s.Cwd, pr.Name, s.LastActivity, p.chat.State(s.Provider, s.ID)})
+			sessions = append(sessions, panelSession{s.Provider, s.ID, s.Title, s.Cwd, name, s.LastActivity, p.chat.State(s.Provider, s.ID)})
 		}
+	}
+	if p.cat.Loose != "" {
+		add(p.cat.Loose, "")
+	}
+	for i, pr := range projects {
+		if i >= 40 {
+			break
+		}
+		add(pr.Path, pr.Name)
 	}
 	sort.SliceStable(sessions, func(i, j int) bool { return sessions[i].LastActivity > sessions[j].LastActivity })
 	if len(sessions) > panelSessions {
 		sessions = sessions[:panelSessions]
 	}
-	return map[string]any{"projects": folders, "sessions": sessions}, nil
+	return map[string]any{"sessions": sessions}, nil
 }
 
+type panelAgent struct {
+	Provider     string         `json:"provider"`
+	Models       []agents.Model `json:"models"`
+	DefaultModel string         `json:"defaultModel"`
+}
+
+// listAgents gives the installed agents with the models a new chat can start with.
 func (p *panelRoutes) listAgents(ctx context.Context, _ *chat.Client, _ json.RawMessage) (any, error) {
-	out := []string{}
+	out := []panelAgent{}
 	if p.agents != nil {
 		for _, a := range p.agents.List(ctx) {
 			if a.Installed {
-				out = append(out, a.Provider)
+				out = append(out, panelAgent{a.Provider, a.Models, a.DefaultModel})
 			}
 		}
 	}
@@ -253,9 +265,10 @@ type panelPage struct {
 func (p *panelRoutes) send(ctx context.Context, _ *chat.Client, raw json.RawMessage) (any, error) {
 	var a struct {
 		panelTarget
-		Cwd  string     `json:"cwd"`
-		Text string     `json:"text"`
-		Page *panelPage `json:"page"`
+		Cwd   string     `json:"cwd"`
+		Text  string     `json:"text"`
+		Model string     `json:"model"`
+		Page  *panelPage `json:"page"`
 	}
 	if err := panelParams(raw, &a); err != nil {
 		return nil, err
@@ -263,10 +276,25 @@ func (p *panelRoutes) send(ctx context.Context, _ *chat.Client, raw json.RawMess
 	if strings.TrimSpace(a.Text) == "" {
 		return nil, errors.New("empty message")
 	}
-	if !p.known(ctx, a.Cwd) {
-		return nil, errors.New("unknown project folder")
+	if a.SessionID == "" {
+		// A new chat belongs to no project: it runs in a folder of its own.
+		if p.cat.Loose == "" {
+			return nil, errors.New("chats are not available")
+		}
+		if err := os.MkdirAll(p.cat.Loose, 0o700); err != nil {
+			return nil, errors.New("could not create the chats' folder")
+		}
+		a.Cwd = p.cat.Loose
+		if a.Model != "" && !p.hasModel(ctx, a.Provider, a.Model) {
+			return nil, errors.New("unknown model")
+		}
+	} else {
+		a.Model = "" // fixed at the start
+		if !p.known(ctx, a.Cwd) {
+			return nil, errors.New("unknown project folder")
+		}
 	}
-	req := chat.SendRequest{Provider: a.Provider, SessionID: a.SessionID, Cwd: a.Cwd, Text: a.Text}
+	req := chat.SendRequest{Provider: a.Provider, SessionID: a.SessionID, Cwd: a.Cwd, Text: a.Text, Model: a.Model}
 	if a.Page != nil {
 		path, err := p.savePage(*a.Page)
 		if err != nil {
@@ -279,13 +307,28 @@ func (p *panelRoutes) send(ctx context.Context, _ *chat.Client, raw json.RawMess
 	if err != nil {
 		return nil, err
 	}
-	return map[string]string{"provider": a.Provider, "sessionId": id}, nil
+	return map[string]string{"provider": a.Provider, "sessionId": id, "cwd": a.Cwd}, nil
+}
+
+func (p *panelRoutes) hasModel(ctx context.Context, provider, model string) bool {
+	if p.agents == nil {
+		return false
+	}
+	for _, a := range p.agents.List(ctx) {
+		if a.Provider == provider {
+			return slices.ContainsFunc(a.Models, func(m agents.Model) bool { return m.ID == model })
+		}
+	}
+	return false
 }
 
 // known reports whether a folder is one of GodCLI's projects.
 func (p *panelRoutes) known(ctx context.Context, folder string) bool {
 	if folder == "" {
 		return false
+	}
+	if folder == p.cat.Loose {
+		return true // a chat just started has no transcript yet
 	}
 	if p.cat.KnownFolder(ctx, folder) {
 		return true

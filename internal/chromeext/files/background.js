@@ -7,7 +7,7 @@
 
 // The manifest's version, written here too: Chrome may read a new manifest and still run the
 // worker it had stored, which only the worker's own number gives away.
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 importScripts('proof.js');
 
 const PROMPT_MS = 50_000;
@@ -376,7 +376,7 @@ function badge() {
   chrome.action.setBadgeText({ text: ready ? (n ? String(n) : '') : '…' });
 }
 
-// --- The popup and the consent window ---
+// --- The panel's settings and the consent window ---
 
 async function answerPage(m) {
   switch (m.type) {
@@ -449,5 +449,7 @@ chrome.alarms.create('connect', { periodInMinutes: RETRY_MINUTES });
 chrome.alarms.onAlarm.addListener(() => void connect());
 chrome.runtime.onStartup.addListener(() => void connect());
 chrome.runtime.onInstalled.addListener(() => void connect());
+// The extension's button opens the chat beside the page, and closes it.
+void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
 void connect();
 badge();

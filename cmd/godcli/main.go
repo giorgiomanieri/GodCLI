@@ -184,6 +184,7 @@ func run(serverOnly, hidden bool) error {
 	_ = authSvc.PruneExpired(context.Background())
 
 	cat := catalog.New(db, catalog.DefaultRoots())
+	cat.Loose = filepath.Join(cfg.DataDir, "chat")
 	terms := terminals.NewManager()
 	defer terms.CloseAll()
 	defer browser.StopAll()

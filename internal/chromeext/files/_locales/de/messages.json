@@ -74,20 +74,11 @@
   "askExample": {
     "message": "bank.de"
   },
-  "openChat": {
-    "message": "Chat öffnen"
-  },
   "newChat": {
     "message": "Neuer Chat"
   },
   "chatWith": {
     "message": "Chat mit"
-  },
-  "project": {
-    "message": "Projekt"
-  },
-  "agentLabel": {
-    "message": "Agent"
   },
   "write": {
     "message": "Nachricht schreiben"
@@ -174,5 +165,14 @@
   },
   "trust": {
     "message": "Ich vertraue ihm"
+  },
+  "settings": {
+    "message": "Einstellungen"
+  },
+  "chats": {
+    "message": "Chats"
+  },
+  "model": {
+    "message": "Modell"
   }
 }

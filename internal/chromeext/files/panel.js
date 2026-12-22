@@ -11,10 +11,12 @@ let sock;
 let ready = false;
 let calls = 0;
 const waiting = new Map();
-let projects = [];
+let agents = [];
 let sessions = [];
-/** The session shown: { provider, id, cwd }; id '' is a new one. */
+/** The session shown: { provider, id, cwd }; id '' is a new one, which belongs to no project. */
 let cur = { provider: 'claude', id: '', cwd: '' };
+/** What a new chat starts with: { provider, model }. */
+let pick;
 let shown = new Map();
 /** What the person wrote and the transcript does not have yet. */
 let sending = [];
@@ -76,20 +78,21 @@ function call(method, params = {}) {
 
 async function start() {
   await list();
-  if (!cur.id && !cur.cwd) {
-    const { panel } = await chrome.storage.local.get('panel');
+  if (!pick) {
+    const { panel, model } = await chrome.storage.local.get(['panel', 'model']);
+    pick = model || { provider: 'claude', model: '' };
     const s = panel && sessions.find((x) => x.provider === panel.provider && x.id === panel.id);
     if (s) cur = { provider: s.provider, id: s.id, cwd: s.cwd };
-    else if (panel?.cwd) cur = { provider: panel.provider, id: '', cwd: panel.cwd };
+    else cur = { provider: pick.provider, id: '', cwd: '' };
   }
-  call('agents').then(drawAgents, () => {});
+  call('agents').then(drawModels, () => {});
   await show(cur);
 }
 
 async function list() {
   const r = await call('list').catch(() => undefined);
   if (!r) return;
-  ({ projects, sessions } = r);
+  ({ sessions } = r);
   drawSessions();
 }
 
@@ -145,7 +148,7 @@ function onEvent(e) {
       return drawCards();
     case 'attention':
       // A session that is starting may not have its id yet: then its folder tells.
-      if (!isCur(e) && !(sending.length && e.provider === cur.provider && e.cwd === cur.cwd && !e.sessionId)) return;
+      if (!isCur(e) && !(sending.length && !cur.id && e.provider === cur.provider && !e.sessionId)) return;
       question = e.question ? { ...e.question, reason: e.reason } : undefined;
       if (!e.question) error = e.reason;
       drawCards();
@@ -181,10 +184,10 @@ async function send() {
     drawPage();
     draw(true);
     try {
-      const r = await call('send', { provider: to.provider, sessionId: to.id, cwd: to.cwd, text, page });
+      const r = await call('send', { provider: to.provider, sessionId: to.id, cwd: to.cwd, model: to.id ? '' : pick.model, text, page });
       if (cur === to && r.sessionId !== to.id) {
         const kept = sending;
-        await show({ ...to, id: r.sessionId });
+        await show({ ...to, id: r.sessionId, cwd: r.cwd });
         if (!shown.size) sending = kept;
         draw(true);
         setTimeout(list, 1500);
@@ -221,22 +224,36 @@ function drawSessions() {
   if (cur.id && !sessions.some((s) => key(s) === cur.provider + ' ' + cur.id)) opts.push(option(cur.provider + ' ' + cur.id, t('newChat') + ' · ' + nameOf(cur.provider)));
   for (const [name, items] of groups) {
     const g = document.createElement('optgroup');
-    g.label = name;
+    g.label = name || t('chats');
     g.append(...items.map((s) => option(key(s), (s.state === 'waiting' ? '● ' : '') + (s.title || s.id).slice(0, 70) + ' · ' + nameOf(s.provider))));
     opts.push(g);
   }
   $('session').replaceChildren(...opts);
   $('session').value = cur.id ? cur.provider + ' ' + cur.id : '';
   $('fresh').hidden = !!cur.id;
-  $('project').replaceChildren(...projects.map((p) => option(p.path, p.name)));
-  if (!cur.cwd && projects[0]) cur.cwd = projects[0].path;
-  $('project').value = cur.cwd;
 }
 
-function drawAgents(list) {
-  $('agent').replaceChildren(...list.map((p) => option(p, nameOf(p))));
-  if (!cur.id && !list.includes(cur.provider) && list[0]) cur.provider = list[0];
-  $('agent').value = cur.provider;
+/** The models of every installed agent, under its name; one without a list starts with its own. */
+function drawModels(list) {
+  agents = list.map((a) => ({ ...a, models: a.models?.length ? a.models : [{ id: '', label: nameOf(a.provider) }] }));
+  $('model').replaceChildren(
+    ...agents.map((a) => {
+      const g = document.createElement('optgroup');
+      g.label = nameOf(a.provider);
+      g.append(...a.models.map((m) => option(a.provider + ' ' + m.id, m.label || m.id)));
+      return g;
+    }),
+  );
+  const a = agents.find((x) => x.provider === pick.provider) || agents[0];
+  if (!a) return;
+  const m = a.models.find((x) => x.id === pick.model) || a.models.find((x) => x.id === a.defaultModel) || a.models[0];
+  choose(a.provider, m.id);
+}
+
+function choose(provider, model) {
+  pick = { provider, model };
+  $('model').value = provider + ' ' + model;
+  if (!cur.id) cur.provider = provider;
 }
 
 /** The line that says what a tool call does. */
@@ -454,8 +471,7 @@ function grow() {
 
 document.documentElement.lang = chrome.i18n.getUILanguage();
 $('session').setAttribute('aria-label', t('chatWith'));
-$('project').setAttribute('aria-label', t('project'));
-$('agent').setAttribute('aria-label', t('agentLabel'));
+$('model').setAttribute('aria-label', t('model'));
 $('text').placeholder = t('write');
 $('text').setAttribute('aria-label', t('write'));
 $('send').textContent = t('send');
@@ -463,12 +479,16 @@ $('session').onchange = () => {
   const [provider, id] = $('session').value.split(' ');
   const s = sessions.find((x) => x.provider === provider && x.id === id);
   sending = [];
-  void show(s ? { provider, id, cwd: s.cwd } : { provider: $('agent').value || 'claude', id: '', cwd: cur.cwd });
+  void show(s ? { provider, id, cwd: s.cwd } : { provider: pick?.provider || 'claude', id: '', cwd: '' });
 };
 // Not while it is in use: the open list would close under the pointer.
 setInterval(() => ready && !document.hidden && document.activeElement !== $('session') && void list(), 20_000);
-$('project').onchange = () => (cur.cwd = $('project').value);
-$('agent').onchange = () => (cur.provider = $('agent').value);
+$('model').onchange = () => {
+  const v = $('model').value;
+  const cut = v.indexOf(' ');
+  choose(v.slice(0, cut), v.slice(cut + 1));
+  void chrome.storage.local.set({ model: pick });
+};
 $('page').onclick = () => {
   withPage = !withPage;
   drawPage();
