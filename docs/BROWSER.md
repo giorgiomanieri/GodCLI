@@ -84,9 +84,10 @@ The settings (this tab for the agents, sites) are behind the button at its top r
   (`list`, `agents`, `open`, `send`, `interrupt`, `answer`, `question`), nothing else of GodCLI's API.
 - **New chats** belong to no project: they run in `~/.godcli/chat` (`Catalog.Loose`), which the projects' list leaves
   out, and start with the model chosen in the panel. The model of a chat already started does not change.
-- **The page**: read only when the person presses "Ask about this page", for that one message. It is saved as an
-  attachment marked as data, not instructions (text cut at 200,000 bytes, selection at 20,000). Reading it shows Chrome's
-  debugging bar for a moment.
+- **The page**: the active tab is read by itself with every message (`chrome.scripting`, which is why the extension asks
+  for `<all_urls>`), and sent only when it changed since the last one given to that session. It is saved as an
+  attachment marked as data, not instructions (text cut at 200,000 bytes, selection at 20,000). A page Chrome closes to
+  extensions is left out.
 - Permission requests, the agent's questions, plans, and the extension's site requests are answered there too. A
   question of the terminal that was already open when the panel connects does not show.
 - Answers are drawn as DOM nodes (`markdown.js`), never as HTML.
