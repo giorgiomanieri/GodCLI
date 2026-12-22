@@ -158,6 +158,7 @@ func run(serverOnly, hidden bool) error {
 	if err != nil {
 		return err
 	}
+	openLog(cfg.DataDir)
 	window := !serverOnly
 	if window {
 		// One GodCLI at a time: a second start brings the first one to the front.

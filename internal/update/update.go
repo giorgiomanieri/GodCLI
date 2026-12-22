@@ -369,7 +369,8 @@ func (s *Service) MarkStarted() {
 // executable goes back in place and starts again with args.
 func (s *Service) Watch(cmd *exec.Cmd, limit time.Duration, args []string) error {
 	exited := make(chan struct{})
-	go func() { _ = cmd.Wait(); close(exited) }()
+	var exit error
+	go func() { exit = cmd.Wait(); close(exited) }()
 	started := func() bool { _, err := os.Stat(s.startedFile()); return err == nil }
 	tick := time.NewTicker(250 * time.Millisecond)
 	defer tick.Stop()
@@ -386,11 +387,13 @@ wait:
 			if started() {
 				return nil
 			}
+			slog.Error("the new version closed", "exit", exit)
 			break wait
 		case <-deadline.C:
 			if started() {
 				return nil
 			}
+			slog.Error("the new version was not up in time", "limit", limit)
 			_ = cmd.Process.Kill()
 			<-exited
 			break wait
