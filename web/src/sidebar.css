@@ -43,6 +43,9 @@ body.side-resizing iframe, body.side-resizing .xterm { pointer-events: none; }
 .sess-row .dot-slot { flex: none; }
 .nest-count { flex: none; min-width: 18px; padding: 0 5px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text-3); font-size: var(--fs-xs); text-align: center; font-variant-numeric: tabular-nums; }
 .wt-badge { flex: 0 1 auto; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 5px; border-radius: var(--r-sm); border: 1px solid var(--border); color: var(--text-3); font-size: var(--fs-xs); }
+/* A nested row has less room: its title comes before the worktree's name (which its tooltip keeps). */
+.tree-session:has(.ts-kind.sub) .ts-title { flex: 1 0 45%; }
+.tree-session:has(.ts-kind.sub) .wt-badge { flex-shrink: 1; max-width: 25%; }
 .sess-row.drop-over, .tree-row.drop-over { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 .sess-row.dragged { opacity: .5; }
 

@@ -43,6 +43,10 @@ type Subagent struct {
 	LastTimestamp string `json:"lastTimestamp"`
 	// Running: its transcript does not say it ended (see agentRunning).
 	Running bool `json:"running"`
+	// Provider and SessionID name the session that does the work, when it is one of its own: a
+	// Codex the Claude session started from its shell (see outsideAgents). AgentID is its id too.
+	Provider  string `json:"provider,omitempty"`
+	SessionID string `json:"sessionId,omitempty"`
 }
 
 type agentMeta struct {
@@ -53,9 +57,11 @@ type agentMeta struct {
 // subagentState holds what was read of the agent files, so a listing costs a stat per file.
 type subagentState struct {
 	mu        sync.Mutex              // guards summaries
-	launchMu  sync.Mutex              // guards launches, held while a parent transcript is read
+	launchMu  sync.Mutex              // guards launches, outside and codex, held while a transcript is read
 	summaries map[string]agentSummary // by transcript path
 	launches  map[string]*launchScan  // by parent transcript path
+	outside   map[string]*outsideScan // by parent transcript path
+	codex     map[string]codexState   // by Codex transcript path
 }
 
 type agentSummary struct {
@@ -78,7 +84,8 @@ type launchScan struct {
 
 func (c *Catalog) subState() *subagentState {
 	c.subOnce.Do(func() {
-		c.sub = &subagentState{summaries: map[string]agentSummary{}, launches: map[string]*launchScan{}}
+		c.sub = &subagentState{summaries: map[string]agentSummary{}, launches: map[string]*launchScan{},
+			outside: map[string]*outsideScan{}, codex: map[string]codexState{}}
 	})
 	return c.sub
 }
@@ -96,18 +103,16 @@ func (c *Catalog) claudeSessionPath(ctx context.Context, sessionID string) (stri
 	return path, nil
 }
 
-// Subagents lists the agents a Claude session spawned, most recently active first.
+// Subagents lists the agents a Claude session spawned, and the Codex sessions it started from its
+// shell, most recently active first.
 func (c *Catalog) Subagents(ctx context.Context, sessionID string) ([]Subagent, error) {
 	path, err := c.claudeSessionPath(ctx, sessionID)
 	if err != nil {
 		return nil, err
 	}
 	dir := subagentsDir(path)
-	entries, err := os.ReadDir(dir)
+	entries, _ := os.ReadDir(dir) // no folder: no agents of its own
 	out := []Subagent{}
-	if err != nil {
-		return out, nil
-	}
 	st := c.subState()
 	var needLaunch bool
 	for _, e := range entries {
@@ -138,6 +143,7 @@ func (c *Catalog) Subagents(ctx context.Context, sessionID string) ([]Subagent, 
 			}
 		}
 	}
+	out = append(out, c.outsideAgents(ctx, path)...)
 	sort.SliceStable(out, func(i, j int) bool { return out[i].LastTimestamp > out[j].LastTimestamp })
 	return out, nil
 }
@@ -277,7 +283,11 @@ func (s *subagentState) launchInfo(parent string) map[string]launch {
 		ls = &launchScan{byAgent: map[string]launch{}}
 	}
 	if f, err := os.Open(parent); err == nil {
-		ls.offset = scanLaunches(f, ls.offset, ls.byAgent)
+		ls.offset = scanLines(f, ls.offset, func(line []byte) {
+			if bytes.Contains(line, agentIDKey) {
+				noteLaunch(line, ls.byAgent)
+			}
+		})
 		f.Close()
 	}
 	ls.size, ls.mtime = info.Size(), info.ModTime().UnixNano()
@@ -295,8 +305,9 @@ var agentIDKey = []byte(`"agentId"`)
 
 const maxLaunchLine = 16 << 20
 
-// scanLaunches streams complete lines from offset and returns where the last complete line ends.
-func scanLaunches(f *os.File, offset int64, into map[string]launch) int64 {
+// scanLines gives each complete line from offset to each (valid only during the call) and returns
+// where the last complete line ends.
+func scanLines(f *os.File, offset int64, each func(line []byte)) int64 {
 	if _, err := f.Seek(offset, io.SeekStart); err != nil {
 		return offset
 	}
@@ -320,8 +331,8 @@ func scanLaunches(f *os.File, offset int64, into map[string]launch) int64 {
 			return offset // a half-written last line is read again next time
 		}
 		offset += int64(raw)
-		if !tooLong && bytes.Contains(buf, agentIDKey) {
-			noteLaunch(buf, into)
+		if !tooLong {
+			each(buf)
 		}
 		buf, raw, tooLong = buf[:0], 0, false
 	}
