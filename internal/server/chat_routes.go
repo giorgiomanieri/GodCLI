@@ -50,12 +50,14 @@ func (c *chatRoutes) send(w http.ResponseWriter, r *http.Request) {
 		EffortAuto bool     `json:"effortAuto"`
 		HandoffID  string   `json:"handoffId"`
 		CodeMode   *bool    `json:"codeMode"`
+		SwitchModel bool    `json:"switchModel"`
 	}
 	if !readJSON(w, r, &body, 2<<20) {
 		return
 	}
 	id, term, err := c.svc.Send(r.Context(), chat.SendRequest{Provider: body.Provider, SessionID: body.SessionID, Cwd: body.Cwd,
-		Text: body.Text, Images: body.Images, Model: body.Model, Effort: body.Effort, EffortAuto: body.EffortAuto, HandoffID: body.HandoffID, CodeMode: body.CodeMode})
+		Text: body.Text, Images: body.Images, Model: body.Model, Effort: body.Effort, EffortAuto: body.EffortAuto, HandoffID: body.HandoffID, CodeMode: body.CodeMode,
+		SwitchModel: body.SwitchModel})
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return

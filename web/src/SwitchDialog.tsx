@@ -65,6 +65,7 @@ export function SwitchDialog(props: { tabKey: string; to: Provider; choice: Mode
         session: { provider: props.to, id: '', title: old.customTitle || old.title || '', cwd: from.cwd, model: '', firstTimestamp: '', lastActivity: '' },
         view: 'chat',
         launch: undefined,
+        pick: undefined,
         handoff: { id: res.handoffId, text: res.handoff, fromProvider: from.provider, fromSessionId: from.id },
       });
       closeDialog();

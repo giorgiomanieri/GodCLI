@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"testing"
 	"time"
 
 	"github.com/giorgiomanieri/godcli/internal/chromeext"
@@ -18,6 +19,10 @@ type personChrome struct{ exe, data string }
 
 // personChromes are the browsers that may have GodCLI's extension (a variable for the tests).
 var personChromes = func() []personChrome {
+	// A test never reaches the real browser: it would open windows on the person's screen.
+	if testing.Testing() {
+		return nil
+	}
 	var out []personChrome
 	for _, exe := range candidates() {
 		vendor := []string{"Google", "Chrome"}

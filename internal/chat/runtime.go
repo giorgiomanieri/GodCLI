@@ -149,6 +149,8 @@ type SendRequest struct {
 	Model, Effort string
 	// EffortAuto has Haiku pick a Claude prompt's effort (Effort is then only the fallback).
 	EffortAuto bool
+	// SwitchModel moves a running Claude session to Model (the person picked it).
+	SwitchModel bool
 	// HandoffID puts a prepared handoff before the text and links the sessions.
 	HandoffID string
 	// Name is the display name of a session it starts (claude --name).
@@ -231,6 +233,16 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 				l = nil
 			}
 		}
+		// Another model picked for an idle Claude session: its CLI ends and the start
+		// below resumes the conversation with --model. Typing /model would open a
+		// confirmation in the terminal and save the model as the default of new sessions.
+		if switchesModel(provider, l, r) {
+			if !s.endLocked(k, l) {
+				return "", "", errors.New("the session did not close: the model was not changed")
+			}
+			s.mu.Lock()
+			l = nil
+		}
 		if l != nil {
 			// An effort changed in the picker goes in first, as /effort.
 			sw := effortSwitch(provider, l, r.Effort)
@@ -277,6 +289,11 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 	default:
 		// Codex chooses its own id: the session is known by its terminal until its rollout appears.
 		sessionID = pendingPrefix + terminalID
+	}
+	if req.Resume != "" && req.Model == "" {
+		// Without one the CLI would start with its default: a session keeps the model it was on.
+		req.Model = s.SessionModel(ctx, provider, sessionID)
+		r.Model = req.Model
 	}
 	lr := LaunchRequest{Provider: provider, SessionID: sessionID, Resume: req.Resume != "", CodeMode: r.CodeMode, Model: r.Model}
 	if lr.Resume {
@@ -379,6 +396,25 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 	// and a paste would answer it, so the interface is told to show the terminal.
 	go s.watchClaude(term, k, r.Cwd, lr.Resume)
 	return sessionID, term.ID, nil
+}
+
+// SessionModel is the model that wrote a session's newest answer ("" when unknown).
+func (s *Service) SessionModel(ctx context.Context, provider, sessionID string) string {
+	if s.cat == nil || sessionID == "" || (provider != "claude" && provider != "codex") {
+		return ""
+	}
+	session, err := s.cat.Session(ctx, provider, sessionID)
+	if err != nil {
+		return ""
+	}
+	return session.Model
+}
+
+// switchesModel: the message asks a running session for another model, and it can be
+// closed for it now (a turn or a question is left to end first). s.mu held.
+func switchesModel(provider string, l *live, r SendRequest) bool {
+	return provider == "claude" && l != nil && r.SwitchModel && r.Model != "" &&
+		l.ready && !l.question && !l.copying && l.state != "working" && l.state != "waiting"
 }
 
 // Interrupt stops the current turn (Esc in the CLI).

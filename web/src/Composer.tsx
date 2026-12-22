@@ -59,6 +59,10 @@ export function Composer(props: {
   runningEffort?: string;
   runningModel?: string;
   onRunningEffort?: (effort: string) => void;
+  /** Set while a running session can move to another model. */
+  onRunningModel?: (model: string) => void;
+  /** Stopped, but with a model of its own to start again with. */
+  ownModel?: boolean;
   /** "/clear" alone asks to clear the context instead of being sent. */
   canClear: boolean;
   onSend: (text: string, images: Asset[], choice: ModelChoice | undefined) => Promise<boolean>;
@@ -543,7 +547,7 @@ export function Composer(props: {
             <ExtrasIcon name="ask" size={17} />
           </button>
         </Show>
-        <ModelPicker provider={props.provider} running={props.running} fixed={props.fixedModel} exists={props.exists} onOtherAgent={props.onOtherAgent} runningEffort={props.runningEffort} runningModel={props.runningModel} onRunningEffort={props.onRunningEffort} />
+        <ModelPicker provider={props.provider} running={props.running || !!props.ownModel} own={props.ownModel} fixed={props.fixedModel} exists={props.exists} onOtherAgent={props.onOtherAgent} runningEffort={props.runningEffort} runningModel={props.runningModel} onRunningEffort={props.onRunningEffort} onRunningModel={props.onRunningModel} />
         <EffortSelect
           provider={props.provider}
           sessionId={props.sessionId}

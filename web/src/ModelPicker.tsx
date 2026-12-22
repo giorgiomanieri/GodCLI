@@ -11,11 +11,11 @@ import { otherProvider, providerLabel, switchTargets, type ModelChoice, type Mod
 /**
  * The model and effort for the CLI's start, and the way to another agent: its
  * models are listed under its name. Once the CLI runs, the own models are
- * shown read-only.
+ * read-only, except for an idle Claude session, which can move to another one.
  */
 export function ModelPicker(props: {
   provider: Provider;
-  /** The CLI already runs: model and effort are fixed. */
+  /** The CLI already runs, or the conversation has a model of its own (own). */
   running: boolean;
   /** What it was started with, when known. */
   fixed?: string;
@@ -26,6 +26,8 @@ export function ModelPicker(props: {
   runningEffort?: string;
   runningModel?: string;
   onRunningEffort?: (effort: string) => void;
+  onRunningModel?: (model: string) => void;
+  own?: boolean;
 }) {
   const pop = usePopover();
   const other = () => otherProvider(props.provider);
@@ -36,7 +38,7 @@ export function ModelPicker(props: {
     pop.toggle();
   };
   const label = () => (props.running ? props.fixed || t('picker.inUse') : choiceText(props.provider, choice()));
-  const pick = (m: ModelInfo) => setModel(props.provider, m.id);
+  const pick = (m: ModelInfo) => (props.running ? props.onRunningModel?.(m.id) : setModel(props.provider, m.id));
   const pickOther = (to: Provider, m: ModelInfo) => {
     pop.close(false);
     props.onOtherAgent(to, choiceFor(to, m.id));
@@ -70,7 +72,17 @@ export function ModelPicker(props: {
         <div class="menu picker-menu" role="menu" aria-label={t('picker.menuAria')} onKeyDown={pop.onKeyDown}>
           <div class="menu-section">{providerLabel[props.provider]}</div>
           <Show when={props.running}>
-            <p class="menu-note">{liveEfforts().length ? t('picker.runningEffort') : t('picker.running')}</p>
+            <p class="menu-note">
+              {props.own
+                ? t('picker.ownModel')
+                : props.onRunningModel
+                ? t('picker.runningSwitch')
+                : props.provider === 'claude'
+                  ? t('picker.runningBusy')
+                  : liveEfforts().length
+                    ? t('picker.runningEffort')
+                    : t('picker.running')}
+            </p>
           </Show>
           <Show when={liveEfforts().length}>
             <div class="menu-efforts" role="group" aria-label={t('common.reasoning')}>
@@ -96,8 +108,8 @@ export function ModelPicker(props: {
                       role="menuitemradio"
                       data-item
                       class="menu-item"
-                      aria-checked={!props.running && choice().model === m.id}
-                      disabled={props.running}
+                      aria-checked={(props.running ? props.runningModel : choice().model) === m.id}
+                      disabled={props.running && !props.onRunningModel}
                       onClick={() => pick(m)}
                     >
                       <Icon name="check" size={14} class="menu-check" />

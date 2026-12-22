@@ -1,5 +1,7 @@
 import { createEffect, createSignal, For, Show } from 'solid-js';
 
+import { modelLabel } from '@/agents';
+
 import { CloudMark } from '@/CloudMark';
 import type { PageMeta } from '@/conversationState';
 import { folderName } from '@/format';
@@ -83,6 +85,8 @@ function ViewMenu(props: { choices: Choice[]; label: string }) {
 /** Title, agent, folder and state of the session, with the Chat | Terminale | File | Git switch. */
 export function SessionHeader(props: {
   session: Session;
+  /** The model that is answering (shownModel). */
+  model: string;
   tabKey: string;
   state: HeaderState;
   meta?: PageMeta;
@@ -160,14 +164,14 @@ export function SessionHeader(props: {
           <InlineEdit class="head-title-edit" value={liveSession(props.session).customTitle || title()} label={t('sessions.renameField')} onCommit={commit} onCancel={() => setEditing(false)} />
         </Show>
         <div class="head-meta">
-          <AgentBadge provider={props.session.provider} model={props.session.model} />
+          <AgentBadge provider={props.session.provider} model={props.model} />
           <span class="folder-chip" title={props.session.cwd}>
             <Icon name="folder" size={13} />
             {folderName(props.session.cwd)}
             <CloudMark path={props.session.cwd} />
           </span>
-          <Show when={props.session.model}>
-            <span class="head-model">{props.session.model}</span>
+          <Show when={props.model}>
+            <span class="head-model" title={props.model}>{modelLabel(props.session.provider, props.model)}</span>
           </Show>
           <Show when={props.session.id ? props.meta?.context : undefined}>{(c) => <ContextMeter context={c()} />}</Show>
           <Show when={props.session.id ? props.meta?.cache : undefined}>
