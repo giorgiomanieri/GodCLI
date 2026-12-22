@@ -206,7 +206,7 @@ export function Conversation(props: {
     updateTab(props.tabKey, { pick: model === answered ? undefined : { model } });
   };
 
-  /** On a phone the jump button shares the subagents' line, over the composer. */
+  /** On a phone the jump button shares the line of the subagents' button, over the composer. */
   const jumpInRow = () => narrow() && (props.subagentsRunning ?? 0) > 0;
   const jumpButton = () => (
     <Show when={!pinned()}>
@@ -483,23 +483,24 @@ export function Conversation(props: {
             {(_id) => <TaskProgressBar messages={c.messages()} working={working()} project={props.session.cwd} sessionId={props.session.id} />}
           </Show>
           <PermissionDock requests={c.permissions()} messages={c.messages()} active={props.active} onRespond={c.answer} />
-          <Show when={(props.subagentsRunning ?? 0) > 0}>
-            <div class="sub-running-row">
-              <Show when={jumpInRow()}>{jumpButton()}</Show>
-              <button type="button" class="sub-running" onClick={() => props.onSubagents?.()} title={t('header.subagentsTitle')}>
-                <span class="sub-running-dot" aria-hidden="true" />
-                <Icon name="bot" size={14} />
-                <span>{t('header.subagents', { count: props.subagentsRunning ?? 0 })}</span>
-              </button>
-            </div>
-          </Show>
-          {/* One line over the composer: the state at the left, the commands in the background at the
-              right, and between them the button that sends the running one there. */}
-          <Show when={statusHeld()}>
+          {/* One line over the composer: the state and the subagents at the left, the commands in the
+              background at the right, and between them the button that sends the running one there. The
+              state has a slot of one width, so the subagents' button stays where it is as the state changes. */}
+          <Show when={statusHeld() || (props.subagentsRunning ?? 0) > 0}>
             <div class="dock-status">
               <div class="dock-status-state">
-                <Show when={c.activity().state === 'working'}>
-                  <StatePill state={{ kind: 'working', tool: c.activity().tool }} />
+                <div class="dock-state-slot">
+                  <Show when={c.activity().state === 'working'}>
+                    <StatePill state={{ kind: 'working', tool: c.activity().tool }} />
+                  </Show>
+                </div>
+                <Show when={(props.subagentsRunning ?? 0) > 0}>
+                  <button type="button" class="sub-running" onClick={() => props.onSubagents?.()} title={t('header.subagentsTitle')}>
+                    <span class="sub-running-dot" aria-hidden="true" />
+                    <Icon name="bot" size={14} />
+                    <span>{t('header.subagents', { count: props.subagentsRunning ?? 0 })}</span>
+                  </button>
+                  <Show when={jumpInRow()}>{jumpButton()}</Show>
                 </Show>
               </div>
               <div class="dock-status-mid">
