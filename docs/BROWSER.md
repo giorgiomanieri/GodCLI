@@ -62,7 +62,7 @@ find each other on this computer.
   refusal for that command. Only http(s) pages, never GodCLI's own interface, and only the DevTools methods the
   tools use. "Stop the agents" in the extension, or "Cancel" on Chrome's debugging bar, ends every session.
 - **What the person sees** (`overlay.js`): a glow around the page and the agent's cursor, which reaches a point before the
-  click and goes to the field being typed in. They stay for 30 s after the agent's last action and leave with the session.
+  click and goes to the field being typed in. They are there from the moment a session takes the tab and stay for as long as it holds it, between actions too; they leave with the session.
   They are drawn in a JavaScript world of the extension's own, take no click, and are left out of the agent's
   screenshots (`clean` in `Page.captureScreenshot`, which the extension takes away) but not of the panel's pictures. With the
   system's animations off the cursor jumps instead of sliding.

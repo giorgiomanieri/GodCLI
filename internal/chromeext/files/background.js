@@ -7,13 +7,12 @@
 
 // The manifest's version, written here too: Chrome may read a new manifest and still run the
 // worker it had stored, which only the worker's own number gives away.
-const VERSION = '1.4.0';
+const VERSION = '1.4.1';
 importScripts('proof.js', 'overlay.js');
 
 const PROMPT_MS = 50_000;
 const RETRY_MINUTES = 0.5;
-// How long after the agent's last action the page still shows it at work, and the lease of what it shows.
-const AT_WORK_MS = 30_000;
+// The lease of what a page shows of the agent (overlay.js): the worker renews it.
 const LEASE_MS = 5000;
 
 // What internal/browser uses, and nothing else.
@@ -31,7 +30,7 @@ let ready = false;
 let port = 0;
 /** ch → { owner, windowId, once: Set<host>, denied: Set<host> } */
 const channels = new Map();
-/** tabId → { ch, shared, attached: Promise | undefined, used, at, world (see show) } ; ch '' is a tab given and not taken yet. */
+/** tabId → { ch, shared, attached: Promise | undefined, at, world (see show) } ; ch '' is a tab given and not taken yet. */
 const tabs = new Map();
 /** ch + host → { id, host, owner, promise, answer } */
 const prompts = new Map();
@@ -192,6 +191,9 @@ function attach(tabId) {
   t.attached ??= chrome.debugger.attach({ tabId }, '1.3').then(
     // A tab behind another one would leave a click unanswered for seconds.
     () => chrome.debugger.sendCommand({ tabId }, 'Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {}),
+  ).then(
+    // The person sees at once which window the agent has taken.
+    () => void setTimeout(() => show(tabId, {})),
   ).catch((e) => {
     t.attached = undefined;
     throw e;
@@ -208,10 +210,8 @@ async function page(c, ch, tabId, method, params) {
   }
   if (method === 'Page.navigate') await consent(c, ch, params.url);
   else if (!FREE_METHODS.has(method)) await consent(c, ch, (await chrome.tabs.get(tabId)).url || 'about:blank');
-  // GodCLI's panel takes pictures all the time, with the cursor in them: only the agent's own count as work.
   const { clean, ...rest } = params;
   const picture = method === 'Page.captureScreenshot';
-  if (!FREE_METHODS.has(method) && method !== 'Page.getLayoutMetrics' && (!picture || clean)) tabs.get(tabId).used = Date.now();
   await before(tabId, method, params);
   own(ch, tabId);
   if (method.startsWith('Input.')) tabs.get(tabId).acted = Date.now();
@@ -258,7 +258,8 @@ function show(tabId, a) {
   return Promise.race([draw().catch(() => false), sleep(800).then(() => false)]);
 }
 
-const atWork = (t) => t?.ch && t.attached && Date.now() - (t.used || 0) < AT_WORK_MS;
+// For as long as a session holds the tab, between one action and the next too: while the agent thinks, it is still at work.
+const atWork = (t) => t?.ch && t.attached;
 
 setInterval(() => {
   for (const [id, t] of tabs) if (atWork(t)) void show(id, {});
