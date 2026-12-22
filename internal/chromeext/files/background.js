@@ -7,11 +7,14 @@
 
 // The manifest's version, written here too: Chrome may read a new manifest and still run the
 // worker it had stored, which only the worker's own number gives away.
-const VERSION = '1.3.0';
-importScripts('proof.js');
+const VERSION = '1.4.0';
+importScripts('proof.js', 'overlay.js');
 
 const PROMPT_MS = 50_000;
 const RETRY_MINUTES = 0.5;
+// How long after the agent's last action the page still shows it at work, and the lease of what it shows.
+const AT_WORK_MS = 30_000;
+const LEASE_MS = 5000;
 
 // What internal/browser uses, and nothing else.
 const PAGE_METHODS = new Set([
@@ -28,7 +31,7 @@ let ready = false;
 let port = 0;
 /** ch → { owner, windowId, once: Set<host>, denied: Set<host> } */
 const channels = new Map();
-/** tabId → { ch, shared, attached: Promise | undefined } ; ch '' is a tab given and not taken yet. */
+/** tabId → { ch, shared, attached: Promise | undefined, used, at, world (see show) } ; ch '' is a tab given and not taken yet. */
 const tabs = new Map();
 /** ch + host → { id, host, owner, promise, answer } */
 const prompts = new Map();
@@ -114,7 +117,9 @@ function endChannel(ch, tell) {
 function release(tabId) {
   const t = tabs.get(tabId);
   tabs.delete(tabId);
-  if (t?.attached) chrome.debugger.detach({ tabId }).catch(() => {});
+  if (!t?.attached) return;
+  if (t.world) void overlay(tabId, t.world, { off: true }).catch(() => {});
+  chrome.debugger.detach({ tabId }).catch(() => {});
 }
 
 // --- The commands ---
@@ -203,10 +208,61 @@ async function page(c, ch, tabId, method, params) {
   }
   if (method === 'Page.navigate') await consent(c, ch, params.url);
   else if (!FREE_METHODS.has(method)) await consent(c, ch, (await chrome.tabs.get(tabId)).url || 'about:blank');
-  const t = own(ch, tabId) && tabs.get(tabId);
-  if (method.startsWith('Input.')) t.acted = Date.now();
-  return chrome.debugger.sendCommand({ tabId }, method, params);
+  // GodCLI's panel takes pictures all the time, with the cursor in them: only the agent's own count as work.
+  const { clean, ...rest } = params;
+  const picture = method === 'Page.captureScreenshot';
+  if (!FREE_METHODS.has(method) && method !== 'Page.getLayoutMetrics' && (!picture || clean)) tabs.get(tabId).used = Date.now();
+  await before(tabId, method, params);
+  own(ch, tabId);
+  if (method.startsWith('Input.')) tabs.get(tabId).acted = Date.now();
+  try {
+    return await chrome.debugger.sendCommand({ tabId }, method, rest);
+  } finally {
+    if (picture && clean) void show(tabId, { hide: false });
+    // A script may have put the focus in a field.
+    if (method === 'Runtime.evaluate') void show(tabId, { follow: true });
+  }
 }
+
+// --- What the person sees of the agent (overlay.js) ---
+
+/** Shows what a command is about to do; the cursor gets there before the click does. */
+async function before(tabId, method, params) {
+  let moved = false;
+  if (method === 'Page.captureScreenshot' && params.clean) await show(tabId, { hide: true });
+  else if (method === 'Input.dispatchMouseEvent' && params.type !== 'mouseReleased') {
+    const at = { x: params.x, y: params.y };
+    tabs.get(tabId).at = at;
+    moved = await show(tabId, { ...at, press: params.type === 'mousePressed' });
+  } else if (method === 'Input.insertText' || (method === 'Input.dispatchKeyEvent' && params.type !== 'keyUp')) moved = await show(tabId, { follow: true });
+  if (moved) await sleep(MOVE_MS);
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const overlay = (tabId, contextId, a) => chrome.debugger.sendCommand({ tabId }, 'Runtime.evaluate', {
+  contextId, returnByValue: true, awaitPromise: true, expression: '(' + agentOverlay + ')(' + JSON.stringify({ lease: LEASE_MS, move: MOVE_MS, ...a }) + ')',
+});
+
+/** Draws on the page. It never fails nor holds up the agent: a page that cannot be drawn on is used all the same. */
+function show(tabId, a) {
+  const t = tabs.get(tabId);
+  if (!t?.attached) return false;
+  const draw = async () => {
+    const { frameTree } = await chrome.debugger.sendCommand({ tabId }, 'Page.getFrameTree');
+    // The same world for the same name, a new one after the page changed.
+    const w = await chrome.debugger.sendCommand({ tabId }, 'Page.createIsolatedWorld', { frameId: frameTree.frame.id, worldName: 'godcli' });
+    t.world = w.executionContextId;
+    return (await overlay(tabId, t.world, { at: t.at, ...a })).result?.value === true;
+  };
+  return Promise.race([draw().catch(() => false), sleep(800).then(() => false)]);
+}
+
+const atWork = (t) => t?.ch && t.attached && Date.now() - (t.used || 0) < AT_WORK_MS;
+
+setInterval(() => {
+  for (const [id, t] of tabs) if (atWork(t)) void show(id, {});
+}, 2000);
 
 // --- Consent, site by site ---
 
@@ -326,6 +382,7 @@ async function readPage(tabId) {
 chrome.debugger.onEvent.addListener((source, method, params) => {
   const t = tabs.get(source.tabId);
   if (t?.ch && !source.sessionId && EVENTS.has(method)) emit(t.ch, method, params, String(source.tabId));
+  if (method === 'Page.loadEventFired' && !source.sessionId && atWork(t)) void show(source.tabId, {});
 });
 
 chrome.debugger.onDetach.addListener((source, reason) => {

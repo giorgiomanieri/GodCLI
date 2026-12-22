@@ -61,6 +61,11 @@ find each other on this computer.
   every other choice and cannot be allowed for good. No answer in 50 s is a
   refusal for that command. Only http(s) pages, never GodCLI's own interface, and only the DevTools methods the
   tools use. "Stop the agents" in the extension, or "Cancel" on Chrome's debugging bar, ends every session.
+- **What the person sees** (`overlay.js`): a glow around the page and the agent's cursor, which reaches a point before the
+  click and goes to the field being typed in. They stay for 30 s after the agent's last action and leave with the session.
+  They are drawn in a JavaScript world of the extension's own, take no click, and are left out of the agent's
+  screenshots (`clean` in `Page.captureScreenshot`, which the extension takes away) but not of the panel's pictures. With the
+  system's animations off the cursor jumps instead of sliding.
 - Chrome closed: `browser_create_session` opens it (`internal/browser/person.go`) on the profile that has the extension,
   found by its entry in the profile's settings, and waits for the connection. Chrome already open gets 35 s to connect
   first. The person's Chrome is never closed by GodCLI.
@@ -147,6 +152,7 @@ into MCP content (the image first). Its instructions tell the agent that page co
 | `browser_press_key` | `sessionId`, `key` | e.g. `Enter`, `Tab`, `Control+A`, `Shift+Tab`, `F5` |
 | `browser_select_option` | `sessionId`, `ref`/`selector`, `values` | options by value or label |
 | `browser_upload_file` | `sessionId`, `paths`, `ref`/`selector`? | 1–10 absolute paths of regular files of 25 MB at most, links followed, no network shares, nothing inside GodCLI's data folder (400 `UPLOAD_REFUSED`) |
+| `browser_evaluate` | `sessionId`, `script` | runs JavaScript in the page, as the body of an async function, once; `{ result, url, note? }`. 30 s (504 `TIMEOUT`), 100 000 characters of result. 400 `SCRIPT_FAILED` / `PAGE_CHANGED`. In the person's Chrome it needs the site's consent like every other command |
 | `browser_wait_for` | `sessionId`, `text`?, `url`?, `timeoutMs`? | 5 s by default, 30 s at most (408 `WAIT_TIMEOUT`) |
 | `browser_tabs` | `sessionId`, `action`? (list/new/select/close), `index`?, `url`? | a tab a page opens becomes the shown one |
 | `browser_close_session` | `sessionId` | closes it |

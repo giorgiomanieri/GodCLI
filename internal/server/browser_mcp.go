@@ -38,6 +38,7 @@ func (b *browserRoutes) tools() map[string]browserTool {
 		"browser_select_option":   b.toolSelect,
 		"browser_upload_file":     b.toolUpload,
 		"browser_wait_for":        b.toolWait,
+		"browser_evaluate":        b.toolEvaluate,
 		"browser_tabs":            b.toolTabs,
 		"browser_close_session":   b.toolClose,
 	}
@@ -409,6 +410,28 @@ func (b *browserRoutes) toolWait(ctx context.Context, _ string, args json.RawMes
 		return mcpbrowser.Reply{}, err
 	}
 	return textReply(info)
+}
+
+func (b *browserRoutes) toolEvaluate(ctx context.Context, _ string, args json.RawMessage) (mcpbrowser.Reply, error) {
+	var a struct {
+		SessionID string `json:"sessionId"`
+		Script    string `json:"script"`
+	}
+	if err := argsErr(decodeArgs(args, &a)); err != nil {
+		return mcpbrowser.Reply{}, err
+	}
+	if a.Script == "" || tooLong(a.Script, browserMaxText) {
+		return mcpbrowser.Reply{}, invalid("script is required (100 000 characters at most)")
+	}
+	s, err := b.get(a.SessionID)
+	if err != nil {
+		return mcpbrowser.Reply{}, err
+	}
+	out, err := s.Evaluate(ctx, a.Script)
+	if err != nil {
+		return mcpbrowser.Reply{}, err
+	}
+	return textReply(out)
 }
 
 func (b *browserRoutes) toolTabs(ctx context.Context, _ string, args json.RawMessage) (mcpbrowser.Reply, error) {

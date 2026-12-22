@@ -409,6 +409,75 @@ func (s *Session) settle(ctx context.Context, sid string) {
 	}
 }
 
+// MaxResult bounds what Evaluate gives back, in characters.
+const MaxResult = 100_000
+
+// Evaluated is what a script returned: any JSON value.
+type Evaluated struct {
+	Result json.RawMessage `json:"result,omitempty"`
+	URL    string          `json:"url"`
+	Note   string          `json:"note,omitempty"`
+}
+
+// Evaluate runs an agent's script on the page, as the body of an async function, and gives back what it returns.
+// It runs once, whatever happens: it may have changed something.
+func (s *Session) Evaluate(ctx context.Context, script string) (Evaluated, error) {
+	var out Evaluated
+	err := s.do(ctx, func(sid string) error {
+		ctx, cancel := context.WithTimeout(ctx, MaxWait)
+		defer cancel()
+		var r struct {
+			Result struct {
+				Value *struct {
+					Text string
+					Size int
+				} `json:"value"`
+			} `json:"result"`
+			ExceptionDetails *struct {
+				Text      string `json:"text"`
+				Exception *struct {
+					Description string          `json:"description"`
+					Value       json.RawMessage `json:"value"`
+				} `json:"exception"`
+			} `json:"exceptionDetails"`
+		}
+		expr := "(async () => {\nconst v = await (async () => {\n" + script + "\n})();\n" +
+			"const t = JSON.stringify(v) ?? '';\nreturn { Text: t.slice(0, " + itoa(MaxResult) + "), Size: t.length };\n})()"
+		err := s.p.conn.call(ctx, sid, "Runtime.evaluate", map[string]any{"expression": expr, "returnByValue": true, "awaitPromise": true, "timeout": MaxWait.Milliseconds()}, &r)
+		if err != nil {
+			if ctx.Err() != nil {
+				return errf(http.StatusGatewayTimeout, "TIMEOUT", "the script did not end in "+MaxWait.String()+": what it started may still be going on, so check before running it again")
+			}
+			if m := err.Error(); strings.Contains(m, "context") || strings.Contains(m, "navigated") || strings.Contains(m, "collected") {
+				return errf(http.StatusBadRequest, "PAGE_CHANGED", "the page changed while the script ran, so its result is lost: check what it did before running it again")
+			}
+			return err
+		}
+		if d := r.ExceptionDetails; d != nil {
+			msg := d.Text
+			if d.Exception != nil && d.Exception.Description != "" {
+				msg = d.Exception.Description
+			} else if d.Exception != nil && len(d.Exception.Value) > 0 {
+				msg += " " + string(d.Exception.Value)
+			}
+			return errf(http.StatusBadRequest, "SCRIPT_FAILED", clip(msg, 1000))
+		}
+		out.URL = s.pageInfo(ctx).URL
+		switch v := r.Result.Value; {
+		case v == nil || v.Size == 0:
+			out.Note = "the script returned nothing: use return to get a value"
+		case v.Size > len([]rune(v.Text)) && !json.Valid([]byte(v.Text)):
+			// Cut: no longer JSON, so it goes as text.
+			out.Result = json.RawMessage(jsonText(v.Text))
+			out.Note = "cut: the result is " + itoa(v.Size) + " characters of JSON and only the first " + itoa(MaxResult) + " are here, as text. Return less, or a part at a time"
+		default:
+			out.Result = json.RawMessage(v.Text)
+		}
+		return nil
+	})
+	return out, err
+}
+
 // CheckURL accepts only http and https addresses, without user name or password.
 func CheckURL(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
@@ -528,17 +597,23 @@ func (s *Session) Screenshot(ctx context.Context) (Frame, error) {
 	var f Frame
 	err := s.do(ctx, func(sid string) error {
 		var err error
-		f, err = s.capture(ctx, sid)
+		f, err = s.capture(ctx, sid, true)
 		return err
 	})
 	return f, err
 }
 
-func (s *Session) capture(ctx context.Context, sid string) (Frame, error) {
+// capture takes the picture. In the person's Chrome the extension draws the agent's cursor on
+// the page: clean asks it for a picture without.
+func (s *Session) capture(ctx context.Context, sid string, clean bool) (Frame, error) {
+	params := map[string]any{"format": "jpeg", "quality": 70}
+	if clean && s.Chrome {
+		params["clean"] = true
+	}
 	var shot struct {
 		Data string `json:"data"`
 	}
-	if err := s.p.conn.call(ctx, sid, "Page.captureScreenshot", map[string]any{"format": "jpeg", "quality": 70}, &shot); err != nil {
+	if err := s.p.conn.call(ctx, sid, "Page.captureScreenshot", params, &shot); err != nil {
 		return Frame{}, err
 	}
 	var m struct {
@@ -570,7 +645,7 @@ func (s *Session) Frame(ctx context.Context) (Frame, error) {
 		if err != nil {
 			return Frame{}, wrap(err)
 		}
-		f, err := s.capture(ctx, sid)
+		f, err := s.capture(ctx, sid, false)
 		return f, wrap(err)
 	}
 	s.st.Lock()

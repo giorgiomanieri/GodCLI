@@ -88,7 +88,7 @@ func TestProtocol(t *testing.T) {
 		t.Fatalf("initialize: %v", init)
 	}
 	tools := res[1]["result"].(map[string]any)["tools"].([]any)
-	if len(tools) != 14 {
+	if len(tools) != 15 {
 		t.Fatalf("%d tools", len(tools))
 	}
 	if res[2]["error"] == nil {
