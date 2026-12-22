@@ -1,5 +1,6 @@
 import { createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js';
 
+import { isSpoken, KEEP_LAST } from '@/chatWindow';
 import { api, ApiError } from '@/api';
 import { unwatch, useEvent, useReconnect, watch } from '@/events';
 import { errorText } from '@/format';
@@ -11,6 +12,9 @@ import { codeModeForNewSession, setCodeModeForNewSession } from '@/agentcfg';
 import { editFor, editSent, type EditResult } from '@/messageEdit';
 
 const PAGE = 50;
+/** Steps of the work fill the pages: how many larger ones are read, at most, to reach the messages. */
+const FILL_PAGE = 200;
+const FILL_PAGES = 10;
 
 /** What the newest page says about the session: context fill and prompt cache, with when it arrived (to correct the clock by serverNow). */
 export type PageMeta = { context?: ContextInfo; cache?: CacheInfo; serverNow?: number; at: number };
@@ -130,6 +134,16 @@ export function useConversation(session: () => Session, active: () => boolean, t
   };
   onCleanup(() => clearTimeout(metaTimer));
 
+  /** Reads older pages until the chat has its KEEP_LAST messages, or none are left. */
+  const fill = async (sessionId: string) => {
+    for (let i = 0; i < FILL_PAGES && hasMore() && messages().filter(isSpoken).length < KEEP_LAST; i++) {
+      const page = await loadPage(sessionId, messages().length, FILL_PAGE);
+      if (id() !== sessionId) return;
+      receive(page.messages, 'prepend');
+      setHasMore(page.hasMore);
+    }
+  };
+
   /** The newest page and the open permission requests, merged with what is already shown. */
   const refresh = async (sessionId: string) => {
     setLoading(true);
@@ -154,6 +168,7 @@ export function useConversation(session: () => Session, active: () => boolean, t
         readMeta(page);
       }
       setPermissions(open ?? []);
+      if (page) await fill(sessionId);
     } catch (e) {
       setError(errorText(e));
     } finally {
