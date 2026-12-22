@@ -28,6 +28,8 @@ export function ModelPicker(props: {
   onRunningEffort?: (effort: string) => void;
   onRunningModel?: (model: string) => void;
   own?: boolean;
+  /** The running session is busy: a pick applies once it is idle. */
+  later?: boolean;
 }) {
   const pop = usePopover();
   const other = () => otherProvider(props.provider);
@@ -69,17 +71,15 @@ export function ModelPicker(props: {
         <Icon name="chevron" size={12} class="picker-chev" />
       </button>
       <Show when={pop.open()}>
-        <div class="menu picker-menu" role="menu" aria-label={t('picker.menuAria')} onKeyDown={pop.onKeyDown}>
+        <div class="menu picker-menu model-menu" role="menu" aria-label={t('picker.menuAria')} onKeyDown={pop.onKeyDown}>
           <div class="menu-section">{providerLabel[props.provider]}</div>
           <Show when={props.running}>
             <p class="menu-note">
               {props.own
                 ? t('picker.ownModel')
                 : props.onRunningModel
-                ? t('picker.runningSwitch')
-                : props.provider === 'claude'
-                  ? t('picker.runningBusy')
-                  : liveEfforts().length
+                ? t(props.later ? 'picker.runningBusy' : 'picker.runningSwitch')
+                : liveEfforts().length
                     ? t('picker.runningEffort')
                     : t('picker.running')}
             </p>
@@ -112,7 +112,6 @@ export function ModelPicker(props: {
                       disabled={props.running && !props.onRunningModel}
                       onClick={() => pick(m)}
                     >
-                      <Icon name="check" size={14} class="menu-check" />
                       <ModelMark provider={props.provider} model={m.id} />
                       <span class="grow">{m.label || m.id}</span>
                       <Show when={m.id === agent().defaultModel}>

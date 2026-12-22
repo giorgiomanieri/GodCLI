@@ -13,18 +13,7 @@ import (
 // folder holds its transcript, a new one in the active account; Claude with
 // the session's Code Mode.
 func (s *Service) Launch(ctx context.Context, r chat.LaunchRequest) chat.Launch {
-	var acc Account
-	if r.Resume {
-		path := r.Transcript
-		if _, err := os.Stat(path); path == "" || err != nil {
-			if found := s.findTranscript(r.Provider, r.SessionID); found != "" {
-				path = found
-			}
-		}
-		acc = s.ProfileOf(r.Provider, path)
-	} else {
-		acc = s.Active(ctx, r.Provider)
-	}
+	acc := s.launchAccount(ctx, r)
 	s.keepGlobalInstructions(acc)
 	out := chat.Launch{Env: EnvFor(acc)}
 	if r.Provider == "codex" {
@@ -37,6 +26,24 @@ func (s *Service) Launch(ctx context.Context, r chat.LaunchRequest) chat.Launch 
 	}
 	out.SettingsEnv = map[string]string{CodeModeEnv: v}
 	return out
+}
+
+// AccountEnv is the environment of the account a start would use, without starting anything.
+func (s *Service) AccountEnv(ctx context.Context, r chat.LaunchRequest) []string {
+	return EnvFor(s.launchAccount(ctx, r))
+}
+
+func (s *Service) launchAccount(ctx context.Context, r chat.LaunchRequest) Account {
+	if !r.Resume {
+		return s.Active(ctx, r.Provider)
+	}
+	path := r.Transcript
+	if _, err := os.Stat(path); path == "" || err != nil {
+		if found := s.findTranscript(r.Provider, r.SessionID); found != "" {
+			path = found
+		}
+	}
+	return s.ProfileOf(r.Provider, path)
 }
 
 // ExtraRoots are the transcript folders of GodCLI's profiles, for the catalog.

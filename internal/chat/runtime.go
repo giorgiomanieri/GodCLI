@@ -194,7 +194,7 @@ func (s *Service) Send(ctx context.Context, r SendRequest) (string, string, erro
 
 	var auto, why string
 	if r.EffortAuto && r.Provider == "claude" && tp == nil {
-		if auto, why = s.rateEffort(ctx, sanitize(r.Text)); auto != "" {
+		if auto, why = s.rateEffort(ctx, sanitize(r.Text), s.raterAccount(ctx, r)); auto != "" {
 			r.Effort = auto
 		} else if r.SessionID != "" {
 			r.Effort = "" // an approval or a failed rating keeps the level in use
@@ -207,7 +207,8 @@ func (s *Service) Send(ctx context.Context, r SendRequest) (string, string, erro
 	} else {
 		id, term, err = s.deliver(ctx, r, text)
 	}
-	if err == nil && auto != "" {
+	if err == nil && (auto != "" || why != "") {
+		// An empty effort with a why is a rating that failed: the interface says so.
 		s.Bus.Broadcast(Event{"type": "effort", "provider": r.Provider, "sessionId": id, "effort": auto, "why": why})
 	}
 	if err == nil && ho != nil {

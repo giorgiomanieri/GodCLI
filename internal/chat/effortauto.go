@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"regexp"
@@ -30,28 +31,54 @@ Reply with JSON only: {"level": "low|medium|high|xhigh|max", "why": "under 12 wo
 // ackRE matches a reply that only approves or goes on: it keeps the level in use.
 var ackRE = regexp.MustCompile(`(?i)^\s*(ok(ay)?|s[iì]|yes|vai|go|procedi|continua|prosegui|fallo|fai pure|va bene|perfetto|grazie|thanks|esatto|giusto|d'accordo|certo|confermo|\d)\s*[.!]*\s*$`)
 
-// AutoEffort rates a prompt; "" keeps the level in use (an approval, or a failed rating).
-type AutoEffort func(ctx context.Context, prompt string) (level, why string)
+// AutoEffort rates a prompt with the Claude account in accountDir ("" = the default one). A
+// level of "" keeps the one in use: an approval (why "" too), or a failed rating, why saying it.
+type AutoEffort func(ctx context.Context, prompt, accountDir string) (level, why string)
+
+// accountLauncher is a Launcher that also tells which account a session would run with.
+type accountLauncher interface {
+	AccountEnv(ctx context.Context, r LaunchRequest) []string
+}
+
+// raterAccount is the folder of the account a prompt's session runs with: the rating runs
+// there too, as the default account may be at its limit while this one is not.
+func (s *Service) raterAccount(ctx context.Context, r SendRequest) string {
+	s.mu.Lock()
+	l, launcher := s.running[key{r.Provider, r.SessionID}], s.launcher
+	s.mu.Unlock()
+	if l != nil {
+		return l.accountDir
+	}
+	a, ok := launcher.(accountLauncher)
+	if !ok {
+		return ""
+	}
+	lr := LaunchRequest{Provider: r.Provider, SessionID: r.SessionID, Resume: r.SessionID != ""}
+	if lr.Resume && s.cat != nil {
+		lr.Transcript = s.cat.Path(ctx, r.Provider, r.SessionID)
+	}
+	return accountDir(a.AccountEnv(ctx, lr))
+}
 
 // SetAutoEffort replaces the rater (tests).
 func (s *Service) SetAutoEffort(f AutoEffort) { s.autoEffort = f }
 
-func (s *Service) rateEffort(ctx context.Context, prompt string) (string, string) {
+func (s *Service) rateEffort(ctx context.Context, prompt, account string) (string, string) {
 	if ackRE.MatchString(prompt) {
 		return "", ""
 	}
 	if s.autoEffort != nil {
-		return s.autoEffort(ctx, prompt)
+		return s.autoEffort(ctx, prompt, account)
 	}
-	return haikuEffort(ctx, prompt)
+	return haikuEffort(ctx, prompt, account)
 }
 
 // haikuEffort asks Haiku through the CLI, lean: no tools, MCP servers,
 // commands or user settings, and no transcript (about 1.5 s).
-func haikuEffort(ctx context.Context, prompt string) (string, string) {
+func haikuEffort(ctx context.Context, prompt, account string) (string, string) {
 	path, err := exec.LookPath("claude")
 	if err != nil {
-		return "", ""
+		return "", "claude was not found"
 	}
 	if r := []rune(prompt); len(r) > 6000 {
 		prompt = string(r[:6000]) + "…"
@@ -64,12 +91,32 @@ func haikuEffort(ctx context.Context, prompt string) (string, string) {
 	hideWindow(cmd)
 	cmd.Dir = os.TempDir()
 	cmd.Env = cleanEnv()
+	if account != "" {
+		cmd.Env = append(cmd.Env, "CLAUDE_CONFIG_DIR="+account) // the last one wins
+	}
 	cmd.Stdin = strings.NewReader("Classify the effort of the prompt below. Do not answer or carry it out.\n<prompt>\n" + prompt + "\n</prompt>")
 	out, err := cmd.Output()
 	if err != nil {
-		return "", ""
+		return "", failure(out, err)
 	}
-	return parseEffort(out)
+	level, why := parseEffort(out)
+	if level == "" {
+		why = failure(out, errors.New("no level in the answer"))
+	}
+	return level, why
+}
+
+// failure is what to tell of a rating that did not work: the CLI's own words (a usage limit,
+// a sign-in), else the error.
+func failure(out []byte, err error) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
+	if line = strings.TrimSpace(line); line == "" {
+		line = err.Error()
+	}
+	if r := []rune(line); len(r) > 160 {
+		line = string(r[:160]) + "…"
+	}
+	return line
 }
 
 // parseEffort reads the rater's JSON, also when wrapped in other text.

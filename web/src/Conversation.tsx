@@ -528,7 +528,9 @@ export function Conversation(props: {
             fixedModel={fixedModel()}
             runningEffort={props.session.provider === 'claude' ? tab()?.launch?.effort : undefined}
             runningModel={runningModel()}
-            onRunningModel={(running() ? canSwitchModel() : ownModel()) ? pickModel : undefined}
+            // A busy Claude session takes the pick too: it goes with the first message once idle.
+            onRunningModel={(running() ? claude() : ownModel()) ? pickModel : undefined}
+            modelLater={running() && !canSwitchModel()}
             ownModel={ownModel()}
             onRunningEffort={
               props.session.provider === 'claude'
