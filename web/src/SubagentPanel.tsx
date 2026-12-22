@@ -77,7 +77,7 @@ export function SubagentPanel(props: {
                 </ul>
               </Show>
               <Show when={props.finished.length}>
-                <details class="subagent-done">
+                <details class="subagent-done" open={!props.list.length}>
                   <summary>{t('sub.finished', { count: props.finished.length })}</summary>
                   <ul class="subagent-list">
                     <For each={props.finished}>{(a) => item(a, false)}</For>

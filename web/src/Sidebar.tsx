@@ -24,6 +24,7 @@ import { AgentBadge } from '@/AgentBadge';
 import { providerLabel, type Project, type SearchHit, type Session } from '@/types';
 import { activeTab } from '@/tabs';
 import { Kbd, ProviderDot } from '@/ui';
+import { useEvent } from '@/events';
 import { hasSubagentAtWork, watchSubagents } from '@/subagentBusy';
 import { loadRowIcons, pickRowIcon, projectIconKey, rowIcon, sessionIconKey } from '@/rowIcons';
 import { RowIconPickerHost } from '@/RowIconPicker';
@@ -577,6 +578,7 @@ function HitRow(props: { hit: SearchHit }) {
 /** Where to work: the primary action, a filter, and projects with their sessions. */
 export function Sidebar() {
   onMount(() => onCleanup(watchSubagents()));
+  useEvent('catalog_changed', refreshCatalog);
   onMount(() => void loadRowIcons());
   const [query, setQuery] = createSignal('');
   createEffect(() => query().trim() && void loadMany(30));

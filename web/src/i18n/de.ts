@@ -270,6 +270,7 @@ const base: BaseDict = {
   'header.showSidebarTitle': 'Projekte und Sitzungen (Strg+B)',
   'header.subagents': 'Subagenten ({count})',
   'header.subagentsTitle': 'Subagenten im Seitenpanel anzeigen',
+  'header.subagentsDone': 'Fertige Subagenten ({count})',
   'header.viewAria': 'Ansicht der Sitzung',
   'header.chatTitle': 'Chat (Strg+`)',
   'header.terminal': 'Terminal',

@@ -269,6 +269,7 @@ const base = {
   'header.showSidebarTitle': 'Progetti e sessioni (Ctrl+B)',
   'header.subagents': 'Sottoagenti ({count})',
   'header.subagentsTitle': 'Mostra i sottoagenti nel pannello laterale',
+  'header.subagentsDone': 'Sottoagenti finiti ({count})',
   'header.viewAria': 'Vista della sessione',
   'header.chatTitle': 'Chat (Ctrl+`)',
   'header.terminal': 'Terminale',

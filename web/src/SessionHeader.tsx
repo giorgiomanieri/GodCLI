@@ -94,6 +94,8 @@ export function SessionHeader(props: {
   pane: Pane;
   onPane: (p: Pane) => void;
   subagents: number;
+  /** Finished sessions it started, which the lists leave out: this is the way to them. */
+  subagentsDone: number;
   panelOpen: boolean;
   onSubagents: () => void;
   /** The project's work queue: how many items wait for the person, whether its panel is open, and its toggle (none without a project). */
@@ -171,10 +173,10 @@ export function SessionHeader(props: {
           <Show when={props.session.id ? props.meta?.cache : undefined}>
             {(c) => <CacheTimer cache={c()} serverNow={props.meta?.serverNow} receivedAt={props.meta?.at ?? Date.now()} active={props.active} />}
           </Show>
-          <Show when={props.subagents > 0}>
+          <Show when={props.subagents > 0 || props.subagentsDone > 0}>
             <button type="button" class="head-link" aria-pressed={props.panelOpen} onClick={() => props.onSubagents()} title={t('header.subagentsTitle')}>
               <Icon name="bot" size={13} />
-              {t('header.subagents', { count: props.subagents })}
+              {props.subagents > 0 ? t('header.subagents', { count: props.subagents }) : t('header.subagentsDone', { count: props.subagentsDone })}
             </button>
           </Show>
           <Show when={props.onCoda}>

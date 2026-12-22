@@ -26,6 +26,8 @@ export type ServerEvent =
   | { type: 'open_session'; provider: Provider; sessionId: string }
   /** The queued or scheduled messages of a session changed. */
   | { type: 'extras'; topic: 'queue' | 'scheduled'; provider: Provider; sessionId: string; late?: boolean; sent?: boolean; error?: string }
+  /** Sessions left the lists or came back to them. */
+  | { type: 'catalog_changed' }
   /** The work queue of a project (<project>/.godcli/coda) changed. */
   | { type: 'coda'; project: string }
   /** A turn ended: its plan (<project>/.godcli/turno) is gone; left are the steps it did not finish. */
@@ -36,7 +38,7 @@ export type ServerEvent =
 export type EventType = ServerEvent['type'];
 export type EventOf<T extends EventType> = Extract<ServerEvent, { type: T }>;
 
-const KNOWN: ReadonlySet<string> = new Set<EventType>(['messages', 'permission', 'permission_resolved', 'activity', 'session_started', 'attention', 'open_session', 'extras', 'coda', 'effort', 'turn_plan']);
+const KNOWN: ReadonlySet<string> = new Set<EventType>(['messages', 'permission', 'permission_resolved', 'activity', 'session_started', 'attention', 'open_session', 'extras', 'coda', 'effort', 'turn_plan', 'catalog_changed']);
 
 function parse(data: unknown): ServerEvent | undefined {
   if (typeof data !== 'string') return undefined;
