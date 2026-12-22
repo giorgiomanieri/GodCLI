@@ -25,7 +25,7 @@ import { ChatViewLazyRow } from '@/ChatViewRow';
 import { ChatViewCitations, ChatViewTodoBody, ChatViewWorkflow, todoSummary } from '@/ChatViewTools';
 import { isSessionTool, SessionLaunchCard } from '@/sessionLaunch';
 import { AnsweredQuestionCard, readQuestions } from '@/AnsweredQuestion';
-import { mentionedMedia } from '@/mentionedFiles';
+import { attachedFiles, mentionedMedia } from '@/mentionedFiles';
 import type { AnsweredQuestion } from '@/types';
 
 /** Where the messages belong: the folder for short paths, the session for its subagents. */
@@ -236,8 +236,13 @@ function MessageView(props: { message: Message; ctx: ListContext; files?: string
   const m = () => props.message;
   const [sheet, setSheet] = createSignal(false);
   const press = useLongPress(() => setSheet(true));
-  /** The cards under an answer: the files its turn wrote, and the media and PDFs it names. */
+  const answer = createMemo(() => attachedFiles(m().content ?? '', props.ctx.cwd));
+  /**
+   * The cards under an answer: Claude attaches the files it chooses. The other agents are not told how,
+   * so theirs stay the files the turn wrote and the media and PDFs the answer names.
+   */
   const cards = createMemo(() => {
+    if (m().kind === 'text' && m().role !== 'user' && m().provider === 'claude') return answer().paths;
     if (m().kind !== 'text' || m().role === 'user') return props.files ?? [];
     return [...(props.files ?? []), ...mentionedMedia(m().content ?? '', props.ctx.cwd)];
   });
@@ -277,11 +282,11 @@ function MessageView(props: { message: Message; ctx: ListContext; files?: string
       <Match when={m().kind === 'text'}>
         <div class="msg-block assistant with-agent" {...press}>
           <AgentBadge provider={m().provider} model={m().model} />
-          <MessageMarkdown class={'msg assistant markdown' + (m().isError ? ' error' : '')} text={m().content ?? ''} cwd={props.ctx.cwd} />
+          <MessageMarkdown class={'msg assistant markdown' + (m().isError ? ' error' : '')} text={m().provider === 'claude' ? answer().text : (m().content ?? '')} cwd={props.ctx.cwd} />
           <ChatViewCitations message={m()} />
           <MessageImages images={m().images} />
           <Show when={cards().length}>
-            <OutputFiles paths={cards()} cwd={props.ctx.cwd} />
+            <OutputFiles paths={cards()} cwd={props.ctx.cwd} attached={m().provider === 'claude'} />
           </Show>
           <Show when={props.left?.length}>
             <details class="turn-left">
@@ -292,7 +297,7 @@ function MessageView(props: { message: Message; ctx: ListContext; files?: string
             </details>
           </Show>
           <MessageActions message={m()} place={place} sheet={sheet} setSheet={setSheet}>
-            <SpeakButton id={m().id} text={m().content ?? ''} />
+            <SpeakButton id={m().id} text={m().provider === 'claude' ? answer().text : (m().content ?? '')} />
             <UsageLine usage={m().responseUsage} />
           </MessageActions>
         </div>

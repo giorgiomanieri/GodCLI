@@ -19,6 +19,22 @@ function pieces(text: string): string[] {
   return out.filter(Boolean);
 }
 
+/** The block a Claude answer attaches files with (internal/server/question_images_routes.go). */
+const ATTACH = /(^|\n)```allegati[^\S\n]*\n([\s\S]*?)(\n```[^\S\n]*(?=\n|$)|$)/g;
+
+/** An answer without its attachment blocks, and the files they name. A block still streaming is hidden too. */
+export function attachedFiles(text: string, cwd: string): { text: string; paths: string[] } {
+  const paths: string[] = [];
+  const rest = text.replace(ATTACH, (_all, before: string, body: string) => {
+    for (const line of body.split('\n')) {
+      const p = line.trim().replace(/^[-*]\s+/, '').replace(/^[`"]|[`"]$/g, '');
+      if (p) paths.push(ABS.test(p) ? p : fullPath(p, cwd));
+    }
+    return before;
+  });
+  return { text: rest.trimEnd(), paths: paths.filter(Boolean) };
+}
+
 /**
  * The full paths the media files an answer names may be at: as written when absolute, else in each
  * folder the same answer names (as `D:\\x\\tromba4` above "`Piede.png`"), then in the session's folder.
