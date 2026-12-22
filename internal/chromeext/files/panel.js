@@ -25,8 +25,8 @@ let error = '';
 let requests = [];
 let question;
 let sites = [];
-let tab;
-let withPage = false;
+/** The page last given, and to which session: the same one is not sent again. */
+let given = { id: '', page: '' };
 
 // --- The connection ---
 
@@ -170,21 +170,17 @@ async function send() {
   const to = cur;
   $('send').disabled = true;
   try {
-    let page;
-    if (withPage && tab) {
-      const r = await chrome.runtime.sendMessage({ type: 'readPage', tabId: tab.id });
-      if (!r?.ok || !(r.page?.text || r.page?.selection)) throw new Error(t('pageUnread'));
-      page = r.page;
-    }
+    let page = await readPage();
+    const seen = page ? JSON.stringify(page) : '';
+    if (page && to.id && given.id === to.id && given.page === seen) page = undefined;
     const mine = { text, page: page?.title || page?.url };
     sending.push(mine);
     $('text').value = '';
     grow();
-    withPage = false;
-    drawPage();
     draw(true);
     try {
       const r = await call('send', { provider: to.provider, sessionId: to.id, cwd: to.cwd, model: to.id ? '' : pick.model, text, page });
+      if (page) given = { id: r.sessionId, page: seen };
       if (cur === to && r.sessionId !== to.id) {
         const kept = sending;
         await show({ ...to, id: r.sessionId, cwd: r.cwd });
@@ -446,21 +442,20 @@ function screenCard(q) {
 
 // --- The page beside ---
 
-async function lookAtTab() {
+/** The page of the tab beside, as text; nothing where there is none or Chrome keeps it closed. */
+async function readPage() {
   const [now] = await chrome.tabs.query({ active: true, currentWindow: true });
-  // Another page: what was chosen for the one before does not hold.
-  if (now?.id !== tab?.id || now?.url !== tab?.url) withPage = false;
-  tab = now;
-  drawPage();
-}
-
-function drawPage() {
-  const web = /^https?:/.test(tab?.url || '');
-  $('page').hidden = !web;
-  $('page').setAttribute('aria-pressed', String(withPage));
-  $('page').title = tab?.title || '';
-  $('pageMark').textContent = withPage ? '✓' : '+';
-  $('pageText').textContent = withPage ? t('pageOn', tab?.title || '') : t('pageAsk');
+  if (!/^https?:/.test(now?.url || '')) return;
+  try {
+    const [r] = await chrome.scripting.executeScript({
+      target: { tabId: now.id },
+      func: () => ({ title: document.title, url: location.href, selection: String(getSelection() || '').slice(0, 20000), text: (document.body ? document.body.innerText : '').slice(0, 200000) }),
+    });
+    const page = r?.result;
+    if (page?.text?.trim() || page?.selection?.trim()) return page;
+  } catch {
+    // A page Chrome closes to extensions (its store): the message goes without it.
+  }
 }
 
 function grow() {
@@ -489,11 +484,6 @@ $('model').onchange = () => {
   choose(v.slice(0, cut), v.slice(cut + 1));
   void chrome.storage.local.set({ model: pick });
 };
-$('page').onclick = () => {
-  withPage = !withPage;
-  drawPage();
-  $('text').focus();
-};
 $('text').oninput = grow;
 $('text').onkeydown = (e) => {
   if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
@@ -504,8 +494,6 @@ $('form').onsubmit = (e) => {
   e.preventDefault();
   void send();
 };
-chrome.tabs.onActivated.addListener(() => void lookAtTab());
-chrome.tabs.onUpdated.addListener((id, change) => id === tab?.id && (change.url || change.title) && void lookAtTab());
 chrome.runtime.onMessage.addListener((m, sender) => {
   if (sender.id !== chrome.runtime.id || m.type !== 'prompts' || !Array.isArray(m.prompts)) return;
   sites = m.prompts;
@@ -515,6 +503,5 @@ void chrome.runtime.sendMessage({ type: 'prompts' }).then((r) => {
   sites = r?.prompts || [];
   drawCards();
 });
-void lookAtTab();
 drawState();
 void connect();

@@ -86,20 +86,6 @@
   "send": {
     "message": "Enviar"
   },
-  "pageAsk": {
-    "message": "Preguntar sobre esta página"
-  },
-  "pageOn": {
-    "message": "Con la página: $X$",
-    "placeholders": {
-      "x": {
-        "content": "$1"
-      }
-    }
-  },
-  "pageUnread": {
-    "message": "No puedo leer esta página. Escribe sin adjuntarla."
-  },
   "panelOff": {
     "message": "GodCLI no está conectado. Lo reintento."
   },

@@ -7,7 +7,7 @@
 
 // The manifest's version, written here too: Chrome may read a new manifest and still run the
 // worker it had stored, which only the worker's own number gives away.
-const VERSION = '1.4.1';
+const VERSION = '1.5.0';
 importScripts('proof.js', 'overlay.js');
 
 const PROMPT_MS = 50_000;
@@ -358,26 +358,6 @@ function ask(ch, owner, site, strict) {
 const openPrompts = () => [...prompts.values()].map((p) => ({ id: p.id, site: p.site, owner: p.owner, strict: p.strict }));
 const tellPrompts = () => void chrome.runtime.sendMessage({ type: 'prompts', prompts: openPrompts() }).catch(() => {});
 
-// --- The page the person asks about, from the side panel ---
-
-const READ = `(() => ({ title: document.title, url: location.href, selection: String(getSelection() || '').slice(0, 20000),
-  text: (document.body ? document.body.innerText : '').slice(0, 200000) }))()`;
-
-/** The text of a tab, read once because the person pressed for it: the agent gets no hold on the tab. */
-async function readPage(tabId) {
-  if (!siteOf((await chrome.tabs.get(tabId)).url || '')) throw new Error('empty');
-  const held = tabs.get(tabId)?.attached;
-  if (held) await held;
-  else await chrome.debugger.attach({ tabId }, '1.3');
-  try {
-    const r = await chrome.debugger.sendCommand({ tabId }, 'Runtime.evaluate', { expression: READ, returnByValue: true });
-    return { page: r.result.value };
-  } finally {
-    // An agent may have taken the tab meanwhile.
-    if (!held && !tabs.get(tabId)?.attached) await chrome.debugger.detach({ tabId }).catch(() => {});
-  }
-}
-
 // --- What happens in the browser ---
 
 chrome.debugger.onEvent.addListener((source, method, params) => {
@@ -489,8 +469,6 @@ async function answerPage(m) {
     }
     case 'prompts':
       return { prompts: openPrompts() };
-    case 'readPage':
-      return readPage(m.tabId);
     case 'answer':
       return [...prompts.values()].find((x) => x.id === m.id)?.answer(m.value);
   }
