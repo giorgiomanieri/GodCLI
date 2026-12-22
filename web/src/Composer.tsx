@@ -61,6 +61,7 @@ export function Composer(props: {
   onRunningEffort?: (effort: string) => void;
   /** Set while a running session can move to another model. */
   onRunningModel?: (model: string) => void;
+  modelLater?: boolean;
   /** Stopped, but with a model of its own to start again with. */
   ownModel?: boolean;
   /** "/clear" alone asks to clear the context instead of being sent. */
@@ -547,7 +548,7 @@ export function Composer(props: {
             <ExtrasIcon name="ask" size={17} />
           </button>
         </Show>
-        <ModelPicker provider={props.provider} running={props.running || !!props.ownModel} own={props.ownModel} fixed={props.fixedModel} exists={props.exists} onOtherAgent={props.onOtherAgent} runningEffort={props.runningEffort} runningModel={props.runningModel} onRunningEffort={props.onRunningEffort} onRunningModel={props.onRunningModel} />
+        <ModelPicker provider={props.provider} running={props.running || !!props.ownModel} own={props.ownModel} fixed={props.fixedModel} exists={props.exists} onOtherAgent={props.onOtherAgent} runningEffort={props.runningEffort} runningModel={props.runningModel} onRunningEffort={props.onRunningEffort} onRunningModel={props.onRunningModel} later={props.modelLater} />
         <EffortSelect
           provider={props.provider}
           sessionId={props.sessionId}
@@ -621,7 +622,8 @@ function EffortSelect(props: {
   const canAuto = () => props.provider === 'claude' && (!props.running || live());
   const value = () => (canAuto() && autoEffort(props.provider) ? 'auto' : live() ? (props.runningEffort ?? '') : modelChoice(props.provider).effort);
   const lastPick = () => autoPicked(props.sessionId);
-  const autoText = () => 'Auto' + (lastPick() ? ' · ' + effortLabel(lastPick()!.effort) : '');
+  // No level with a why: the last rating failed, and the session keeps the effort it had.
+  const autoText = () => 'Auto' + (lastPick() ? ' · ' + (lastPick()!.effort ? effortLabel(lastPick()!.effort) : t('composer.autoFailed')) : '');
   const pick = (e: string) => {
     if (e === 'auto') return setAutoEffort(props.provider, true);
     setAutoEffort(props.provider, false);

@@ -23,16 +23,21 @@ func TestParseEffort(t *testing.T) {
 func TestRateEffortSkipsApprovals(t *testing.T) {
 	s := New(Config{Terminals: terminals.NewManager()})
 	calls := 0
-	s.SetAutoEffort(func(context.Context, string) (string, string) { calls++; return "high", "x" })
+	s.SetAutoEffort(func(_ context.Context, _, _ string) (string, string) { calls++; return "high", "x" })
+	// The rating runs with the account of the session, not the default one.
+	s.running = map[key]*live{{"claude", "s1"}: {accountDir: "acc"}}
+	if dir := s.raterAccount(context.Background(), SendRequest{Provider: "claude", SessionID: "s1"}); dir != "acc" {
+		t.Errorf("account = %q, want the running session's", dir)
+	}
 	for _, p := range []string{"ok", "Sì!", "vai", "va bene.", "2", "procedi"} {
-		if lvl, _ := s.rateEffort(context.Background(), p); lvl != "" {
+		if lvl, _ := s.rateEffort(context.Background(), p, ""); lvl != "" {
 			t.Errorf("%q rated %q", p, lvl)
 		}
 	}
 	if calls != 0 {
 		t.Fatalf("rater called %d times for approvals", calls)
 	}
-	if lvl, _ := s.rateEffort(context.Background(), "ok, ora correggi il bug del login"); lvl != "high" || calls != 1 {
+	if lvl, _ := s.rateEffort(context.Background(), "ok, ora correggi il bug del login", "acc"); lvl != "high" || calls != 1 {
 		t.Fatalf("real prompt: %q, %d calls", lvl, calls)
 	}
 }
