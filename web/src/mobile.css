@@ -158,9 +158,9 @@
   .chat .card-actions .btn { flex-basis: 10rem; }
   .chat .card-details summary { width: 100%; }
 
-  /* Keep the jump target outside the reading area. */
   .dock { display: flex; flex-direction: column; padding: 0 0 4px; max-height: 100%; }
-  .chat .jump { position: static; transform: none; flex: none; align-self: center; }
+  /* The jump target floats over the end of the chat: a row of its own would be a band hiding the text. */
+  .chat .jump { top: -52px; z-index: 2; }
   .chat .dock-status-state .pill { max-width: 100%; font-size: 14px; }
   .chat .dock-status:not(:has(.chattools-strip)) { grid-template-columns: 1fr auto auto; }
   .chat .chattools-strip { padding-inline: 6px; overflow-x: auto; }
