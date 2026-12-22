@@ -39,6 +39,14 @@ const QuestionImagesPrompt = "# Questions about images\n" +
 	"Do this in every question about an image, including further questions about the same one. " +
 	"When an option stands for one image, put that image's path at the end of the option's description instead."
 
+// FileCardsPrompt leaves to Claude which files get a card under its answer (web/src/mentionedFiles.ts).
+const FileCardsPrompt = "# File cards\n" +
+	"The app shows no card for a file on its own: you decide. When the person should open, see or download a file " +
+	"(a deliverable, a picture or video you produced, a document they asked for), end your answer with a fenced block " +
+	"whose language is allegati, one full path per line:\n" +
+	"```allegati\nC:\\folder\\report.pdf\n```\n" +
+	"The app hides the block and shows the cards. Do not attach files the person has no use for, such as code, logs, notes or temporary files.\n"
+
 // sessionPrompt is what each Claude start adds to its system prompt: the
 // work-queue rules of its project (when it has them), then the image rule.
 func sessionPrompt(cwd, sessionID, name string) string {
@@ -50,7 +58,7 @@ func sessionPrompt(cwd, sessionID, name string) string {
 		parts = append(parts, rules)
 	}
 	if sessionID != "" {
-		parts = append(parts, OpenSessionsPrompt)
+		parts = append(parts, OpenSessionsPrompt, FileCardsPrompt)
 	}
 	return strings.Join(append(parts, QuestionImagesPrompt), "\n\n")
 }

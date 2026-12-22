@@ -92,9 +92,10 @@ function OutputCard(props: { entry: FsEntry; cwd: string }) {
  * one (PDF in the annotator, picture in the viewer, anything else in its Windows program;
  * from a phone it downloads). Files deleted since are left out; at most MAX_CARDS show.
  */
-export function OutputFiles(props: { paths: string[]; cwd: string; mentioned?: boolean }) {
+export function OutputFiles(props: { paths: string[]; cwd: string; attached?: boolean }) {
   const [entries] = createResource(
-    () => props.paths.filter(isDeliverable).join('\n'),
+    // What the agent attached shows whatever its type.
+    () => (props.attached ? props.paths : props.paths.filter(isDeliverable)).join('\n'),
     async (key) => {
       const list = await Promise.all(key.split('\n').filter(Boolean).map((p) => statPath(p)));
       // One card per file, even when it was both written and named, or found by two ways.
