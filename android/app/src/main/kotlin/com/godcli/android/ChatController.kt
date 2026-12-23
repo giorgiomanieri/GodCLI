@@ -562,7 +562,13 @@ class ChatController(
         val isUser = message.role == "user"
         val box = context.column()
         box.layoutParams = params().apply { topMargin = context.dp(12) }
-        if (isUser) box.gravity = Gravity.END
+        if (isUser) {
+            box.gravity = Gravity.END
+        } else {
+            // Each answer in its own frame: two in a row must not read as one.
+            box.background = context.box(R.color.surface, 16f, R.color.border)
+            box.pad(12, 10)
+        }
         val time = context.label(messageTime(message.timestamp, Instant.now(), ZoneId.systemDefault(), Locale.getDefault()), 12f, R.color.text_muted)
         time.visibility = if (message.id in timesShown) View.VISIBLE else View.GONE
         time.layoutParams = params(WRAP).apply {
