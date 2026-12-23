@@ -73,6 +73,8 @@ class ChatController(
     private val sender = Executors.newSingleThreadExecutor()
     /** Whether the newest message is in view, to keep it there as things load. */
     private var stick = true
+    /** Told whether the end of the chat is out of sight: the button to reach it shows then. */
+    var onAway: (Boolean) -> Unit = {}
 
     private val timesShown = HashSet<String>()
     private val drafts = HashMap<String, QuestionDraft>()
@@ -83,8 +85,15 @@ class ChatController(
     private val asked = HashSet<String>()
 
     init {
-        scroll.setOnScrollChangeListener { _, _, _, _, _ -> stick = atBottom() }
-        val follow = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (stick) scrollToBottom() }
+        scroll.setOnScrollChangeListener { _, _, _, _, _ ->
+            stick = atBottom()
+            onAway(!stick)
+        }
+        val follow = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (stick) scrollToBottom()
+            // The chat can grow, or be changed, without a scroll: look again once it is laid out.
+            scroll.post { onAway(!atBottom()) }
+        }
         scroll.addOnLayoutChangeListener(follow)
         column.addOnLayoutChangeListener(follow)
     }
