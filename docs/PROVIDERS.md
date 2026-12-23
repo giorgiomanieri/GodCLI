@@ -124,7 +124,7 @@ Tools:
 - `list_projects {}` → `{ "projects": Project[] }` (not archived).
 - `list_sessions { project?, includeArchived?, limit? }` → `{ "sessions": Session[], "total": n }`,
   newest first. `limit` defaults to 100 and is capped at 200.
-- `open_session { provider, sessionId?, project?, message }` → `{ provider, sessionId, new, wasOpen }`.
+- `open_session { provider, sessionId?, project?, message }` → `{ provider, sessionId, new, wasOpen }`; for a session that is working or waiting → `{ provider, sessionId, queued: true }`, delivered when its turn ends.
   - It resumes the session in its own folder. Without `sessionId` it starts a session in
     `project`, which must be a known or added project.
   - The text is prefixed "[Message from another GodCLI session (p id), not typed by the user]".

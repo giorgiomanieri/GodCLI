@@ -60,9 +60,9 @@ func newExtras(db *sql.DB, sender extras.Sender, transcripts extras.Transcripts,
 }
 
 // registerExtras registers the routes of the extras block (scheduled and queued messages, side questions, voice, work queue, API keys).
-func registerExtras(mux *http.ServeMux, a *authRoutes, d Deps) {
+func registerExtras(mux *http.ServeMux, a *authRoutes, d Deps) *extrasServices {
 	if d.DB == nil {
-		return
+		return nil
 	}
 	var sender extras.Sender
 	var transcripts extras.Transcripts
@@ -83,6 +83,7 @@ func registerExtras(mux *http.ServeMux, a *authRoutes, d Deps) {
 		}
 	}
 	registerExtrasWith(mux, a, ex)
+	return ex
 }
 
 // followBus feeds a reader the chat's events until ctx ends, connecting again

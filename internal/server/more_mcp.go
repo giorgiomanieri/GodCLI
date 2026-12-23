@@ -22,6 +22,7 @@ import (
 	"github.com/giorgiomanieri/godcli/internal/agentcfg"
 	"github.com/giorgiomanieri/godcli/internal/catalog"
 	"github.com/giorgiomanieri/godcli/internal/chat"
+	"github.com/giorgiomanieri/godcli/internal/extras"
 	"github.com/giorgiomanieri/godcli/internal/hookcli"
 )
 
@@ -48,6 +49,9 @@ const (
 // startingNote explains a "starting" answer to the agent that called.
 const startingNote = "The agent is still starting: the message is delivered once it is ready, and the session shows up in list_sessions once it has an id. " +
 	"If it waits for an answer in its terminal, the user sees it in GodCLI. Do not send the message again."
+
+// queuedNote explains a "queued" answer to the agent that called.
+const queuedNote = "The session is busy: the message waits in its queue and is delivered when its turn ends. Do not send it again."
 
 // validModel accepts a model name: letters, digits and . _ - [ ] (as the terminals do).
 func validModel(s string) bool {
@@ -78,6 +82,8 @@ type mcpRoutes struct {
 	acfg *agentcfg.Service
 	// termDir is the folder a GodCLI terminal runs in ("" when unknown).
 	termDir func(terminalID string) string
+	// queue holds a message for a session until its turn ends (nil: a busy session is refused).
+	queue func(ctx context.Context, provider, sessionID, text string) error
 }
 
 // registerSessionsMCP registers POST /api/hooks/mcp/{tool}.
@@ -93,6 +99,17 @@ func registerSessionsMCP(mux *http.ServeMux, _ *authRoutes, d Deps) {
 				return ""
 			}
 			return t.Dir
+		}
+	}
+	if ex := d.extras; ex != nil && ex.messages != nil && d.Chat != nil && d.Ctx != nil {
+		m.queue = func(ctx context.Context, provider, sessionID, text string) error {
+			var user int64
+			if err := d.DB.QueryRowContext(ctx, "SELECT id FROM users ORDER BY id LIMIT 1").Scan(&user); err != nil {
+				return err
+			}
+			k := extras.Key{Provider: provider, Session: sessionID}
+			_, err := ex.messages.Enqueue(ctx, user, k, text, nil)
+			return err
 		}
 	}
 	m.register(mux)
@@ -418,7 +435,8 @@ func (m *mcpRoutes) openSession(ctx context.Context, c mcpCaller, args json.RawM
 			return nil, mcpErr(http.StatusConflict, "SESSION_IS_CALLER", "this is the session you run in")
 		}
 		state = m.chat.State(a.Provider, a.SessionID)
-		if busyState(state) {
+		// A turn under way takes the message later; without a queue, or before the session has started, it is refused.
+		if busyState(state) && (m.queue == nil || state == "starting") {
 			return nil, mcpErr(http.StatusConflict, "SESSION_BUSY", "the session is "+state+": try again when it is idle")
 		}
 		cwd, archived, ok := m.sessionInfo(ctx, a.Provider, a.SessionID)
@@ -451,6 +469,12 @@ func (m *mcpRoutes) openSession(ctx context.Context, c mcpCaller, args json.RawM
 		from += " (" + c.provider + " " + c.sessionID + ")"
 	}
 	req.Text = "[Message from " + from + ", not typed by the user]\n" + msg
+	if busyState(state) {
+		if err := m.queue(ctx, a.Provider, a.SessionID, req.Text); err != nil {
+			return nil, mcpErr(http.StatusConflict, "SESSION_QUEUE", "the message could not be queued: "+err.Error())
+		}
+		return map[string]any{"provider": a.Provider, "sessionId": a.SessionID, "queued": true, "note": queuedNote}, nil
+	}
 	// A new session started by a session of GodCLI is filed under it, as create_nested_session does,
 	// so the sidebar shows where it came from; past the nesting limits it starts on its own.
 	depth, nest := 0, false
