@@ -77,9 +77,6 @@
   "newChat": {
     "message": "New chat"
   },
-  "chatWith": {
-    "message": "Chat with"
-  },
   "write": {
     "message": "Write a message"
   },
@@ -154,9 +151,6 @@
   },
   "settings": {
     "message": "Settings"
-  },
-  "chats": {
-    "message": "Chats"
   },
   "model": {
     "message": "Model"

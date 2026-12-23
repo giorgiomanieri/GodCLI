@@ -21,6 +21,11 @@ type Bridge struct {
 	mu    sync.Mutex
 	ws    *websocket.Conn
 	chans map[string]*bridgeChannel
+
+	// OnWindows is told the windows open in Chrome, OnGone that the extension left. Both are
+	// set before the server starts.
+	OnWindows func(open []int)
+	OnGone    func()
 }
 
 // ErrNoChrome says the extension is not there.
@@ -38,6 +43,8 @@ type bridgeMessage struct {
 	Closed bool            `json:"closed,omitempty"`
 	Done   string          `json:"done,omitempty"`
 	Ping   bool            `json:"ping,omitempty"`
+	// Windows is what is open in Chrome; an empty list says nothing is.
+	Windows *[]int `json:"windows,omitempty"`
 }
 
 // Connected reports whether the extension is there.
@@ -68,6 +75,9 @@ func (b *Bridge) Serve(ctx context.Context, ws *websocket.Conn, token string) er
 		for _, c := range chans {
 			c.end()
 		}
+		if b.OnGone != nil {
+			b.OnGone()
+		}
 	}()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -96,7 +106,13 @@ func (b *Bridge) Serve(ctx context.Context, ws *websocket.Conn, token string) er
 			return err
 		}
 		var m bridgeMessage
-		if json.Unmarshal(data, &m) != nil || m.Ch == "" {
+		if json.Unmarshal(data, &m) != nil {
+			continue
+		}
+		if m.Windows != nil && b.OnWindows != nil {
+			b.OnWindows(*m.Windows)
+		}
+		if m.Ch == "" {
 			continue
 		}
 		b.mu.Lock()
