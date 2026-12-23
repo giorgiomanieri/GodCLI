@@ -52,9 +52,18 @@ configurations.configureEach {
 }
 
 dependencies {
-    implementation("androidx.fragment:fragment:1.8.9")
-    // Lets the page hand a file it made to the app, for the paired address only.
     implementation("androidx.webkit:webkit:1.14.0")
+    implementation("androidx.fragment:fragment:1.8.9")
+    implementation("androidx.drawerlayout:drawerlayout:1.2.0")
+    implementation("androidx.recyclerview:recyclerview:1.4.0")
+    implementation("androidx.exifinterface:exifinterface:1.3.7")
+    // HTTP and the events' WebSocket.
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // The messages' markdown, drawn with the platform's own text spans.
+    implementation("io.noties.markwon:core:4.6.2")
+    implementation("io.noties.markwon:ext-strikethrough:4.6.2")
+    implementation("io.noties.markwon:ext-tables:4.6.2")
+    implementation("io.noties.markwon:linkify:4.6.2")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     // Web Push through Google, with no Firebase project of our own.
     implementation("org.unifiedpush.android:connector:3.3.6")
