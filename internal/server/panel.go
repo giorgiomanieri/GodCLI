@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -35,7 +34,6 @@ import (
 const (
 	panelMessages  = 60
 	panelRead      = 500 // the most the catalog gives at once
-	panelSessions  = 80
 	panelReadLimit = 4 << 20
 	panelPageText  = 200_000
 )
@@ -47,13 +45,19 @@ type panelRoutes struct {
 	db      *sql.DB
 	dataDir string
 	assets  string
+	chats   *panelChats
 }
 
-func registerPanel(mux *http.ServeMux, d Deps) {
+func registerPanel(mux *http.ServeMux, d Deps, bridge *browser.Bridge) {
 	if d.Chat == nil || d.Catalog == nil || d.DataDir == "" {
 		return
 	}
 	p := &panelRoutes{chat: d.Chat, cat: d.Catalog, agents: d.Agents, db: d.DB, dataDir: d.DataDir, assets: d.AssetsDir}
+	p.chats = newPanelChats(d.Chat, d.Catalog, d.DataDir)
+	if bridge != nil {
+		bridge.OnWindows = p.chats.windows
+		bridge.OnGone = func() { p.chats.gone(panelGone) }
+	}
 	mux.HandleFunc("GET "+panelPath, p.serve)
 }
 
@@ -155,7 +159,6 @@ func (p *panelRoutes) serve(w http.ResponseWriter, r *http.Request) {
 }
 
 var panelMethods = map[string]func(p *panelRoutes, ctx context.Context, c *chat.Client, params json.RawMessage) (any, error){
-	"list":      (*panelRoutes).list,
 	"agents":    (*panelRoutes).listAgents,
 	"open":      (*panelRoutes).open,
 	"send":      (*panelRoutes).send,
@@ -171,48 +174,6 @@ func panelParams(raw json.RawMessage, v any) error {
 		return errPanelParams
 	}
 	return nil
-}
-
-type panelSession struct {
-	Provider     string `json:"provider"`
-	ID           string `json:"id"`
-	Title        string `json:"title"`
-	Cwd          string `json:"cwd"`
-	Project      string `json:"project"`
-	LastActivity string `json:"lastActivity"`
-	State        string `json:"state"`
-}
-
-// list gives the sessions used last: the panel's own chats, then those of the projects.
-func (p *panelRoutes) list(ctx context.Context, _ *chat.Client, _ json.RawMessage) (any, error) {
-	projects, err := p.cat.Projects(ctx)
-	if err != nil {
-		return nil, errors.New("could not read the projects")
-	}
-	sessions := []panelSession{}
-	add := func(path, name string) {
-		list, err := p.cat.Sessions(ctx, path, 20)
-		if err != nil {
-			return
-		}
-		for _, s := range list {
-			sessions = append(sessions, panelSession{s.Provider, s.ID, s.Title, s.Cwd, name, s.LastActivity, p.chat.State(s.Provider, s.ID)})
-		}
-	}
-	if p.cat.Loose != "" {
-		add(p.cat.Loose, "")
-	}
-	for i, pr := range projects {
-		if i >= 40 {
-			break
-		}
-		add(pr.Path, pr.Name)
-	}
-	sort.SliceStable(sessions, func(i, j int) bool { return sessions[i].LastActivity > sessions[j].LastActivity })
-	if len(sessions) > panelSessions {
-		sessions = sessions[:panelSessions]
-	}
-	return map[string]any{"sessions": sessions}, nil
 }
 
 type panelAgent struct {
@@ -237,6 +198,9 @@ func (p *panelRoutes) listAgents(ctx context.Context, _ *chat.Client, _ json.Raw
 type panelTarget struct {
 	Provider  string `json:"provider"`
 	SessionID string `json:"sessionId"`
+	// Window is the window of Chrome the panel is beside; Previous, the id the chat had before.
+	Window   int    `json:"window"`
+	Previous string `json:"previous"`
 }
 
 // open shows a session in the panel: its last messages now, the next ones as they come.
@@ -246,6 +210,9 @@ func (p *panelRoutes) open(ctx context.Context, c *chat.Client, raw json.RawMess
 		return nil, err
 	}
 	c.Watch(t.Provider, t.SessionID)
+	if t.Previous != "" {
+		p.chats.follow(t.Provider, t.Previous, t.SessionID)
+	}
 	if t.SessionID == "" {
 		return map[string]any{}, nil
 	}
@@ -310,6 +277,9 @@ func (p *panelRoutes) send(ctx context.Context, _ *chat.Client, raw json.RawMess
 	id, _, err := p.chat.Send(context.WithoutCancel(ctx), req)
 	if err != nil {
 		return nil, err
+	}
+	if a.SessionID == "" {
+		p.chats.add(a.Provider, id, a.Window)
 	}
 	return map[string]string{"provider": a.Provider, "sessionId": id, "cwd": a.Cwd}, nil
 }

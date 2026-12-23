@@ -7,7 +7,7 @@
 
 // The manifest's version, written here too: Chrome may read a new manifest and still run the
 // worker it had stored, which only the worker's own number gives away.
-const VERSION = '1.6.0';
+const VERSION = '1.7.0';
 importScripts('proof.js', 'overlay.js');
 
 const PROMPT_MS = 50_000;
@@ -73,6 +73,7 @@ function open(cfg) {
       if (await updateFiles(m.version)) return;
       checked = ready = true;
       sock.send(JSON.stringify({ proof: await proof(cfg.token, 'extension', m.nonce) }));
+      void windows();
       badge();
     });
   };
@@ -97,6 +98,8 @@ async function updateFiles(version) {
 }
 
 const send = (m) => ready && ws?.readyState === WebSocket.OPEN && ws.send(JSON.stringify(m));
+/** Tells GodCLI the windows open: the chats of the panels of any other one are over. */
+const windows = async () => send({ windows: (await chrome.windows.getAll()).map((w) => w.id) });
 const emit = (ch, method, params, sessionId) => send({ ch, msg: { method, params, sessionId } });
 
 function receive(sock, m) {
@@ -478,6 +481,13 @@ chrome.webNavigation.onCreatedNavigationTarget.addListener(({ sourceTabId, tabId
 chrome.tabs.onUpdated.addListener((tabId, change) => {
   const t = tabs.get(tabId);
   if (t?.ch && (change.url || change.title)) info(tabId).then((targetInfo) => emit(t.ch, 'Target.targetInfoChanged', { targetInfo }), () => {});
+});
+
+chrome.windows.onRemoved.addListener(async (windowId) => {
+  const { chats = {} } = await chrome.storage.local.get('chats');
+  delete chats[windowId];
+  await chrome.storage.local.set({ chats });
+  await windows();
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => {

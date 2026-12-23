@@ -55,9 +55,9 @@ type browserRoutes struct {
 }
 
 // registerBrowser registers the routes of the browser block (the browser MCP server and its panel).
-func registerBrowser(mux *http.ServeMux, a *authRoutes, d Deps) {
+func registerBrowser(mux *http.ServeMux, a *authRoutes, d Deps) *browser.Bridge {
 	if d.DB == nil || d.DataDir == "" {
-		return
+		return nil
 	}
 	b := newBrowserRoutes(a, d.DB, d.DataDir)
 	if d.Chat != nil {
@@ -92,6 +92,7 @@ func registerBrowser(mux *http.ServeMux, a *authRoutes, d Deps) {
 		go b.mgr.Run(d.Ctx)
 	}
 	b.register(mux)
+	return b.mgr.Bridge
 }
 
 // answersEnd closes, in the person's Chrome, the tabs a session opened once its answer is over.

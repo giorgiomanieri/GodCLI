@@ -12,8 +12,9 @@ let ready = false;
 let calls = 0;
 const waiting = new Map();
 let agents = [];
-let sessions = [];
-/** The session shown: { provider, id, cwd }; id '' is a new one, which belongs to no project. */
+/** The window the panel is beside: it has a chat of its own, archived when the window closes. */
+let windowId = 0;
+/** The chat shown: { provider, id, cwd }; id '' is a new one, which belongs to no project. */
 let cur = { provider: 'claude', id: '', cwd: '' };
 /** What a new chat starts with: { provider, model }. */
 let pick;
@@ -77,38 +78,35 @@ function call(method, params = {}) {
 }
 
 async function start() {
-  await list();
   if (!pick) {
-    const { panel, model } = await chrome.storage.local.get(['panel', 'model']);
+    windowId = (await chrome.windows.getCurrent()).id;
+    const { chats = {}, model } = await chrome.storage.local.get(['chats', 'model']);
     pick = model || { provider: 'claude', model: '' };
-    const s = panel && sessions.find((x) => x.provider === panel.provider && x.id === panel.id);
-    if (s) cur = { provider: s.provider, id: s.id, cwd: s.cwd };
-    else cur = { provider: pick.provider, id: '', cwd: '' };
+    cur = chats[windowId] || { provider: pick.provider, id: '', cwd: '' };
   }
   call('agents').then(drawModels, () => {});
   await show(cur);
 }
 
-async function list() {
-  const r = await call('list').catch(() => undefined);
-  if (!r) return;
-  ({ sessions } = r);
-  drawSessions();
+async function keep(chat) {
+  const { chats = {} } = await chrome.storage.local.get('chats');
+  chats[windowId] = chat;
+  await chrome.storage.local.set({ chats });
 }
 
 // --- The session shown ---
 
-async function show(next) {
+async function show(next, previous) {
   cur = next;
   shown = new Map();
   requests = [];
   question = undefined;
   state = error = '';
-  void chrome.storage.local.set({ panel: cur });
-  drawSessions();
+  void keep(cur);
+  $('fresh').hidden = !!cur.id;
   const mine = cur;
   try {
-    const r = await call('open', { provider: cur.provider, sessionId: cur.id });
+    const r = await call('open', { provider: cur.provider, sessionId: cur.id, window: windowId, previous });
     if (cur !== mine) return;
     merge(r.messages || []);
     state = r.state || '';
@@ -127,19 +125,16 @@ function onEvent(e) {
       if (!isCur(e)) return;
       merge(e.messages);
       return draw();
-    case 'activity': {
-      const s = sessions.find((x) => x.provider === e.provider && x.id === e.sessionId);
-      if (s) s.state = e.closed ? '' : e.state;
+    case 'activity':
       if (!isCur(e)) return;
       state = e.closed ? '' : e.state;
       if (state !== 'waiting') question = undefined;
       drawCards();
       return drawState();
-    }
     case 'session_started':
       // After /clear, or on another account, the conversation goes on under a new id.
-      if (e.previousSessionId && e.previousSessionId === cur.id && e.provider === cur.provider) void show({ ...cur, id: e.sessionId });
-      return void setTimeout(list, 1500);
+      if (e.previousSessionId && e.previousSessionId === cur.id && e.provider === cur.provider) void show({ ...cur, id: e.sessionId }, cur.id);
+      return;
     case 'permission':
       if (isCur(e.request)) requests.push(e.request);
       return drawCards();
@@ -183,7 +178,7 @@ async function send() {
     grow();
     draw(true);
     try {
-      const r = await call('send', { provider: to.provider, sessionId: to.id, cwd: to.cwd, model: to.id ? '' : pick.model, text, page });
+      const r = await call('send', { provider: to.provider, sessionId: to.id, cwd: to.cwd, model: to.id ? '' : pick.model, text, page, window: windowId });
       if (page) given = { id: r.sessionId, page: seen };
       // Again: a CLI that was starting may have said it was idle meanwhile.
       void home(r.sessionId);
@@ -192,7 +187,6 @@ async function send() {
         await show({ ...to, id: r.sessionId, cwd: r.cwd });
         if (!shown.size) sending = kept;
         draw(true);
-        setTimeout(list, 1500);
       }
     } catch (e) {
       sending = sending.filter((x) => x !== mine);
@@ -214,26 +208,6 @@ function option(value, text) {
   const o = el('option', text);
   o.value = value;
   return o;
-}
-
-function drawSessions() {
-  const groups = new Map();
-  for (const s of sessions) {
-    if (!groups.has(s.project)) groups.set(s.project, []);
-    groups.get(s.project).push(s);
-  }
-  const key = (s) => s.provider + ' ' + s.id;
-  const opts = [option('', t('newChat'))];
-  if (cur.id && !sessions.some((s) => key(s) === cur.provider + ' ' + cur.id)) opts.push(option(cur.provider + ' ' + cur.id, t('newChat') + ' · ' + nameOf(cur.provider)));
-  for (const [name, items] of groups) {
-    const g = document.createElement('optgroup');
-    g.label = name || t('chats');
-    g.append(...items.map((s) => option(key(s), (s.state === 'waiting' ? '● ' : '') + (s.title || s.id).slice(0, 70) + ' · ' + nameOf(s.provider))));
-    opts.push(g);
-  }
-  $('session').replaceChildren(...opts);
-  $('session').value = cur.id ? cur.provider + ' ' + cur.id : '';
-  $('fresh').hidden = !!cur.id;
 }
 
 /** The models of every installed agent, under its name; one without a list starts with its own. */
@@ -491,19 +465,16 @@ function grow() {
 }
 
 document.documentElement.lang = chrome.i18n.getUILanguage();
-$('session').setAttribute('aria-label', t('chatWith'));
+$('new').setAttribute('aria-label', t('newChat'));
+$('new').title = t('newChat');
 $('model').setAttribute('aria-label', t('model'));
 $('text').placeholder = t('write');
 $('text').setAttribute('aria-label', t('write'));
 $('send').textContent = t('send');
-$('session').onchange = () => {
-  const [provider, id] = $('session').value.split(' ');
-  const s = sessions.find((x) => x.provider === provider && x.id === id);
+$('new').onclick = () => {
   sending = [];
-  void show(s ? { provider, id, cwd: s.cwd } : { provider: pick?.provider || 'claude', id: '', cwd: '' });
+  void show({ provider: pick?.provider || 'claude', id: '', cwd: '' });
 };
-// Not while it is in use: the open list would close under the pointer.
-setInterval(() => ready && !document.hidden && document.activeElement !== $('session') && void list(), 20_000);
 $('model').onchange = () => {
   const v = $('model').value;
   const cut = v.indexOf(' ');

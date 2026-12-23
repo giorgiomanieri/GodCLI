@@ -51,6 +51,7 @@ func newPanel(t *testing.T) (*panelRoutes, *httptest.Server) {
 		t.Fatal(err)
 	}
 	p := &panelRoutes{chat: chat.New(chat.Config{Catalog: cat, DB: db}), cat: cat, db: db, dataDir: data, assets: filepath.Join(data, "assets")}
+	p.chats = newPanelChats(p.chat, cat, data)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+panelPath, p.serve)
 	srv := httptest.NewServer(sameOrigin(mux))
@@ -134,9 +135,6 @@ func TestPanelShowsASessionAndAnswersItsRequests(t *testing.T) {
 	c, err := dialPanel(t, srv, chromeext.Token(p.dataDir))
 	if err != nil {
 		t.Fatal(err)
-	}
-	if out, _ := c.call("list", "{}"); !strings.Contains(out, panelSID) || !strings.Contains(out, `"project":"x"`) || !strings.Contains(out, panelLoose) {
-		t.Fatalf("list: %s", out)
 	}
 	// The panel's own chats are no project.
 	if ps, err := p.cat.Projects(context.Background()); err != nil || len(ps) != 1 || ps[0].Path != `D:\x` {

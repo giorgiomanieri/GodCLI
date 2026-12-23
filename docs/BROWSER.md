@@ -80,12 +80,15 @@ find each other on this computer.
 
 ## The chat in Chrome's side panel
 
-A click on the extension's button opens it (`panel.html`) and closes it: a GodCLI session, or a new one, beside the page.
+A click on the extension's button opens it (`panel.html`) and closes it: a chat beside the page.
+Each window of Chrome has a chat of its own; there is no list of earlier sessions, and `+` starts another chat.
+When the window closes, the chats its panel started are stopped and archived (`panel_chats.go`): the extension says
+which windows are open, and an extension gone for 90 seconds counts as Chrome closed.
 The settings (this tab for the agents, sites) are behind the button at its top right.
 
 - **Connection**: WebSocket `GET /api/hooks/extension/panel` (`internal/server/panel.go`), with the same rules as the
   extension's own: loopback, the extension's `Origin`, both sides prove the token. It has a short list of methods
-  (`list`, `agents`, `open`, `send`, `interrupt`, `answer`, `question`), nothing else of GodCLI's API.
+  (`agents`, `open`, `send`, `interrupt`, `answer`, `question`), nothing else of GodCLI's API.
 - **New chats** belong to no project: they run in `~/.godcli/chat` (`Catalog.Loose`), which the projects' list leaves
   out, and start with the model chosen in the panel. The model of a chat already started does not change.
 - **The page**: the active tab is read by itself with every message (`chrome.scripting`, which is why the extension asks
