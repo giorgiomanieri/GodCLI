@@ -388,6 +388,8 @@ class ChatActivity : LookActivity(), ChatController.Host, SidebarController.Host
     }
 
     override fun newSession(projects: List<Project>) {
+        // The open drawer takes Back before this activity does: it is closed first, so Back closes the sheet.
+        drawer.closeDrawers()
         hideKeyboard()
         var provider = preferences().getString("newProvider", null) ?: "claude"
         val choices = row()
@@ -433,6 +435,7 @@ class ChatActivity : LookActivity(), ChatController.Host, SidebarController.Host
     }
 
     override fun openUsage() {
+        drawer.closeDrawers()
         closeUsage()
         val screen = UsageScreen(this, api, work, ::closeUsage).view
         usage = screen

@@ -354,7 +354,9 @@ class ChatController(
                     pending = pending.filter { it.id != echo.id }
                     isSending = false
                     if (wasIdle) activity = "idle"
-                    error = context.getString(R.string.send_failed, e.message.orEmpty())
+                    // A connection that failed answers in Java's words: the app says it in its own.
+                    val why = if (e is ApiException) e.message.orEmpty() else context.getString(R.string.not_reachable)
+                    error = context.getString(R.string.send_failed, why)
                     host.sendFailed(text)
                     render()
                     host.chatChanged()
