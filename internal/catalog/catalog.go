@@ -87,6 +87,8 @@ type Catalog struct {
 	// Loose is the folder of the chats that belong to no project (Chrome's side panel): it is not
 	// listed among the projects. Set before use.
 	Loose string
+	// Private holds folders whose sessions are GodCLI's own (the skill creator's): no projects.
+	Private string
 	// extra gives more roots to scan: the folders of the other accounts.
 	extraMu sync.Mutex
 	extra   func() []Roots
@@ -361,6 +363,9 @@ func (c *Catalog) projectRows(ctx context.Context, path string) ([]Project, erro
 			return nil, err
 		}
 		if path == "" && c.Loose != "" && strings.EqualFold(filepath.Clean(p.Path), filepath.Clean(c.Loose)) {
+			continue
+		}
+		if path == "" && c.Private != "" && strings.EqualFold(filepath.Dir(filepath.Clean(p.Path)), filepath.Clean(c.Private)) {
 			continue
 		}
 		p.Pinned = p.pinnedAt != 0

@@ -62,6 +62,8 @@ const reconnectListeners = new Set<() => void>();
 const [connected, setConnected] = createSignal(false);
 let socket: WebSocket | undefined;
 let watched: { provider: Provider; sessionId: string } | undefined;
+/** The session of a chat beside that one (the skill creator's), followed too. */
+let beside: { provider: Provider; sessionId: string } | undefined;
 let attempt = 0;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
 let everOpened = false;
@@ -72,6 +74,7 @@ export { connected };
 function sendWatch() {
   if (socket?.readyState !== WebSocket.OPEN) return;
   socket.send(JSON.stringify(watched ? { type: 'watch', ...watched } : { type: 'watch' }));
+  socket.send(JSON.stringify({ type: 'watch', side: true, ...beside }));
 }
 
 function connect() {
@@ -102,15 +105,18 @@ function connect() {
 }
 
 /** Shows the server which session this page displays; without a session it stops. Sent again after every reconnect. */
-export function watch(provider?: Provider, sessionId?: string) {
-  watched = provider && sessionId ? { provider, sessionId } : undefined;
+export function watch(provider?: Provider, sessionId?: string, side = false) {
+  const next = provider && sessionId ? { provider, sessionId } : undefined;
+  if (side) beside = next;
+  else watched = next;
   connect();
   sendWatch();
 }
 
 /** Stops watching, but only if the session given is still the one watched. */
-export function unwatch(provider: Provider, sessionId: string) {
-  if (watched?.provider === provider && watched.sessionId === sessionId) watch();
+export function unwatch(provider: Provider, sessionId: string, side = false) {
+  const now = side ? beside : watched;
+  if (now?.provider === provider && now.sessionId === sessionId) watch(undefined, undefined, side);
 }
 
 /** Calls handler for every event of one type; returns the function that stops it. */

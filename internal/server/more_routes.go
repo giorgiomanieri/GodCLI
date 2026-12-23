@@ -5,8 +5,10 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
+	"github.com/giorgiomanieri/godcli/internal/agentcfg"
 	"github.com/giorgiomanieri/godcli/internal/chat"
 	"github.com/giorgiomanieri/godcli/internal/cursor"
 	"github.com/giorgiomanieri/godcli/internal/llmapi"
@@ -32,7 +34,14 @@ func registerMore(mux *http.ServeMux, a *authRoutes, d Deps) {
 	registerQuestionImages(mux, a, d.Chat, d.Catalog.Path)
 	// Each Claude session learns the work-queue rules of its project (docs/EXTRAS.md)
 	// and to name the image a question is about (question_images_routes.go).
-	d.Chat.SetSystemPrompt(sessionPrompt)
+	// The skill creator's chat has its own instructions, and no work queue.
+	creator := agentcfg.CreatorDir(d.DataDir)
+	d.Chat.SetSystemPrompt(func(cwd, sessionID, name string) string {
+		if strings.EqualFold(filepath.Dir(filepath.Clean(cwd)), creator) {
+			return ""
+		}
+		return sessionPrompt(cwd, sessionID, name)
+	})
 	if exe, err := os.Executable(); err == nil {
 		if path, err := mcpsessions.WriteClaudeConfig(d.DataDir, exe); err == nil {
 			d.Chat.SetMCP(chat.MCPLaunch{ClaudeConfig: path, CodexConfig: mcpsessions.CodexConfig(exe)})

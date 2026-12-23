@@ -7,6 +7,7 @@ import '@/settings';
 import '@/styles.css';
 import '@/workspace.css';
 import '@/agentcfg.css';
+import '@/skills.css';
 import '@/extras.css';
 import '@/more.css';
 import '@/browser.css';

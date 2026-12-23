@@ -103,6 +103,10 @@ HTTP servers have `url`, `headers` and, for Codex, `bearerTokenEnv` (the variabl
 
 ## Skills
 
+**Panel beside the chat** (`web/src/SkillsPanel.tsx`, the "Skill" button next to Chat and Terminale): the skills of
+Claude or Codex, to read, edit and delete, and "Crea skill", a chat with Claude where the skill is asked about,
+planned and written. That chat is followed beside the tab's one (`watch` with `side` on `/api/events`).
+
 `Skill`:
 ```json
 { "name": "pdf", "description": "Reads PDF files.", "scope": "user", "plugin": "", "path": "C:\\...\\skills\\pdf", "deletable": true }
@@ -117,6 +121,12 @@ A skill is a folder with `SKILL.md`; `description` comes from its front matter. 
 - `GET /api/agents/{provider}/skills/{scope}/{name}?project=...&plugin=...` → `{ "skill": Skill, "content": "..." }` (SKILL.md, at most 256 KB).
 - `DELETE /api/agents/{provider}/skills/{scope}/{name}?project=...` → 204: to the Recycle Bin (deleted off Windows).
   The interface asks first. 404 for read-only or unknown skills.
+- `PUT /api/agents/{provider}/skills/{scope}/{name}` `{ "content": "...", "project": "..." }` → 204: rewrites the
+  SKILL.md of a `user` or `project` skill (at most 256 KB; 400 `SKILL_NO_DESCRIPTION` without a description in its
+  front matter, 403 `SKILL_READ_ONLY` for the others).
+- `POST /api/agents/claude/skills/creator` `{ "project": "..." }` → `{ "cwd": "..." }`: the folder the chat that creates
+  skills runs in (`~/.godcli/skill-creator/…`, one for each project), with a `CLAUDE.md` that gives the process of
+  Anthropic's skill-creator and the folders skills go in. Sessions there are no project and get no work queue.
 - `POST /api/agents/{provider}/skills/install`, two forms → the installed `Skill`:
   - JSON `{ "scope": "user|project", "project"?, "folder": "C:\\..." }`: copies a folder on this computer that is inside
     the user's home folder or a known project (403 `PATH_OUTSIDE`) and has `SKILL.md` (400 `SKILL_MISSING`).

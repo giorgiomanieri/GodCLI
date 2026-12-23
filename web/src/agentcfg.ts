@@ -108,6 +108,10 @@ export const agentCfg = {
   skills: (p: Provider, project?: string) => api<Skills>(base(p) + '/skills' + q({ project })),
   skill: (p: Provider, s: Skill, project?: string) =>
     api<{ skill: Skill; content: string }>(base(p) + '/skills/' + seg(s.scope) + '/' + seg(s.name) + q({ project, plugin: s.plugin })),
+  saveSkill: (p: Provider, s: Skill, content: string, project?: string) =>
+    api<null>(base(p) + '/skills/' + seg(s.scope) + '/' + seg(s.name), { method: 'PUT', json: { content, project: project ?? '' } }),
+  /** The folder the chat that creates skills runs in, with its instructions. */
+  skillCreator: (project: string) => api<{ cwd: string }>(base('claude') + '/skills/creator', { method: 'POST', json: { project } }),
   deleteSkill: (p: Provider, s: Skill, project?: string) => api<null>(base(p) + '/skills/' + seg(s.scope) + '/' + seg(s.name) + q({ project }), { method: 'DELETE' }),
   installFolder: (p: Provider, scope: 'user' | 'project', folder: string, project?: string) =>
     api<Skill>(base(p) + '/skills/install', { method: 'POST', json: { scope, folder, project: project ?? '' } }),

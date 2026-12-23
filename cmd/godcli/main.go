@@ -19,6 +19,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/giorgiomanieri/godcli/internal/agentcfg"
 	"github.com/giorgiomanieri/godcli/internal/agents"
 	"github.com/giorgiomanieri/godcli/internal/auth"
 	"github.com/giorgiomanieri/godcli/internal/browser"
@@ -186,6 +187,7 @@ func run(serverOnly, hidden bool) error {
 
 	cat := catalog.New(db, catalog.DefaultRoots())
 	cat.Loose = filepath.Join(cfg.DataDir, "chat")
+	cat.Private = agentcfg.CreatorDir(cfg.DataDir)
 	terms := terminals.NewManager()
 	defer terms.CloseAll()
 	defer browser.StopAll()

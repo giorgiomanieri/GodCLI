@@ -41,7 +41,7 @@ export function StatePill(props: { state: HeaderState }) {
   );
 }
 
-type Choice = { id: string; label: string; icon: 'chat' | 'terminal' | 'folder' | 'list' | 'check' | 'gauge'; title: string; disabled: boolean; pressed: boolean; pick: () => void };
+type Choice = { id: string; label: string; icon: 'chat' | 'terminal' | 'folder' | 'list' | 'check' | 'gauge' | 'sparkle'; title: string; disabled: boolean; pressed: boolean; pick: () => void };
 
 /** On a phone the four views are a menu instead of buttons. */
 function ViewMenu(props: { choices: Choice[]; label: string }) {
@@ -97,6 +97,9 @@ export function SessionHeader(props: {
   /** Chat (with its terminal), the project's files, or git. */
   pane: Pane;
   onPane: (p: Pane) => void;
+  /** The Skills panel beside the chat: whether it is open, and its toggle. */
+  skillsOpen: boolean;
+  onSkills: () => void;
   subagents: number;
   /** Finished sessions it started, which the lists leave out: this is the way to them. */
   subagentsDone: number;
@@ -126,6 +129,7 @@ export function SessionHeader(props: {
     },
     { id: 'files', label: t('ws.files'), icon: 'folder', title: t('ws.filesTitle'), disabled: !canFiles(), pressed: props.pane === 'files', pick: () => props.onPane('files') },
     { id: 'usage', label: t('usage.tab'), icon: 'gauge', title: t('usage.tabTitle'), disabled: false, pressed: props.pane === 'usage', pick: () => props.onPane('usage') },
+    { id: 'skills', label: t('skills.tab'), icon: 'sparkle', title: t('skills.tabTitle'), disabled: false, pressed: props.skillsOpen, pick: () => props.onSkills() },
   ];
   const [editing, setEditing] = createSignal(false);
   /** "Consumo per fonte" (with the rtk switch), beside the work queue: Claude sessions only. */
