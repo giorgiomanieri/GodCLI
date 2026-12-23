@@ -10,8 +10,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // Raise both with every change to the app: the phones update only to a higher code.
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "2.0"
         // Another address only to try an update; always https, or a phone could be handed someone else's app list.
         val updateUrl = providers.gradleProperty("updateUrl").getOrElse("https://github.com/giorgiomanieri/GodCLI/releases/latest/download")
         require(updateUrl.startsWith("https://")) { "updateUrl must be an https address." }
@@ -52,7 +52,6 @@ configurations.configureEach {
 }
 
 dependencies {
-    implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.fragment:fragment:1.8.9")
     implementation("androidx.drawerlayout:drawerlayout:1.2.0")
     implementation("androidx.recyclerview:recyclerview:1.4.0")
