@@ -47,7 +47,7 @@ var Tools = []Tool{
 		Description: "Gives a message to a GodCLI session, starting its agent if it is closed and resuming its conversation. " +
 			"Use it on your own initiative when work or a message belongs to another session: a closed session is not out of reach. " +
 			"Without sessionId it starts a new session in project. The message reaches it as a prompt marked as coming from another session, not from the user. " +
-			"Refused for the session you run in and for a session that is working or waiting. It can take up to a minute; " +
+			"Refused for the session you run in. For a session that is working or waiting it answers queued: true and the message is delivered when its turn ends (do not send it again). It can take up to a minute; " +
 			"an agent still starting after that answers starting: true, and the message reaches it once it is ready (do not send it again).",
 		InputSchema: obj(map[string]any{
 			"provider":  str(providerDesc),

@@ -25,7 +25,7 @@ const OpenSessionsPrompt = "# Other sessions\n" +
 	"ListAgents shows only the sessions running now; one missing there is usually just closed. Find it by title with list_sessions of the \"godcli-sessions\" MCP server (mcp__godcli-sessions__list_sessions), " +
 	"then open_session with its sessionId starts it again, with its conversation, and gives it your message. " +
 	"If no session fits, open_session with project, or create_nested_session with a title, starts a new one. Look for an existing one before you start a new one. " +
-	"A session that is working is refused by open_session: write to it with SendMessage, if you have it, or try again when it is idle. " +
+	"For a session that is working, open_session queues the message until its turn ends; to reach it during the turn use SendMessage, if you have it. " +
 	"The project's own rules on who gives work to whom, and on how many tasks may be open, still apply.\n"
 
 // QuestionImagesPrompt asks Claude to name the image a question is about: the

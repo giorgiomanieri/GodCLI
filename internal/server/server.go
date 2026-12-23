@@ -45,6 +45,8 @@ type Deps struct {
 	DB      *sql.DB
 	DataDir string
 	Ctx     context.Context
+	// extras is the block of queued messages, for the sessions' MCP (set by New).
+	extras *extrasServices
 }
 
 // New builds the HTTP handler: the API under /api and the interface everywhere else.
@@ -100,7 +102,7 @@ func New(d Deps) http.Handler {
 	// Each block registers its routes in its own file.
 	registerWorkspace(mux, a, d)
 	registerAgentConfig(mux, a, d)
-	registerExtras(mux, a, d)
+	d.extras = registerExtras(mux, a, d)
 	registerMore(mux, a, d)
 	registerBrowser(mux, a, d)
 	registerPanel(mux, d)

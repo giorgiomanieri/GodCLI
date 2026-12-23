@@ -207,6 +207,23 @@ func TestSessionsMCPTools(t *testing.T) {
 		fc.states["claude/"+mcpSID2] = s
 		expect(t, mcpDo(mux, "open_session", "term-a", `{"provider":"claude","sessionId":"`+mcpSID2+`","message":"hi"}`), 409, "SESSION_BUSY")
 	}
+	// With a queue a busy session takes the message for the end of its turn.
+	var queued []string
+	f.m.queue = func(_ context.Context, provider, id, text string) error {
+		queued = append(queued, provider+"/"+id+" "+text)
+		return nil
+	}
+	for _, s := range []string{"working", "waiting"} {
+		fc.states["claude/"+mcpSID2] = s
+		expect(t, mcpDo(mux, "open_session", "term-a", `{"provider":"claude","sessionId":"`+mcpSID2+`","message":"hi"}`), 200, `"queued":true`)
+	}
+	fc.states["claude/"+mcpSID2] = "starting"
+	expect(t, mcpDo(mux, "open_session", "term-a", `{"provider":"claude","sessionId":"`+mcpSID2+`","message":"hi"}`), 409, "SESSION_BUSY")
+	if len(queued) != 2 || !strings.HasPrefix(queued[0], "claude/"+mcpSID2+" [Message from another GodCLI session") {
+		t.Fatalf("queued: %q", queued)
+	}
+	f.m.queue = nil
+
 	unknown, _ := json.Marshal(filepath.Join(t.TempDir()))
 	expect(t, mcpDo(mux, "open_session", "term-a", `{"provider":"claude","project":`+string(unknown)+`,"message":"hi"}`), 404, "PROJECT_NOT_FOUND")
 	if len(fc.sends) != 0 {
