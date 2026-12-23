@@ -190,11 +190,21 @@ class ChatActivity : LookActivity(), ChatController.Host, SidebarController.Host
         chat = ChatController(this, scroll, column, state)
         attachments = Attachments(this, uploads, { api }, { composer.showAttachments() })
         composer = Composer(this, attachments, this)
+        val down = iconButton(R.drawable.ic_send, R.string.scroll_bottom, R.color.text, 40) { chat.scrollToBottom() }
+        down.rotation = 180f
+        down.background = pressable(box(R.color.surface_3, 20f, R.color.border_strong), 20f)
+        down.elevation = dp(4).toFloat()
+        down.visibility = View.GONE
+        chat.onAway = { down.visibility = if (it) View.VISIBLE else View.GONE }
+        val body = FrameLayout(this).apply {
+            addView(scroll, FrameLayout.LayoutParams(MATCH, MATCH))
+            addView(down, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(14), dp(10)) })
+        }
         val page = column(
             header,
             View(this).apply { setBackgroundColor(getColor(R.color.border)) }.sized(MATCH, dp(1)),
             banner.sized(MATCH),
-            scroll.sized(MATCH, 0, 1f),
+            body.sized(MATCH, 0, 1f),
             composer.view.sized(MATCH),
         )
         page.setBackgroundColor(getColor(R.color.background))

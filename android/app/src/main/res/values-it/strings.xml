@@ -172,4 +172,5 @@
     <string name="theme_light">Chiaro</string>
     <string name="theme_dark">Scuro</string>
     <string name="information">Informazioni</string>
+    <string name="scroll_bottom">Vai in fondo</string>
 </resources>
