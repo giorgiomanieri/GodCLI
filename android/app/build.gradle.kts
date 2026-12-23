@@ -10,8 +10,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // Raise both with every change to the app: the phones update only to a higher code.
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "2.0"
         // Another address only to try an update; always https, or a phone could be handed someone else's app list.
         val updateUrl = providers.gradleProperty("updateUrl").getOrElse("https://github.com/giorgiomanieri/GodCLI/releases/latest/download")
         require(updateUrl.startsWith("https://")) { "updateUrl must be an https address." }
@@ -53,8 +53,16 @@ configurations.configureEach {
 
 dependencies {
     implementation("androidx.fragment:fragment:1.8.9")
-    // Lets the page hand a file it made to the app, for the paired address only.
-    implementation("androidx.webkit:webkit:1.14.0")
+    implementation("androidx.drawerlayout:drawerlayout:1.2.0")
+    implementation("androidx.recyclerview:recyclerview:1.4.0")
+    implementation("androidx.exifinterface:exifinterface:1.3.7")
+    // HTTP and the events' WebSocket.
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // The messages' markdown, drawn with the platform's own text spans.
+    implementation("io.noties.markwon:core:4.6.2")
+    implementation("io.noties.markwon:ext-strikethrough:4.6.2")
+    implementation("io.noties.markwon:ext-tables:4.6.2")
+    implementation("io.noties.markwon:linkify:4.6.2")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     // Web Push through Google, with no Firebase project of our own.
     implementation("org.unifiedpush.android:connector:3.3.6")

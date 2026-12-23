@@ -1,85 +1,97 @@
 package com.godcli.android
 
 import android.Manifest
-import android.annotation.SuppressLint
-import android.app.AlertDialog
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
-import android.content.pm.ApplicationInfo
-import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
-import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
-import android.os.Message
+import android.provider.MediaStore
+import android.text.TextUtils
+import android.util.Base64
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
-import android.webkit.CookieManager
-import android.webkit.PermissionRequest
-import android.webkit.RenderProcessGoneDetail
-import android.webkit.SslErrorHandler
-import android.webkit.ValueCallback
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
-import android.webkit.WebView
-import android.webkit.WebViewClient
+import android.view.inputmethod.InputMethodManager
+import android.webkit.MimeTypeMap
 import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.fragment.app.FragmentActivity
+import androidx.core.view.GravityCompat
+import androidx.drawerlayout.widget.DrawerLayout
 import androidx.lifecycle.Lifecycle
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
-import org.json.JSONObject
 
 /**
- * GodCLI's page from the paired computer, with what a page cannot do by
- * itself. It opens nothing but that address; every other link goes to the
- * browser. The pairing is never given up here, whatever the computer answers.
+ * The chat with the paired computer: one session on screen, the others in the
+ * bar at the side. The pairing is never given up here, whatever the computer answers.
  */
-class ChatActivity : FragmentActivity() {
-    private enum class Shown { LOADING, PAGE, OFFLINE, DISCONNECTED }
+class ChatActivity : LookActivity(), ChatController.Host, SidebarController.Host, Viewer.Host, Composer.Host {
+    private enum class Shown { LOADING, CHAT, OFFLINE, DISCONNECTED }
 
     private lateinit var pairing: Pairing
     private val main = Handler(Looper.getMainLooper())
-    private val background = Executors.newSingleThreadExecutor()
+    private val checks = Executors.newSingleThreadExecutor()
+    private val work = Executors.newFixedThreadPool(3)
+    private val uploads = Executors.newFixedThreadPool(2)
     // Its own: a download must not hold back the checks on the computer.
     private val updates = Executors.newSingleThreadExecutor()
-    private val downloads = WebDownloads(this)
-    private val files = FilePicker(this)
-    private val dictation = Dictation(this)
-    private val photos = SharedPhotos(this, updates)
-    private val clipboard = WebClipboard(this, updates)
-    private val fullScreen = VideoFullScreen(this)
-    private var web: WebView? = null
-    private var popup: WebView? = null
+
+    override val context: Context get() = this
+    override val worker get() = work
+    override lateinit var api: Api
+    override lateinit var pictures: Pictures
+    override val markdown by lazy { MarkdownText(this, ::openLink) }
+
+    private val state = LiveState()
+    private lateinit var events: EventStream
+    private lateinit var chat: ChatController
+    private lateinit var sidebar: SidebarController
+    private lateinit var composer: Composer
+    private lateinit var attachments: Attachments
+    private lateinit var viewer: Viewer
+    private lateinit var editor: Editor
+    private lateinit var sheet: Sheet
+    private lateinit var drawer: DrawerLayout
+    private lateinit var overlays: FrameLayout
+    private lateinit var title: TextView
+    private lateinit var light: LightView
+    private lateinit var banner: TextView
+    private var usage: View? = null
+    private var isBuilt = false
 
     private var shown = Shown.LOADING
-    private var hasFailed = false
     private var isChecking = false
     private var attempt = 0
     private val retry = Runnable { check() }
     private var isLocked = false
     private var isAskingToUnlock = false
     private var isRegisteredForPush = false
-    /** From a notification tapped while there was no page to show it in. */
-    private var requested: Intent? = null
-    // The page does not learn by itself that the phone was disconnected on the computer.
+    /** Photos shared by another app, until there is a session to put them in. */
+    private var sharedPhotos = emptyList<Uri>()
+    private val drafts = HashMap<String, String>()
+
+    // The events do not say that the phone was disconnected on the computer.
     private val pulse = object : Runnable {
         override fun run() {
-            if (shown == Shown.PAGE) check()
+            if (shown == Shown.CHAT) check()
             main.postDelayed(this, PULSE_MS)
         }
     }
@@ -90,17 +102,26 @@ class ChatActivity : FragmentActivity() {
         showNotice()
         if (isConfirmed) {
             askForNotifications()
-            deliverPhotos()
+            attachShared()
             clearSeenNotifications()
         }
     }
     // Refused or not, the app's settings say where things stand.
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
-    private var microphoneRequest: PermissionRequest? = null
-    private val microphonePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
-        microphoneRequest?.run { if (isGranted) grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else deny() }
-        microphoneRequest = null
+    private var toSave: File? = null
+    private val saveAs = registerForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { target ->
+        val source = toSave
+        toSave = null
+        if (target == null || source == null) return@registerForActivityResult
+        work.execute {
+            val isSaved = try {
+                contentResolver.openOutputStream(target)?.use { out -> source.inputStream().use { it.copyTo(out) } } != null
+            } catch (_: IOException) {
+                false
+            }
+            main.post { toast(if (isSaved) R.string.saved_elsewhere else R.string.download_failed) }
+        }
     }
 
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
@@ -118,38 +139,489 @@ class ChatActivity : FragmentActivity() {
             return
         }
         pairing = saved
-        // Opened again from the recent apps, Android repeats the old intent.
-        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) photos.take(intent)
+        removeWebData()
         setContentView(R.layout.activity_chat)
         keepClearOfSystem(findViewById(R.id.root))
+        colorBars(window, findViewById(R.id.root), getColor(R.color.background))
+        build()
+        attachments.restore(savedInstanceState?.getString(PHOTO_STATE))
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                val page = web
-                if (fullScreen.isShown) fullScreen.hide()
-                else if (shown == Shown.PAGE && page?.canGoBack() == true) page.goBack() else moveTaskToBack(true)
+            override fun handleOnBackPressed() = goBack()
+        })
+        // Opened again from the recent apps, Android repeats the old intent.
+        val isFresh = savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
+        if (isFresh) sharedPhotos = attachments.sharedBy(intent)
+        val asked = if (isFresh) requestedSession(intent) else null
+        if (asked != null) show(asked) else show(lastSession())
+        savedInstanceState?.getString(TEXT_STATE)?.let { composer.input.setText(it) }
+        showNotice()
+    }
+
+    /** What the chat of version 1 left behind, the pairing's cookie with it. */
+    private fun removeWebData() {
+        val folders = listOf(File(applicationInfo.dataDir, "app_webview"), File(cacheDir, "WebView"))
+        work.execute { folders.forEach { it.deleteRecursively() } }
+    }
+
+    private fun build() {
+        api = Api(pairing.origin, pairing.key, cacheDir)
+        pictures = Pictures(api)
+
+        val menu = iconButton(R.drawable.ic_menu, R.string.menu) { drawer.openDrawer(GravityCompat.START) }
+        title = label("", 16f, R.color.text, true).apply {
+            isSingleLine = true
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        light = LightView(this)
+        val header = row(menu, title.sized(0, WRAP, 1f).margins(left = 4, right = 10), light)
+        header.setPadding(dp(4), 0, dp(14), 0)
+        banner = label(getString(R.string.not_reachable), 13f, R.color.warning).apply {
+            setBackgroundColor(getColor(R.color.warning_soft))
+            gravity = Gravity.CENTER
+            pad(14, 5)
+            visibility = View.GONE
+        }
+        val column = column()
+        column.setPadding(dp(14), dp(4), dp(14), dp(16))
+        val scroll = ScrollView(this).apply {
+            addView(column)
+            isFillViewport = false
+        }
+        chat = ChatController(this, scroll, column, state)
+        attachments = Attachments(this, uploads, { api }, { composer.showAttachments() })
+        composer = Composer(this, attachments, this)
+        val page = column(
+            header,
+            View(this).apply { setBackgroundColor(getColor(R.color.border)) }.sized(MATCH, dp(1)),
+            banner.sized(MATCH),
+            scroll.sized(MATCH, 0, 1f),
+            composer.view.sized(MATCH),
+        )
+        page.setBackgroundColor(getColor(R.color.background))
+
+        sidebar = SidebarController(this, state)
+        val width = minOf(dp(318), resources.displayMetrics.widthPixels - dp(48))
+        drawer = DrawerLayout(this).apply {
+            addView(page, DrawerLayout.LayoutParams(MATCH, MATCH))
+            addView(sidebar.view, DrawerLayout.LayoutParams(width, MATCH, Gravity.START))
+            addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
+                override fun onDrawerOpened(drawerView: View) {
+                    hideKeyboard()
+                    sidebar.reload()
+                }
+
+                override fun onDrawerClosed(drawerView: View) {
+                    sidebar.closeSearch()
+                }
+            })
+        }
+        overlays = FrameLayout(this)
+        findViewById<FrameLayout>(R.id.page).run {
+            addView(drawer, FrameLayout.LayoutParams(MATCH, MATCH))
+            addView(overlays, FrameLayout.LayoutParams(MATCH, MATCH))
+        }
+        viewer = Viewer(this)
+        editor = Editor(this)
+        sheet = Sheet(this, overlays)
+        events = EventStream(api, object : EventStream.Listener {
+            override fun onEvent(event: ServerEvent) = take(event)
+
+            override fun onReconnected() {
+                sidebar.reload()
+                chat.refresh()
             }
         })
-        createWeb()
-        open(requestedPath(intent) ?: "/")
+        isBuilt = true
+    }
+
+    private fun take(event: ServerEvent) {
+        state.apply(event)
+        chat.onEvent(event)
+        sidebar.onEvent(event)
+        val ref = chat.session?.ref
+        if ((event is ServerEvent.Attention && event.ref == ref) || (event is ServerEvent.Activity && event.ref == ref)) clearSeenNotifications()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (web == null) return
-        photos.take(intent)
-        deliverPhotos()
-        val path = requestedPath(intent) ?: return
-        if (shown == Shown.PAGE) goTo(path, intent) else requested = intent
+        setIntent(intent)
+        if (!isBuilt) return
+        val shared = attachments.sharedBy(intent)
+        if (shared.isNotEmpty()) {
+            sharedPhotos = sharedPhotos + shared
+            closeScreens()
+            attachShared()
+        }
+        requestedSession(intent)?.let {
+            closeScreens()
+            show(it)
+        }
     }
 
-    /** Without the page, or while the app is locked, they wait. */
-    private fun deliverPhotos() {
-        if (!isLocked && shown == Shown.PAGE) photos.deliver()
+    /** The session a tapped notification is about. */
+    private fun requestedSession(intent: Intent): OpenSession? {
+        val ref = NotificationTarget.session(
+            intent.getStringExtra(Notifications.SESSION_EXTRA),
+            intent.getStringExtra(Notifications.PROVIDER_EXTRA),
+        ) ?: return null
+        return OpenSession(ref, "", "")
     }
+
+    private fun preferences() = getSharedPreferences(LAST_SESSION, MODE_PRIVATE)
+
+    private fun lastSession(): OpenSession? {
+        val saved = preferences()
+        val id = saved.getString("id", null) ?: return null
+        return OpenSession(Ref(saved.getString("provider", null) ?: return null, id), saved.getString("cwd", "").orEmpty(), saved.getString("title", "").orEmpty())
+    }
+
+    private fun remember(session: OpenSession) {
+        if (session.ref.id.isEmpty()) return
+        preferences().edit().putString("provider", session.ref.provider).putString("id", session.ref.id)
+            .putString("cwd", session.cwd).putString("title", session.title).apply()
+    }
+
+    /** Puts a session on screen, with what was being written in it. */
+    private fun show(session: OpenSession?) {
+        val old = chat.session
+        if (session != null && old != null && old.ref == session.ref && session.ref.id.isNotEmpty()) {
+            drawer.closeDrawers()
+            attachShared()
+            return
+        }
+        if (old != null) drafts[draftKey(old)] = composer.input.text.toString()
+        chat.open(session)
+        composer.input.setText(session?.let { drafts[draftKey(it)] }.orEmpty())
+        composer.input.setSelection(composer.input.text.length)
+        events.watch(session?.ref?.takeIf { it.id.isNotEmpty() })
+        drawer.closeDrawers()
+        chatChanged()
+        if (session != null) {
+            remember(session)
+            if (session.cwd.isEmpty()) describe(session.ref)
+            attachShared()
+            clearSeenNotifications()
+        }
+    }
+
+    private fun draftKey(session: OpenSession) = session.ref.id.ifEmpty { "new:${session.cwd}" }
+
+    private fun describe(ref: Ref) {
+        work.execute {
+            val found = try {
+                api.session(ref)
+            } catch (_: IOException) {
+                return@execute
+            }
+            main.post {
+                if (chat.session?.ref != ref) return@post
+                chat.describe(found)
+                chat.session?.let(::remember)
+                chatChanged()
+            }
+        }
+    }
+
+    /** Shared photos go to the session on screen; without one they wait, with the list open to choose it. */
+    private fun attachShared() {
+        if (sharedPhotos.isEmpty() || isLocked || !isBuilt) return
+        if (chat.session == null) {
+            if (!drawer.isDrawerOpen(GravityCompat.START)) {
+                Toast.makeText(this, R.string.share_pick, Toast.LENGTH_LONG).show()
+                drawer.openDrawer(GravityCompat.START)
+            }
+            return
+        }
+        val photos = sharedPhotos
+        sharedPhotos = emptyList()
+        photos.forEach(attachments::add)
+    }
+
+    /* The chat. */
+
+    override fun chatChanged() {
+        val session = chat.session
+        val listed = session?.let { sidebar.find(it.ref) }
+        title.text = when {
+            session == null -> getString(R.string.sessions)
+            else -> listed?.label?.ifEmpty { null } ?: session.title.ifEmpty { getString(R.string.new_session) }
+        }
+        light.light = chat.light
+        light.visibility = if (session == null) View.INVISIBLE else View.VISIBLE
+        composer.update(session != null, chat.isWorking)
+    }
+
+    override fun sessionMoved(session: OpenSession) {
+        events.watch(session.ref)
+        remember(session)
+        chatChanged()
+        sidebar.reloadLater(1_500)
+    }
+
+    override fun sendFailed(text: String) {
+        if (composer.input.text.isEmpty()) composer.input.setText(text)
+    }
+
+    override fun apiFailed(error: IOException) {
+        // A phone the computer no longer knows gets an empty 404 from every route: ask it directly.
+        if (error !is ApiException || error.status == 404) check()
+    }
+
+    override fun send(text: String, assets: List<Asset>) = chat.send(text, assets)
+
+    override fun stop() = chat.stop()
+
+    /* The sessions. */
+
+    override val current: Ref? get() = if (isBuilt) chat.session?.ref else null
+
+    override fun openSession(session: Session) {
+        sidebar.closeSearch()
+        show(OpenSession(session.ref, session.cwd, session.label))
+        sidebar.render()
+    }
+
+    override fun listsChanged() {
+        chat.session?.let { open -> sidebar.find(open.ref)?.let(chat::describe) }
+        chat.liveChanged()
+        chatChanged()
+    }
+
+    override fun newSession(projects: List<Project>) {
+        // The open drawer takes Back before this activity does: it is closed first, so Back closes the sheet.
+        drawer.closeDrawers()
+        hideKeyboard()
+        var provider = preferences().getString("newProvider", null) ?: "claude"
+        val choices = row()
+        fun paint() {
+            choices.removeAllViews()
+            for ((value, name) in listOf("claude" to "Claude Code", "codex" to "Codex")) {
+                val chip = pill(name, value == provider) {
+                    provider = value
+                    preferences().edit().putString("newProvider", value).apply()
+                    paint()
+                }
+                choices.addView(chip, params(0, WRAP, 1f).apply { marginStart = dp(4); marginEnd = dp(4) })
+            }
+        }
+        paint()
+        val list = column(label(getString(R.string.new_session_pick), 13f, R.color.text_muted).apply { pad(12, 6) }, choices)
+        for (project in projects) {
+            list.addView(
+                sheetItem(R.drawable.ic_file, project.label) {
+                    sheet.close()
+                    show(OpenSession(Ref(provider, ""), project.path, getString(R.string.new_session)))
+                    sidebar.render()
+                    composer.input.requestFocus()
+                },
+            )
+        }
+        sheet.show(list)
+    }
+
+    override fun chooseAttachment() {
+        hideKeyboard()
+        fun choose(open: () -> Unit) {
+            sheet.close()
+            open()
+        }
+        sheet.show(
+            column(
+                sheetItem(R.drawable.ic_camera, getString(R.string.take_photo)) { choose(attachments::takePhoto) },
+                sheetItem(R.drawable.ic_image, getString(R.string.photos_videos)) { choose(attachments::pickMedia) },
+                sheetItem(R.drawable.ic_file, getString(R.string.file)) { choose(attachments::pickFiles) },
+            ),
+        )
+    }
+
+    override fun openUsage() {
+        drawer.closeDrawers()
+        closeUsage()
+        val screen = UsageScreen(this, api, work, ::closeUsage).view
+        usage = screen
+        cover(screen)
+    }
+
+    private fun closeUsage() {
+        usage?.let(::uncover)
+        usage = null
+    }
+
+    override fun openSettings() = startActivity(Intent(this, SettingsActivity::class.java))
+
+    /* Pictures, videos and links. */
+
+    override fun openMedia(media: List<Media>, index: Int) {
+        hideKeyboard()
+        viewer.show(media, index)
+    }
+
+    override fun openLink(link: String) {
+        val scheme = Uri.parse(link).scheme?.lowercase()
+        // A drive letter is not a scheme.
+        if (scheme != null && scheme.length > 1) {
+            if (scheme in setOf("https", "http", "mailto")) openOutside(Uri.parse(link))
+            return
+        }
+        if (link.startsWith("#")) return
+        val address: String?
+        val path: String
+        if (link.startsWith("/api/")) {
+            address = link
+            path = link.substringBefore('?')
+        } else {
+            path = decodePercent(link).substringBefore('#').replace(Regex(""":\d+(:\d+)?$"""), "")
+            address = fileAddress(path, chat.session?.cwd.orEmpty())
+        }
+        if (address == null) {
+            copy(path)
+            return
+        }
+        val kind = kindOf(path)
+        if (kind == FileKind.OTHER) download(Media(address, baseName(path), false)) else openMedia(listOf(Media(address, baseName(path), kind == FileKind.VIDEO)), 0)
+    }
+
+    private fun openOutside(url: Uri) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE))
+        } catch (_: ActivityNotFoundException) {
+            toast(R.string.no_app)
+        }
+    }
+
+    override fun copy(text: String) {
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("GodCLI", text))
+        // From Android 13 the system says so itself.
+        if (Build.VERSION.SDK_INT < 33) toast(R.string.copied)
+    }
+
+    override fun toast(text: Int) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+
+    override fun download(media: Media) {
+        work.execute {
+            val folder = File(cacheDir, "downloads").apply { mkdirs() }
+            folder.listFiles()?.forEach { it.delete() }
+            val name = downloadName(media.name, media.isVideo)
+            val file = File(folder, name)
+            try {
+                if (media.data.isNotEmpty()) file.writeBytes(Base64.decode(media.data, Base64.DEFAULT)) else api.download(media.address, file)
+                if (Build.VERSION.SDK_INT >= 29) {
+                    keep(file, name)
+                    main.post { toast(R.string.saved) }
+                } else {
+                    main.post {
+                        toSave = file
+                        try {
+                            saveAs.launch(name)
+                        } catch (_: ActivityNotFoundException) {
+                            toast(R.string.no_app)
+                        }
+                    }
+                }
+            } catch (e: IOException) {
+                main.post {
+                    toast(R.string.download_failed)
+                    apiFailed(e)
+                }
+            } catch (_: IllegalArgumentException) {
+                // Data that is not base64, or a name the device refuses.
+                main.post { toast(R.string.download_failed) }
+            }
+        }
+    }
+
+    /** Into the Downloads folder (Android 10 and later). */
+    @androidx.annotation.RequiresApi(29)
+    private fun keep(file: File, name: String) {
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, name)
+            MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())?.let { put(MediaStore.Downloads.MIME_TYPE, it) }
+            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+        }
+        val target = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw IOException("not saved")
+        (contentResolver.openOutputStream(target) ?: throw IOException("not saved")).use { out -> file.inputStream().use { it.copyTo(out) } }
+    }
+
+    override fun editImage(media: Media) {
+        work.execute {
+            val bitmap = try {
+                decodePicture(pictures.bytes(media), 4096)
+            } catch (_: IOException) {
+                null
+            }
+            main.post {
+                if (isDestroyed) return@post
+                if (bitmap == null) {
+                    toast(R.string.image_failed)
+                } else {
+                    editor.show(bitmap, media.name.endsWith(".png", true)) { bytes, type ->
+                        viewer.close()
+                        attachments.addImage(bytes, type)
+                    }
+                }
+            }
+        }
+    }
+
+    override fun editAttachment(item: Attachment) {
+        val bytes = item.bytes ?: return
+        hideKeyboard()
+        work.execute {
+            val bitmap = decodePicture(bytes, 4096)
+            main.post {
+                if (isDestroyed) return@post
+                if (bitmap == null) toast(R.string.image_failed)
+                else editor.show(bitmap, item.type == "image/png") { edited, type -> attachments.addImage(edited, type, item) }
+            }
+        }
+    }
+
+    /* Screens over the chat. */
+
+    override fun cover(view: View) {
+        overlays.addView(view, FrameLayout.LayoutParams(MATCH, MATCH))
+        paintBars()
+    }
+
+    override fun uncover(view: View) {
+        overlays.removeView(view)
+        paintBars()
+    }
+
+    /** The system bars take the colour of the screen on top. */
+    private fun paintBars() {
+        val isDark = viewer.isShown || editor.isShown
+        colorBars(window, findViewById(R.id.root), getColor(if (isDark) R.color.black else R.color.background))
+    }
+
+    private fun closeScreens() {
+        sheet.close()
+        editor.close()
+        viewer.close()
+        closeUsage()
+    }
+
+    private fun goBack() {
+        when {
+            isLocked || shown != Shown.CHAT -> moveTaskToBack(true)
+            editor.isShown -> editor.close()
+            viewer.isShown -> viewer.close()
+            sheet.close() -> Unit
+            usage != null -> closeUsage()
+            drawer.isDrawerOpen(GravityCompat.START) -> if (!sidebar.closeSearch()) drawer.closeDrawers()
+            else -> moveTaskToBack(true)
+        }
+    }
+
+    private fun hideKeyboard() {
+        currentFocus?.let { getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(it.windowToken, 0) }
+    }
+
+    /* The computer, the lock and the notifications. */
 
     /** The person is at the app: what it shows needs no notification any more. */
     private fun clearSeenNotifications() {
-        if (!isLocked && shown == Shown.PAGE && hasWindowFocus()) Notifications.clearSeen(this, web?.url?.let(Uri::parse)?.takeIf(::isPaired)?.path)
+        if (isBuilt && !isLocked && shown == Shown.CHAT && hasWindowFocus()) Notifications.clearSeen(this, chat.session?.ref?.id.orEmpty())
     }
 
     /** At every return to the app, also from the notifications pulled down over it. */
@@ -164,23 +636,9 @@ class ChatActivity : FragmentActivity() {
         return super.dispatchTouchEvent(event)
     }
 
-    private fun requestedPath(intent: Intent): String? =
-        intent.getStringExtra(Notifications.SESSION_EXTRA)?.let(NotificationTarget::path)
-
-    /** As the browser's own notifications do, so the page keeps what is open in it. Loads the address if it does not listen yet. */
-    private fun goTo(path: String, intent: Intent) {
-        val message = JSONObject()
-            .put("type", "notification:navigate")
-            .put("sessionId", path.substringAfter("/session/", ""))
-            .put("provider", intent.getStringExtra(Notifications.PROVIDER_EXTRA).orEmpty())
-        web?.evaluateJavascript("navigator.serviceWorker?.dispatchEvent(new MessageEvent('message', { data: $message })); location.pathname") { current ->
-            if (current != "\"$path\"") open(path)
-        }
-    }
-
     override fun onStart() {
         super.onStart()
-        if (web == null) return
+        if (!isBuilt) return
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networkCallback)
         if (!isAskingToUnlock && AppLock.isNeededNow(this)) {
             isLocked = true
@@ -189,9 +647,44 @@ class ChatActivity : FragmentActivity() {
         }
         hideFromRecents(AppLock.isEnabled(this))
         // The phone may have been disconnected meanwhile, or the computer be back.
-        if (shown != Shown.LOADING) check()
+        check()
+        events.start()
+        sidebar.reload()
+        chat.refresh()
         main.postDelayed(pulse, PULSE_MS)
         lookForUpdate()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isBuilt) return
+        if (!isLocked) AppLock.rememberLeaving()
+        getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkCallback)
+        events.stop()
+        main.removeCallbacks(retry)
+        main.removeCallbacks(pulse)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (!isBuilt) return
+        outState.putString(TEXT_STATE, composer.input.text.toString())
+        outState.putString(PHOTO_STATE, attachments.state())
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        main.removeCallbacksAndMessages(null)
+        if (isBuilt) {
+            chat.close()
+            sidebar.close()
+            events.stop()
+            pictures.close()
+        }
+        checks.shutdownNow()
+        work.shutdown()
+        uploads.shutdown()
+        updates.shutdown()
     }
 
     /** Asks before it installs: Android closes the app to replace it. */
@@ -204,25 +697,6 @@ class ChatActivity : FragmentActivity() {
                 update.offer(this, apk, updates)
             }
         }
-    }
-
-    override fun onStop() {
-        super.onStop()
-        if (web == null) return
-        if (!isLocked) AppLock.rememberLeaving()
-        getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkCallback)
-        main.removeCallbacks(retry)
-        main.removeCallbacks(pulse)
-        CookieManager.getInstance().flush()
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        main.removeCallbacksAndMessages(null)
-        background.shutdownNow()
-        updates.shutdown()
-        popup?.destroy()
-        web?.destroy()
     }
 
     private fun askToUnlock() {
@@ -241,79 +715,88 @@ class ChatActivity : FragmentActivity() {
     }
 
     private fun askForNotifications() {
-        if (shown != Shown.PAGE || isLocked) return
+        if (shown != Shown.CHAT || isLocked) return
         if (Build.VERSION.SDK_INT >= 33 && Notifications.shouldAsk(this)) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
-    private fun open(path: String) {
-        show(Shown.LOADING)
-        hasFailed = false
-        CookieManager.getInstance().setCookie(pairing.origin, "${PcClient.COOKIE_NAME}=${pairing.key}; Path=/; Secure; HttpOnly; SameSite=Strict")
-        web?.loadUrl(pairing.origin + path)
-    }
-
-    /** Asks the computer where things stand, and shows it. After a failed page it waits before loading it again. */
-    private fun check(hasJustFailed: Boolean = false) {
+    /** Asks the computer where things stand, and shows it. */
+    private fun check() {
         main.removeCallbacks(retry)
-        if (isChecking) return
+        if (isChecking || checks.isShutdown) return
         isChecking = true
-        background.execute {
-            val state = PcClient(pairing.origin, pairing.key).check()
+        checks.execute {
+            val found = PcClient(pairing.origin, pairing.key).check()
             main.post {
                 isChecking = false
                 // Another pairing may have taken this one's place meanwhile.
                 if (isDestroyed) return@post
-                if (state is PcState.Reachable && !isRegisteredForPush) {
-                    isRegisteredForPush = true
-                    Notifications.register(this, state.vapidPublicKey)
-                }
-                when (state) {
-                    is PcState.Reachable -> if (hasJustFailed) goOffline() else if (shown != Shown.PAGE) reload()
-                    PcState.Disconnected -> show(Shown.DISCONNECTED)
-                    // An open page waits by itself, with what the person was writing.
-                    PcState.Unreachable -> if (shown != Shown.PAGE) goOffline()
+                when (found) {
+                    is PcState.Reachable -> reached(found)
+                    PcState.Disconnected -> {
+                        events.stop()
+                        closeScreens()
+                        shown = Shown.DISCONNECTED
+                        showNotice()
+                    }
+                    PcState.Unreachable -> unreached()
                 }
             }
         }
     }
 
-    private fun reload() {
-        val path = web?.url?.let(Uri::parse)?.takeIf(::isPaired)?.path
-        open(requested?.let(::requestedPath) ?: path ?: "/")
-        requested = null
-    }
-
-    private fun goOffline() {
-        show(Shown.OFFLINE)
-        main.removeCallbacks(retry)
-        if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) main.postDelayed(retry, retryDelayMs(attempt))
-        attempt += 1
-    }
-
-    private fun show(next: Shown) {
-        shown = next
+    private fun reached(found: PcState.Reachable) {
+        if (!isRegisteredForPush) {
+            isRegisteredForPush = true
+            Notifications.register(this, found.vapidPublicKey)
+        }
+        attempt = 0
+        val wasAway = shown != Shown.CHAT || banner.visibility == View.VISIBLE
+        banner.visibility = View.GONE
+        if (shown == Shown.CHAT && !wasAway) return
+        shown = Shown.CHAT
         showNotice()
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            events.start()
+            sidebar.reload()
+            chat.refresh()
+        }
+        askForNotifications()
+        attachShared()
+        clearSeenNotifications()
+    }
+
+    private fun unreached() {
+        // An open chat waits by itself, with what the person was writing.
+        if (shown == Shown.CHAT) {
+            banner.visibility = View.VISIBLE
+        } else {
+            shown = Shown.OFFLINE
+            showNotice()
+        }
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) main.postDelayed(retry, retryDelayMs(attempt))
+        attempt += 1
     }
 
     private fun showNotice() {
         val notice = findViewById<View>(R.id.notice)
         val primary = findViewById<Button>(R.id.primary)
         val secondary = findViewById<Button>(R.id.secondary)
-        val (title, text) = when {
+        val (heading, text) = when {
             isLocked -> R.string.locked_title to null
             shown == Shown.OFFLINE -> R.string.offline_title to R.string.offline_text
             shown == Shown.DISCONNECTED -> R.string.gone_title to R.string.gone_text
             else -> null to null
         }
-        val hasNotice = isLocked || shown != Shown.PAGE
+        val hasNotice = isLocked || shown != Shown.CHAT
         notice.visibility = if (hasNotice) View.VISIBLE else View.GONE
         // Out of reach of the keyboard and of screen readers too.
-        findViewById<View>(R.id.page).visibility = if (isLocked) View.INVISIBLE else View.VISIBLE
+        findViewById<View>(R.id.page).visibility = if (hasNotice) View.INVISIBLE else View.VISIBLE
         findViewById<View>(R.id.progress).visibility = if (isLocked || shown == Shown.DISCONNECTED) View.GONE else View.VISIBLE
-        findViewById<TextView>(R.id.title).text = title?.let(::getString)
+        findViewById<TextView>(R.id.title).text = heading?.let(::getString)
         findViewById<TextView>(R.id.text).text = text?.let(::getString)
-        primary.visibility = if (title == null) View.GONE else View.VISIBLE
-        secondary.visibility = if (title == null || isLocked) View.GONE else View.VISIBLE
+        primary.visibility = if (heading == null) View.GONE else View.VISIBLE
+        secondary.visibility = if (heading == null || isLocked) View.GONE else View.VISIBLE
+        if (hasNotice) hideKeyboard()
         when {
             isLocked -> {
                 primary.setText(R.string.unlock)
@@ -328,180 +811,24 @@ class ChatActivity : FragmentActivity() {
             else -> {
                 primary.setText(R.string.retry)
                 primary.setOnClickListener { check() }
-                secondary.setText(R.string.settings)
+                secondary.setText(R.string.settings_title)
                 secondary.setOnClickListener { openSettings() }
             }
         }
-        if (hasNotice) colorBars(window, findViewById(R.id.root), getColor(R.color.background))
     }
 
-    private fun openSettings() = startActivity(Intent(this, SettingsActivity::class.java))
-
-    private fun isPaired(url: Uri) = url.scheme == "https" && url.host == pairing.host && (url.port == -1 || url.port == 443)
-
-    /** Opens a link outside the app, if it is of a kind that can do nothing here. */
-    private fun openOutside(url: Uri) {
-        if (url.scheme !in setOf("https", "http", "mailto")) return
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE))
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, R.string.no_app, Toast.LENGTH_LONG).show()
-        }
+    companion object {
+        /** The preferences that hold the session last on screen: a new pairing clears them. */
+        const val LAST_SESSION = "chat"
+        private const val TEXT_STATE = "text"
+        private const val PHOTO_STATE = "photo"
+        private const val PULSE_MS = 30_000L
     }
+}
 
-    @SuppressLint("SetJavaScriptEnabled")
-    private fun createWeb() {
-        WebView.setWebContentsDebuggingEnabled(applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0)
-        val page = WebView(this)
-        page.setBackgroundColor(Color.TRANSPARENT)
-        page.settings.run {
-            javaScriptEnabled = true
-            domStorageEnabled = true
-            mediaPlaybackRequiresUserGesture = false
-            allowFileAccess = false
-            allowContentAccess = false
-            setSupportMultipleWindows(true)
-            setGeolocationEnabled(false)
-            userAgentString += " GodCLI-Android/${BuildConfig.VERSION_CODE}"
-        }
-        CookieManager.getInstance().setAcceptThirdPartyCookies(page, false)
-        page.webViewClient = PageClient()
-        page.webChromeClient = PageChrome()
-        downloads.attach(page, pairing.origin)
-        dictation.attach(page, pairing.origin)
-        photos.attach(page, pairing.origin, ::deliverPhotos)
-        clipboard.attach(page, pairing.origin)
-        findViewById<ViewGroup>(R.id.page).run {
-            removeAllViews()
-            addView(page, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        }
-        web = page
-    }
-
-    private companion object {
-        const val PULSE_MS = 30_000L
-    }
-
-    private inner class PageClient : WebViewClient() {
-        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-            if (isPaired(request.url)) return false
-            if (!request.isForMainFrame) return request.url.scheme !in setOf("https", "blob", "about", "data")
-            // The link in GodCLI's own settings.
-            if (request.url.toString() == "godcli://settings") openSettings() else openOutside(request.url)
-            return true
-        }
-
-        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-            downloads.reset()
-            dictation.reset()
-            photos.reset()
-        }
-
-        /** Also when the page changes session by itself, without loading. */
-        override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) = clearSeenNotifications()
-
-        override fun onPageFinished(view: WebView, url: String) {
-            if (hasFailed || shown == Shown.DISCONNECTED) return
-            // While the computer is off Cloudflare answers with a page of its own.
-            view.evaluateJavascript("document.getElementById('root') && getComputedStyle(document.body).backgroundColor") { color ->
-                if (hasFailed || shown == Shown.DISCONNECTED || isDestroyed) return@evaluateJavascript
-                if (color == "null") {
-                    hasFailed = true
-                    if (shown == Shown.PAGE) show(Shown.LOADING)
-                    check(hasJustFailed = true)
-                    return@evaluateJavascript
-                }
-                attempt = 0
-                show(Shown.PAGE)
-                if (!isRegisteredForPush) check()
-                askForNotifications()
-                deliverPhotos()
-                clearSeenNotifications()
-                requested?.let { intent ->
-                    requested = null
-                    requestedPath(intent)?.let { goTo(it, intent) }
-                }
-                val parts = Regex("\\d+").findAll(color).map { it.value.toInt() }.toList()
-                if (parts.size == 3 && !isLocked) colorBars(window, findViewById(R.id.root), Color.rgb(parts[0], parts[1], parts[2]))
-            }
-        }
-
-        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-            if (request.isForMainFrame) fail()
-        }
-
-        override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
-            handler.cancel()
-            fail()
-        }
-
-        override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
-            if (response.statusCode >= 500 && shown == Shown.LOADING && isPaired(request.url) && request.url.path.orEmpty().startsWith("/assets/")) {
-                // The tunnel went away between the page and its code: what would show is blank.
-                fail()
-            } else if (response.statusCode == 404 && isPaired(request.url) && request.url.path.orEmpty().startsWith("/api/") && request.url.path != "/api/phones/self") {
-                // A paired phone the computer no longer knows gets an empty 404 from every API route: ask it directly.
-                check()
-            }
-        }
-
-        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-            val path = view.url?.let(Uri::parse)?.takeIf(::isPaired)?.path
-            web = null
-            view.destroy()
-            createWeb()
-            open(path ?: "/")
-            return true
-        }
-
-        private fun fail() {
-            hasFailed = true
-            goOffline()
-        }
-    }
-
-    private inner class PageChrome : WebChromeClient() {
-        override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
-            files.show(callback, params)
-            return true
-        }
-
-        override fun onShowCustomView(view: View, callback: CustomViewCallback) {
-            fullScreen.show(view, callback)
-        }
-
-        override fun onHideCustomView() {
-            fullScreen.hide()
-        }
-
-        /** Only the microphone, and only for the paired computer's page. */
-        override fun onPermissionRequest(request: PermissionRequest) {
-            if (!isPaired(request.origin) || PermissionRequest.RESOURCE_AUDIO_CAPTURE !in request.resources) {
-                request.deny()
-            } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
-            } else {
-                microphoneRequest?.deny()
-                microphoneRequest = request
-                microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
-            }
-        }
-
-        /** A link for a new window: its address is known only once something loads it. */
-        override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
-            if (!isUserGesture) return false
-            popup?.destroy()
-            val window = WebView(this@ChatActivity)
-            window.webViewClient = object : WebViewClient() {
-                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                    if (isPaired(request.url)) web?.loadUrl(request.url.toString()) else openOutside(request.url)
-                    return true
-                }
-            }
-            popup = window
-            (resultMsg.obj as WebView.WebViewTransport).webView = window
-            resultMsg.sendToTarget()
-            return true
-        }
-    }
+/** A name a file can be saved under. */
+fun downloadName(name: String, isVideo: Boolean): String {
+    val clean = baseName(name).replace(Regex("""[\\/:*?"<>|\x00-\x1f]"""), "_").trim().trimStart('.').take(120)
+    val base = clean.ifEmpty { "file" }
+    return if ('.' in base) base else base + if (isVideo) ".mp4" else ".jpg"
 }

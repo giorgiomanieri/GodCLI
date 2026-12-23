@@ -5,19 +5,17 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
-import android.webkit.CookieManager
-import android.webkit.WebStorage
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import androidx.core.widget.doAfterTextChanged
-import androidx.fragment.app.FragmentActivity
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
+import java.io.File
 import kotlin.concurrent.thread
 
 /** Connects this phone to a computer, with the code it shows. The pairing there was stays until a new one works. */
-class PairActivity : FragmentActivity() {
+class PairActivity : LookActivity() {
     private val link by lazy { findViewById<EditText>(R.id.link) }
     private val connect by lazy { findViewById<Button>(R.id.connect) }
     private val scan by lazy { findViewById<View>(R.id.scan) }
@@ -81,8 +79,9 @@ class PairActivity : FragmentActivity() {
 
     private fun openChat() {
         // Nothing of another computer goes on to this one.
-        CookieManager.getInstance().removeAllCookies(null)
-        WebStorage.getInstance().deleteAllData()
+        getSharedPreferences(ChatActivity.LAST_SESSION, MODE_PRIVATE).edit().clear().apply()
+        getSharedPreferences("sidebar", MODE_PRIVATE).edit().clear().apply()
+        File(cacheDir, "http").deleteRecursively()
         Notifications.startOver(this)
         startActivity(Intent(this, ChatActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         finish()

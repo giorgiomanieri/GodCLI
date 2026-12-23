@@ -21,24 +21,23 @@ import org.unifiedpush.android.connector.data.PushMessage
 
 object NotificationTarget {
     private val SESSION_ID = Regex("[A-Za-z0-9_-]+")
+    private val PROVIDER = Regex("[a-z]+")
 
-    /** The page a notification opens: GodCLI has no page per session, so always the start page. */
-    @Suppress("UNUSED_PARAMETER")
-    fun path(sessionId: String?): String = "/"
+    /** The session a notification opens. Any app could ask for one: nothing but a session's id goes through. */
+    fun session(sessionId: String?, provider: String?): Ref? {
+        if (sessionId == null || !SESSION_ID.matches(sessionId)) return null
+        return Ref(provider?.takeIf(PROVIDER::matches) ?: "claude", sessionId)
+    }
 
-    /** The address a session's notifications are matched against (see isSeen). Any app could ask for one: nothing but a session's id goes through. */
-    private fun sessionPath(sessionId: String?): String = if (sessionId != null && SESSION_ID.matches(sessionId)) "/session/$sessionId" else "/"
-
-    /** Whether the page at `path` shows the session a notification is about: its tag is `provider:session:code`, or the session alone. */
-    fun isSeen(tag: String?, path: String?): Boolean {
-        val sessionId = path?.substringAfter("/session/", "").orEmpty()
+    /** Whether the session on screen is the one a notification is about: its tag is `provider:session:code`, or the session alone. */
+    fun isSeen(tag: String?, sessionId: String): Boolean {
         val parts = tag.orEmpty().split(':')
         return sessionId.isNotEmpty() && (parts.getOrNull(1) ?: parts[0]) == sessionId
     }
 
-    /** For a "dismiss" message (the session was seen on the computer): the page whose notifications go. Null for a notification to show. */
-    fun dismissedPath(message: JSONObject): String? =
-        if (message.optString("type") == "dismiss") sessionPath(message.optJSONObject("data")?.optString("sessionId")) else null
+    /** For a "dismiss" message (the session was seen on the computer): the session whose notifications go. Null for a notification to show. */
+    fun dismissedSession(message: JSONObject): String? =
+        if (message.optString("type") == "dismiss") session(message.optJSONObject("data")?.optString("sessionId"), null)?.id.orEmpty() else null
 }
 
 /** The notifications of the paired computer: they come through Google, encrypted for this phone. */
@@ -110,10 +109,10 @@ object Notifications {
     }
 
     /** Android removes only the notification that was tapped: the others of a session the person is looking at go here. */
-    fun clearSeen(context: Context, path: String?) {
+    fun clearSeen(context: Context, sessionId: String) {
         val manager = manager(context)
         for (shown in manager.activeNotifications) {
-            if (NotificationTarget.isSeen(shown.tag, path)) manager.cancel(shown.tag, shown.id)
+            if (NotificationTarget.isSeen(shown.tag, sessionId)) manager.cancel(shown.tag, shown.id)
         }
     }
 
@@ -143,7 +142,7 @@ class PushReceiver : PushService() {
         if (!message.decrypted || !Notifications.isCurrent(this, instance)) return
         try {
             val content = JSONObject(String(message.content))
-            val dismissed = NotificationTarget.dismissedPath(content)
+            val dismissed = NotificationTarget.dismissedSession(content)
             if (dismissed != null) Notifications.clearSeen(this, dismissed) else Notifications.show(this, content)
         } catch (_: JSONException) {
             // Not from GodCLI.
