@@ -48,6 +48,9 @@ func TestCodexConfig(t *testing.T) {
 		"mcp_servers.godcli_sessions.args=[\"mcp-sessions\"]",
 		"mcp_servers.godcli_sessions.env_vars=[\"GODCLI_HOOK_URL\", \"GODCLI_HOOK_TOKEN\", \"GODCLI_TERMINAL_ID\"]",
 		"mcp_servers.godcli_sessions.tool_timeout_sec=90",
+		"mcp_servers.godcli_sessions.tools.list_sessions.approval_mode=\"approve\"",
+		"mcp_servers.godcli_sessions.tools.open_session.approval_mode=\"approve\"",
+		"mcp_servers.godcli_sessions.tools.create_nested_session.approval_mode=\"approve\"",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))

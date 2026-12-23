@@ -104,7 +104,9 @@ local folder a project with no sessions. It is listed in `GET /api/projects` wit
 How each CLI gets it:
 - Claude: `--mcp-config <data>/mcp-sessions.json` (server `godcli-sessions`).
 - Codex: `-c mcp_servers.godcli_sessions.*` (`env_vars`: GODCLI_HOOK_URL, GODCLI_HOOK_TOKEN,
-  GODCLI_TERMINAL_ID; `tool_timeout_sec=90`).
+  GODCLI_TERMINAL_ID; `tool_timeout_sec=90`;
+  `list_sessions`, `open_session` and `create_nested_session` with `approval_mode=approve`, or a session
+  running with `approval_policy=never` could not reach another one).
 - Cursor and OpenCode do not get it.
 
 Each `tools/call` becomes `POST {GODCLI_HOOK_URL}/api/hooks/mcp/{tool}`, with the header
