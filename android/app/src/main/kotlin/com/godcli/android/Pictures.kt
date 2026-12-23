@@ -83,6 +83,20 @@ class Pictures(private val api: Api) {
         }
     }
 
+    /** The picture near its own size, for looking at it closely: after its thumbnail is in [into]. */
+    fun sharpen(media: Media, into: ImageView) {
+        val key = media.cacheKey
+        pool.execute {
+            val full = try {
+                decodePicture(bytes(media), 3072)
+            } catch (_: Exception) {
+                // The thumbnail stays.
+                null
+            }
+            main.post { if (full != null && into.tag == key) into.setImageBitmap(full) }
+        }
+    }
+
     private fun frame(media: Media): Thumb? {
         val address = api.url(media.address)
         val retriever = MediaMetadataRetriever()

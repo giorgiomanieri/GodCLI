@@ -103,6 +103,15 @@ class ModelsTest {
         assertEquals("no", body.getString("message"))
     }
 
+    @Test fun `the events are asked for with the phone's key`() {
+        val request = eventsRequest(Api("https://pc.example.com", "k"))
+        assertEquals("godcli_phone=k", request.header("Cookie"))
+        assertEquals("https://pc.example.com/api/events", request.url.toString())
+        val watch = JSONObject(watchMessage(Ref("claude", "s")))
+        assertEquals(listOf("watch", "claude", "s"), listOf(watch.getString("type"), watch.getString("provider"), watch.getString("sessionId")))
+        assertEquals("""{"type":"watch"}""", watchMessage(null))
+    }
+
     @Test fun `the phone's key goes to the paired computer alone`() {
         val api = Api("https://pc.example.com", "k")
         assertTrue(api.isPaired("https://pc.example.com/api/assets/x"))

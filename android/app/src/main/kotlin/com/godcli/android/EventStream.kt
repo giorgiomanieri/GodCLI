@@ -11,6 +11,9 @@ import org.json.JSONObject
 /** 0.5 s, 1 s, 2 s … up to 30 s, as the web interface. */
 fun reconnectDelayMs(attempt: Int): Long = minOf(30_000L, 500L shl attempt.coerceIn(0, 6))
 
+/** The upgrade to the events. OkHttp runs no network interceptor on a WebSocket: the cookie goes here. */
+fun eventsRequest(api: Api): Request = Request.Builder().url(api.url("/api/events")).header("Cookie", api.cookie).build()
+
 /** The message that says which session the screen shows. */
 fun watchMessage(ref: Ref?): String {
     val message = JSONObject().put("type", "watch")
@@ -62,7 +65,7 @@ class EventStream(private val api: Api, private val listener: Listener) {
     private fun connect() {
         main.removeCallbacks(retry)
         if (!isWanted || socket != null) return
-        socket = client.newWebSocket(Request.Builder().url(api.url("/api/events")).build(), object : WebSocketListener() {
+        socket = client.newWebSocket(eventsRequest(api), object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) = onMain(webSocket) {
                 isOpen = true
                 attempt = 0

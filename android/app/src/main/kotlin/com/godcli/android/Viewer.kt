@@ -210,8 +210,10 @@ class Viewer(private val host: Host) {
         val picture = ZoomImageView(context, ::step)
         picture.contentDescription = item.name
         stage.addView(picture, FrameLayout.LayoutParams(MATCH, MATCH))
-        // The thumbnail is large enough to look at while it is read once.
-        host.pictures.thumb(item, picture) { if (it == null) host.toast(R.string.image_failed) }
+        // The thumbnail at once, then the picture itself.
+        host.pictures.thumb(item, picture) {
+            if (it == null) host.toast(R.string.image_failed) else host.pictures.sharpen(item, picture)
+        }
     }
 
     private fun showVideo(item: Media) {

@@ -97,7 +97,7 @@ class ChatController(
             val light = lightOf(open.ref, state.live, state.attention.keys)
             return when {
                 permissions.isNotEmpty() -> Light.WAITING
-                isSending && light != Light.WAITING -> Light.WORKING
+                isWorking && light != Light.WAITING -> Light.WORKING
                 else -> light
             }
         }
@@ -337,9 +337,12 @@ class ChatController(
                 val result = api.send(open.ref, open.cwd, text, attachments.map { it.path })
                 main.post {
                     if (started != generation) return@post
+                    isSending = false
                     if (open.ref.id.isEmpty() && result.sessionId.isNotEmpty()) {
                         val moved = open.copy(ref = Ref(result.provider, result.sessionId))
                         session = moved
+                        // Its events may have come before its id was known here.
+                        activity = state.live[moved.ref.key] ?: activity
                         host.sessionMoved(moved)
                         refresh()
                     }
