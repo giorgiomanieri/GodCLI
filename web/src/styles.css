@@ -451,6 +451,11 @@ textarea.input { resize: vertical; line-height: 1.45; }
 .msg.user.pending { opacity: .6; }
 .msg.assistant.error { color: var(--danger); }
 .msg.note { font-size: var(--fs-sm); color: var(--text-3); font-style: italic; }
+/* What an agent sends its session: not the person's words, one line until opened. */
+.msg.agent-note { font-size: var(--fs-sm); color: var(--text-3); border-left: 2px solid var(--text-3); padding-left: var(--s2); min-width: 0; }
+.agent-note summary { cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.agent-note[open] summary span { display: none; }
+.agent-note div { margin-top: var(--s1); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-2); }
 .new-hero { margin: 8vh auto 0; text-align: center; display: grid; justify-items: center; gap: var(--s2); max-width: min(30rem, 100%); }
 .new-hero h2 { margin: var(--s2) 0 0; font-size: var(--fs-lg); font-weight: 600; }
 .new-hero p { margin: 0; color: var(--text-2); max-width: 100%; min-width: 0; overflow-wrap: anywhere; }

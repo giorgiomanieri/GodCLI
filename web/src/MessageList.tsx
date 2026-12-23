@@ -259,6 +259,14 @@ function MessageView(props: { message: Message; ctx: ListContext; files?: string
       <Match when={m().kind === 'task_notification' && (m() as Message & { status?: string }).status === 'effort'}>
         <div class="msg note">{t('cv.effortSet', { level: effortLabel(m().content ?? '') })}</div>
       </Match>
+      <Match when={m().kind === 'task_notification' && (m() as Message & { status?: string }).status === 'agent'}>
+        <details class="msg agent-note">
+          <summary>
+            <b>{t('cv.fromAgent')}</b> <span>{m().summary}</span>
+          </summary>
+          <div>{m().content}</div>
+        </details>
+      </Match>
       <Match when={m().kind === 'text' && m().role === 'user'}>
         <MessageImages images={m().images} align="end" />
         <MessageFiles files={(m() as Message & { files?: MessageFile[] }).files} align="end" />
