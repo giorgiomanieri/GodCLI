@@ -8,7 +8,8 @@ const MOVE_MS = 320;
 
 /**
  * Runs in the page (as text: it can use nothing from outside). `a`: lease (ms), x and y (where the cursor
- * goes), at (where it was on the page before), press, follow (go to the field that took the focus), hide, off.
+ * goes), at (where it was on the page before), press, follow (go to the field that took the focus), hide, off,
+ * bare (the glow only, no cursor).
  * Says whether the cursor moved.
  */
 function agentOverlay(a) {
@@ -40,6 +41,7 @@ function agentOverlay(a) {
     for (const [k, v] of Object.entries({ d: 'M2 2 L2 20.5 L7 16 L10.4 23.6 L14 22 L10.7 14.6 L17.5 14.2 Z', fill: '#6d5cf6', stroke: '#fff', 'stroke-width': '1.6', 'stroke-linejoin': 'round' })) arrow.setAttribute(k, v);
     svg.append(arrow);
     cursor.append(svg);
+    if (a.bare) cursor.style.display = 'none';
     // A page that styles every ::backdrop would lay its veil under ours.
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(':host::backdrop{display:none!important}');

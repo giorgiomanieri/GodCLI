@@ -162,7 +162,7 @@ func (s *Session) event(ev cdpEvent) {
 		s.st.Lock()
 		_, known := s.tabs[p.TargetInfo.TargetID]
 		s.addTabLocked(p.TargetInfo)
-		if !known && ev.Method == "Target.targetCreated" && p.TargetInfo.Type == "page" && p.TargetInfo.OpenerID != "" && p.TargetInfo.OpenerID == s.active {
+		if ev.Method == "Target.targetCreated" && p.TargetInfo.Type == "page" && (p.TargetInfo.OpenerID == "home" || !known && p.TargetInfo.OpenerID != "" && p.TargetInfo.OpenerID == s.active) {
 			s.popup = p.TargetInfo.TargetID
 		}
 		s.st.Unlock()
@@ -634,6 +634,13 @@ func (s *Session) capture(ctx context.Context, sid string, clean bool) (Frame, e
 // Frame is the page for the panel: a new picture, or the last one while an action runs.
 // Looking does not count as using the session.
 func (s *Session) Frame(ctx context.Context) (Frame, error) {
+	// In the person's Chrome a picture opens no tab: the agent's close when its answer ends.
+	s.st.Lock()
+	closed := s.Chrome && len(s.order) == 0
+	s.st.Unlock()
+	if closed {
+		return Frame{Stale: true}, nil
+	}
 	if s.mu.TryLock() {
 		defer s.mu.Unlock()
 		select {

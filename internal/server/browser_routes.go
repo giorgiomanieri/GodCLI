@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -64,6 +65,9 @@ func registerBrowser(mux *http.ServeMux, a *authRoutes, d Deps) {
 		b.port = portOfURL(d.Chat.HookURL())
 		b.refreshExtension()
 		b.sessionOf = d.Chat.SessionOfTerminal
+		if d.Ctx != nil {
+			go followBus(d.Ctx, d.Chat.Bus, b.answersEnd)
+		}
 		if d.Catalog != nil {
 			c := d.Chat
 			b.apply = func(on bool) {
@@ -88,6 +92,19 @@ func registerBrowser(mux *http.ServeMux, a *authRoutes, d Deps) {
 		go b.mgr.Run(d.Ctx)
 	}
 	b.register(mux)
+}
+
+// answersEnd closes, in the person's Chrome, the tabs a session opened once its answer is over.
+func (b *browserRoutes) answersEnd(events <-chan []byte) {
+	for data := range events {
+		var e struct {
+			Type, Provider, SessionID, State string
+			Closed                           bool
+		}
+		if json.Unmarshal(data, &e) == nil && e.Type == "activity" && (e.State == "idle" || e.Closed) {
+			b.mgr.Bridge.Done(e.Provider + " " + e.SessionID)
+		}
+	}
 }
 
 func newBrowserRoutes(a *authRoutes, db *sql.DB, dataDir string) *browserRoutes {

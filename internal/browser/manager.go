@@ -207,7 +207,7 @@ func (m *Manager) Create(ctx context.Context, profile, owner string) (*Session, 
 }
 
 // CreateChrome starts a session in the person's own Chrome, where they are signed in to their
-// sites: in a window of its own, plus the tabs the person gave.
+// sites: in tabs of their own window, plus the tabs the person gave.
 func (m *Manager) CreateChrome(ctx context.Context, owner string) (*Session, error) {
 	m.mu.Lock()
 	if m.closed {

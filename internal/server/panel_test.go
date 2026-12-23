@@ -32,6 +32,7 @@ func newPanel(t *testing.T) (*panelRoutes, *httptest.Server) {
 	path := filepath.Join(roots.ClaudeProjects, "D--x", panelSID+".jsonl")
 	os.MkdirAll(filepath.Dir(path), 0o755)
 	os.WriteFile(path, []byte(`{"type":"user","uuid":"u","parentUuid":null,"sessionId":"`+panelSID+`","cwd":"D:\\x","timestamp":"2026-12-19T09:00:00.000Z","message":{"role":"user","content":"ciao"}}
+{"type":"assistant","uuid":"a","parentUuid":"u","sessionId":"`+panelSID+`","cwd":"D:\\x","timestamp":"2026-12-19T09:00:01.000Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"comando-nascosto"}}]}}
 `), 0o644)
 	db, err := store.Open(data)
 	if err != nil {
@@ -142,7 +143,7 @@ func TestPanelShowsASessionAndAnswersItsRequests(t *testing.T) {
 		t.Fatalf("projects: %+v %v", ps, err)
 	}
 	req, answer := p.chat.Permissions.Open(chat.PermissionRequest{Provider: "claude", SessionID: panelSID, ToolName: "Bash", Input: json.RawMessage(`{"command":"ls"}`)})
-	if out, _ := c.call("open", `{"provider":"claude","sessionId":"`+panelSID+`"}`); !strings.Contains(out, "ciao") || !strings.Contains(out, req.ID) {
+	if out, _ := c.call("open", `{"provider":"claude","sessionId":"`+panelSID+`"}`); !strings.Contains(out, "ciao") || !strings.Contains(out, req.ID) || strings.Contains(out, "comando-nascosto") {
 		t.Fatalf("open: %s", out)
 	}
 	if !p.chat.Bus.Watched()[[2]string{"claude", panelSID}] {

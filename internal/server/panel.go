@@ -24,6 +24,7 @@ import (
 	"github.com/giorgiomanieri/godcli/internal/catalog"
 	"github.com/giorgiomanieri/godcli/internal/chat"
 	"github.com/giorgiomanieri/godcli/internal/chromeext"
+	"github.com/giorgiomanieri/godcli/internal/transcript"
 )
 
 // The chat in the side panel of the person's Chrome (chromeext/files/panel.js). GodCLI's own
@@ -33,6 +34,7 @@ import (
 
 const (
 	panelMessages  = 60
+	panelRead      = 500 // the most the catalog gives at once
 	panelSessions  = 80
 	panelReadLimit = 4 << 20
 	panelPageText  = 200_000
@@ -248,9 +250,11 @@ func (p *panelRoutes) open(ctx context.Context, c *chat.Client, raw json.RawMess
 		return map[string]any{}, nil
 	}
 	out := map[string]any{"state": p.chat.State(t.Provider, t.SessionID), "permissions": p.chat.Permissions.ForSession(t.Provider, t.SessionID), "messages": []any{}}
-	// A session just started may have no transcript yet.
-	if page, err := p.cat.Messages(ctx, t.Provider, t.SessionID, panelMessages, 0); err == nil {
-		out["messages"], out["hasMore"] = page.Messages, page.HasMore
+	// A session just started may have no transcript yet. The panel shows no tool call, and those
+	// fill most of a transcript: read more and keep the last of what was said.
+	if page, err := p.cat.Messages(ctx, t.Provider, t.SessionID, panelRead, 0); err == nil {
+		said := slices.DeleteFunc(page.Messages, func(m transcript.Message) bool { return m.Kind != transcript.KindText })
+		out["messages"], out["hasMore"] = said[max(0, len(said)-panelMessages):], page.HasMore || len(said) > panelMessages
 	}
 	return out, nil
 }

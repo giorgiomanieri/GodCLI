@@ -1,5 +1,5 @@
 // The panel's settings: this tab for the agents, the sites they may use. $ and t are panel.js's.
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 {
   const ask = (m) => chrome.runtime.sendMessage(m);
 

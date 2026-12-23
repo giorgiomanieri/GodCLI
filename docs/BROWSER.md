@@ -54,15 +54,19 @@ find each other on this computer.
   with the extension's own `Origin`. Each side then proves it knows the token (HMAC of the other's nonce), so
   neither a program on GodCLI's port nor one posing as the extension gets anywhere. One Chrome at a time.
   Messages carry DevTools commands per session: `{ ch, msg }`; `internal/browser/bridge.go` is the other end.
-- **Tabs**: a session opens a window of its own and reaches only its tabs, those they open, and the ones the
-  person gives with the extension's button. Closing the session leaves the tabs open; a given tab is let go, never closed.
-- **Consent**: the first command on a site opens a window: No, Always, Just now (this session). "Allow all sites", in the
+- **Tabs**: no window of the agent's own. A session asked from the side panel reaches every tab of the window the chat is
+  in (read again at each message), and starts on the one beside it; any
+  other opens tabs in the window the person used last. It reaches only those, the tabs they open, and the ones the person
+  gives with the extension's button. The tabs it opened close when its answer ends (`{ done: owner }`) or the session
+  closes; the person's are let go, never closed. After "Stop the agents" nothing is closed.
+- **Consent**: the first command on a site asks, in the side panel or, with none open, in a tab: No, Always, Just now (this session). "Allow all sites", in the
   panel's settings and off by default, asks for none, except the domains of the "Always ask for" list (subdomains included): those win over
   every other choice and cannot be allowed for good. No answer in 50 s is a
   refusal for that command. Only http(s) pages, never GodCLI's own interface, and only the DevTools methods the
   tools use. "Stop the agents" in the extension, or "Cancel" on Chrome's debugging bar, ends every session.
 - **What the person sees** (`overlay.js`): a glow around the page and the agent's cursor, which reaches a point before the
-  click and goes to the field being typed in. They are there from the moment a session takes the tab and stay for as long as it holds it, between actions too; they leave with the session.
+  click and goes to the field being typed in. They are there from the moment a session takes the tab until its answer ends, between actions too. The tab a side-panel
+  chat is using has the glow (no cursor) from the message until the answer ends, even when the agent only reads it.
   They are drawn in a JavaScript world of the extension's own, take no click, and are left out of the agent's
   screenshots (`clean` in `Page.captureScreenshot`, which the extension takes away) but not of the panel's pictures. With the
   system's animations off the cursor jumps instead of sliding.
@@ -91,6 +95,7 @@ The settings (this tab for the agents, sites) are behind the button at its top r
 - Permission requests, the agent's questions, plans, and the extension's site requests are answered there too. A
   question of the terminal that was already open when the panel connects does not show.
 - Answers are drawn as DOM nodes (`markdown.js`), never as HTML.
+- The chat shows what is said, not the tool calls; a turning mark stands beside "working" until the answer ends.
 
 ## Settings
 

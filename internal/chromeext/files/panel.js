@@ -170,7 +170,11 @@ async function send() {
   const to = cur;
   $('send').disabled = true;
   try {
-    let page = await readPage();
+    const [beside] = await chrome.tabs.query({ active: true, currentWindow: true });
+    // The agent works in this tab (background.js).
+    const home = (id) => beside && id && chrome.runtime.sendMessage({ type: 'home', owner: to.provider + ' ' + id, tabId: beside.id }).catch(() => {});
+    void home(to.id);
+    let page = await readPage(beside);
     const seen = page ? JSON.stringify(page) : '';
     if (page && to.id && given.id === to.id && given.page === seen) page = undefined;
     const mine = { text, page: page?.title || page?.url };
@@ -181,6 +185,8 @@ async function send() {
     try {
       const r = await call('send', { provider: to.provider, sessionId: to.id, cwd: to.cwd, model: to.id ? '' : pick.model, text, page });
       if (page) given = { id: r.sessionId, page: seen };
+      // Again: a CLI that was starting may have said it was idle meanwhile.
+      void home(r.sessionId);
       if (cur === to && r.sessionId !== to.id) {
         const kept = sending;
         await show({ ...to, id: r.sessionId, cwd: r.cwd });
@@ -190,6 +196,7 @@ async function send() {
       }
     } catch (e) {
       sending = sending.filter((x) => x !== mine);
+      if (to.id) void chrome.runtime.sendMessage({ type: 'idle', owner: to.provider + ' ' + to.id }).catch(() => {});
       if (!$('text').value) $('text').value = text;
       throw e;
     }
@@ -267,13 +274,23 @@ function summary(input) {
   return '';
 }
 
+/** The block an answer attaches files with: the panel names them instead of showing it. */
+const ATTACHED = /(^|\n)```allegati[^\S\n]*\n([\s\S]*?)(\n```[^\S\n]*(?=\n|$)|$)/g;
+
+/** A line of the chat: what the person or the agent says. The tool calls are not shown. */
 function row(m) {
-  if (m.kind === 'tool_use') return el('p', (m.toolName || '').replace(/^mcp__/, '') + (summary(m.toolInput) ? ' · ' + summary(m.toolInput).slice(0, 200) : ''), 'tool' + (m.toolResult?.isError ? ' bad' : ''));
   if (m.kind !== 'text' || m.isLocalCommand || m.isLocalCommandStdout || m.isCompactSummary || !(m.content || m.files?.length)) return;
   const d = el('div', '', 'msg ' + (m.role === 'user' ? 'user' : 'agent'));
+  const files = (m.files || []).map((f) => f.name || f.path);
   if (m.role === 'user') d.append(m.content || '');
-  else d.append(markdown(m.content || ''));
-  for (const f of m.files || []) d.append(el('span', '📄 ' + (f.name || f.path), 'file'));
+  else {
+    const said = (m.content || '').replace(ATTACHED, (_, before, lines) => {
+      files.push(...lines.split('\n').map((l) => l.trim().split(/[\\/]/).pop()).filter(Boolean));
+      return before;
+    });
+    d.append(markdown(said));
+  }
+  for (const f of files) d.append(el('span', '📄 ' + f, 'file'));
   return d;
 }
 
@@ -285,7 +302,7 @@ function draw(toEnd) {
   const nodes = [];
   const seen = new Set();
   for (const m of shown.values()) {
-    const key = JSON.stringify([m.id, m.content?.length, !!m.toolResult]);
+    const key = JSON.stringify([m.id, m.content?.length]);
     seen.add(key);
     if (!drawn.has(key)) drawn.set(key, row(m));
     if (drawn.get(key)) nodes.push(drawn.get(key));
@@ -307,15 +324,25 @@ function draw(toEnd) {
   drawState();
 }
 
+let stateKey = '';
 function drawState() {
   $('dot').classList.toggle('on', ready);
+  const busy = state === 'working' || state === 'starting' || state === 'waiting' || !!sending.length;
+  // Redrawn only when it changes: the turning mark does not start again at every message.
+  const key = JSON.stringify([ready, error, busy && [state, cur.provider, cur.id]]);
+  if (key === stateKey) return;
+  stateKey = key;
   const p = $('state');
   p.replaceChildren();
   if (!ready) return p.append(t('panelOff'));
   if (error) return p.append(el('span', error, 'err'));
-  const busy = state === 'working' || state === 'starting' || state === 'waiting' || sending.length;
   if (!busy) return;
-  p.append(state === 'waiting' ? t('stateWaiting') : t('stateWorking', nameOf(cur.provider)));
+  if (state === 'waiting') p.append(t('stateWaiting'));
+  else {
+    const mark = el('span', '', 'spin');
+    mark.setAttribute('aria-hidden', 'true');
+    p.append(mark, t('stateWorking', nameOf(cur.provider)));
+  }
   if (state === 'working' && cur.id) {
     const b = el('button', t('interrupt'));
     b.onclick = () => call('interrupt', { provider: cur.provider, sessionId: cur.id }).catch(fail);
@@ -443,8 +470,7 @@ function screenCard(q) {
 // --- The page beside ---
 
 /** The page of the tab beside, as text; nothing where there is none or Chrome keeps it closed. */
-async function readPage() {
-  const [now] = await chrome.tabs.query({ active: true, currentWindow: true });
+async function readPage(now) {
   if (!/^https?:/.test(now?.url || '')) return;
   try {
     const [r] = await chrome.scripting.executeScript({
