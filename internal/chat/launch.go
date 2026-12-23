@@ -73,13 +73,8 @@ func (s *Service) carryOn(old, now key) {
 		_, _ = s.db.ExecContext(ctx, "INSERT OR IGNORE INTO agentcfg_codemode (session_id, enabled, updated_at) SELECT ?, enabled, updated_at FROM agentcfg_codemode WHERE session_id = ?",
 			now.session, old.session)
 		// With no name of the user's own the copy would show the one Claude gives it,
-		// "<last prompt> (Branch)", and the conversation would look lost: it keeps the
-		// title it was listed under.
-		_, _ = s.db.ExecContext(ctx, `INSERT INTO session_prefs (provider, session_id, title)
-			SELECT ?, ?, title FROM transcripts WHERE provider = ? AND session_id = ? AND subagent = 0 AND title <> ''
-			ORDER BY last_ts DESC LIMIT 1
-			ON CONFLICT (provider, session_id) DO UPDATE SET title = excluded.title WHERE session_prefs.title = ''`,
-			now.provider, now.session, old.provider, old.session)
+		// "<last prompt> (Branch)", and the conversation would look lost.
+		s.keepTitle(ctx, old, now)
 	}
 	if s.cat == nil {
 		return
@@ -102,6 +97,26 @@ func (s *Service) carryOn(old, now key) {
 			}
 		}
 	}()
+}
+
+// keepTitle gives the session a conversation goes on in the icon of the old one and the name it
+// was listed under: the user's, else the transcript's. What the user already chose for the new
+// one stays.
+func (s *Service) keepTitle(ctx context.Context, old, now key) {
+	if s.db == nil {
+		return
+	}
+	_, _ = s.db.ExecContext(ctx, `INSERT OR IGNORE INTO row_icons (key, icon)
+		SELECT 'session:' || ? || ':' || ?, icon FROM row_icons WHERE key = 'session:' || ? || ':' || ?`,
+		now.provider, now.session, old.provider, old.session)
+	for _, from := range []string{
+		"session_prefs WHERE provider = ? AND session_id = ? AND title <> ''",
+		"transcripts WHERE provider = ? AND session_id = ? AND subagent = 0 AND title <> '' ORDER BY last_ts DESC LIMIT 1",
+	} {
+		_, _ = s.db.ExecContext(ctx, "INSERT INTO session_prefs (provider, session_id, title) SELECT ?, ?, title FROM "+from+
+			" ON CONFLICT (provider, session_id) DO UPDATE SET title = excluded.title WHERE session_prefs.title = ''",
+			now.provider, now.session, old.provider, old.session)
+	}
 }
 
 // rehome moves a session to the account its Launcher names before a message

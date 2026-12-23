@@ -25,6 +25,12 @@ export async function loadRowIcons() {
   }
 }
 
+/** Reads them again: a session that goes on under a new id (after /clear) was given its icon there. */
+export function reloadRowIcons() {
+  loaded = false;
+  return loadRowIcons();
+}
+
 /** The icon chosen for a row ("" when it keeps its own). */
 export const rowIcon = (key: string) => icons()[key] ?? '';
 

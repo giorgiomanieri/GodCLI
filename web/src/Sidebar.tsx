@@ -26,7 +26,7 @@ import { activeTab } from '@/tabs';
 import { Kbd, ProviderDot } from '@/ui';
 import { useEvent } from '@/events';
 import { hasSubagentAtWork, watchSubagents } from '@/subagentBusy';
-import { loadRowIcons, pickRowIcon, projectIconKey, rowIcon, sessionIconKey } from '@/rowIcons';
+import { loadRowIcons, pickRowIcon, projectIconKey, reloadRowIcons, rowIcon, sessionIconKey } from '@/rowIcons';
 import { RowIconPickerHost } from '@/RowIconPicker';
 import {
   buildTree,
@@ -580,6 +580,7 @@ export function Sidebar() {
   onMount(() => onCleanup(watchSubagents()));
   useEvent('catalog_changed', refreshCatalog);
   onMount(() => void loadRowIcons());
+  useEvent('session_started', (e) => e.previousSessionId && void reloadRowIcons());
   const [query, setQuery] = createSignal('');
   createEffect(() => query().trim() && void loadMany(30));
   const search = useSearch(query);
