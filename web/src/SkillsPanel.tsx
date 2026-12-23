@@ -85,17 +85,38 @@ export function SkillsPanel(props: { provider: Provider; cwd: string; active: bo
             <Icon name="arrowLeft" size={16} />
           </button>
         </Show>
-        <h2>
-          <Icon name="sparkle" size={16} /> {view() === 'chat' ? t('skills.chatTitle') : t('skills.title')}
-        </h2>
-        <Show when={view() === 'chat'}>
+        <h2>{view() === 'chat' ? t('skills.create') : t('skills.title')}</h2>
+        <Show
+          when={view() === 'chat'}
+          fallback={
+            <>
+              <div class="skills-agents" role="group">
+                <For each={['claude', 'codex'] as const}>
+                  {(a) => (
+                    <button type="button" aria-pressed={agent() === a} onClick={() => setAgent(a)}>
+                      {providerLabel[a]}
+                    </button>
+                  )}
+                </For>
+              </div>
+              <Show when={saved() || chat()}>
+                <button type="button" class="icon-btn" disabled={opening()} onClick={() => (chat() ? setView('chat') : void openChat(saved()))} aria-label={t('skills.resume')} title={t('skills.resume')}>
+                  <Icon name="chat" size={15} />
+                </button>
+              </Show>
+              <button type="button" class="icon-btn" disabled={opening()} onClick={() => void openChat('')} aria-label={t('skills.create')} title={t('skills.create')}>
+                <Icon name="plus" size={16} />
+              </button>
+            </>
+          }
+        >
           <Show when={saved()}>
             <button type="button" class="icon-btn" onClick={() => void openSessionById('claude', saved())} aria-label={t('skills.openSession')} title={t('skills.openSession')}>
               <Icon name="external" size={15} />
             </button>
           </Show>
-          <button type="button" class="btn ghost sm" disabled={opening()} onClick={() => void openChat('')}>
-            {t('skills.newChat')}
+          <button type="button" class="icon-btn" disabled={opening()} onClick={() => void openChat('')} aria-label={t('skills.newChat')} title={t('skills.newChat')}>
+            <Icon name="plus" size={16} />
           </button>
         </Show>
         <button type="button" class="icon-btn" onClick={() => props.onClose()} aria-label={t('skills.close')} title={t('skills.close')}>
@@ -110,13 +131,9 @@ export function SkillsPanel(props: { provider: Provider; cwd: string; active: bo
       <Show when={view() === 'list'}>
         <SkillList
           agent={agent()}
-          onAgent={setAgent}
           project={props.cwd}
           version={version()}
           opening={opening()}
-          resumable={!!saved() || !!chat()}
-          onCreate={() => void openChat('')}
-          onResume={() => (chat() ? setView('chat') : void openChat(saved()))}
           onEditWithClaude={(s) => void openChat('', t('skills.editDraft', { name: s.name + ', ' + providerLabel[agent()], path: s.path }))}
         />
       </Show>
@@ -147,13 +164,9 @@ export function SkillsPanel(props: { provider: Provider; cwd: string; active: bo
 
 function SkillList(props: {
   agent: Agent;
-  onAgent: (a: Agent) => void;
   project: string;
   version: number;
   opening: boolean;
-  resumable: boolean;
-  onCreate: () => void;
-  onResume: () => void;
   onEditWithClaude: (s: Skill) => void;
 }) {
   const [data, setData] = createSignal<Awaited<ReturnType<typeof loadSkills>>>();
@@ -237,20 +250,20 @@ function SkillList(props: {
     const mine = () => (open()?.key === keyOf(s) ? open() : undefined);
     return (
       <li class="skills-item" classList={{ open: !!mine() }}>
-        <button type="button" class="skills-row" aria-expanded={!!mine()} onClick={() => void toggle(s)}>
+        <button type="button" class="skills-row" title={s.description} aria-expanded={!!mine()} onClick={() => void toggle(s)}>
           <span class="skills-name">
             {s.name}
             <Show when={s.plugin}>
               <span class="skills-plugin">{s.plugin!.split('@')[0]}</span>
             </Show>
           </span>
-          <Show when={s.description}>
-            <span class="skills-desc">{s.description}</span>
-          </Show>
         </button>
         <Show when={mine()}>
           {(o) => (
             <div class="skills-detail">
+              <Show when={s.description}>
+                <p class="skills-desc">{s.description}</p>
+              </Show>
               <Show
                 when={o().draft !== undefined}
                 fallback={<pre class="acfg-skill-md">{o().content}</pre>}
@@ -282,10 +295,10 @@ function SkillList(props: {
                           </span>
                         }
                       >
-                        <button type="button" class="btn sm" disabled={o().content.length >= MAX_SKILL} title={o().content.length >= MAX_SKILL ? t('skills.tooLarge') : undefined} onClick={() => setOpen({ ...o(), draft: o().content })}>
+                        <button type="button" class="btn ghost sm" disabled={o().content.length >= MAX_SKILL} title={o().content.length >= MAX_SKILL ? t('skills.tooLarge') : undefined} onClick={() => setOpen({ ...o(), draft: o().content })}>
                           <Icon name="edit" size={14} /> {t('skills.edit')}
                         </button>
-                        <button type="button" class="btn sm" disabled={props.opening} onClick={() => props.onEditWithClaude(s)}>
+                        <button type="button" class="btn ghost sm" disabled={props.opening} onClick={() => props.onEditWithClaude(s)}>
                           <Icon name="sparkle" size={14} /> {t('skills.editWithClaude')}
                         </button>
                         <button type="button" class="btn sm ghost danger" onClick={() => setAsking(keyOf(s))}>
@@ -312,26 +325,7 @@ function SkillList(props: {
 
   return (
     <div class="side-panel-body skills-body">
-      <div class="skills-top">
-        <button type="button" class="btn primary" disabled={props.opening} onClick={() => props.onCreate()}>
-          <Icon name="plus" size={15} /> {t('skills.create')}
-        </button>
-        <Show when={props.resumable}>
-          <button type="button" class="btn ghost" disabled={props.opening} onClick={() => props.onResume()}>
-            {t('skills.resume')}
-          </button>
-        </Show>
-      </div>
-      <div class="seg skills-agents" role="group">
-        <For each={['claude', 'codex'] as const}>
-          {(a) => (
-            <button type="button" aria-pressed={props.agent === a} onClick={() => props.onAgent(a)}>
-              {providerLabel[a]}
-            </button>
-          )}
-        </For>
-      </div>
-      <input class="input" type="search" value={filter()} placeholder={t('skills.search')} aria-label={t('skills.search')} onInput={(e) => setFilter(e.currentTarget.value)} />
+      <input class="skills-search" type="search" value={filter()} placeholder={t('skills.search')} aria-label={t('skills.search')} onInput={(e) => setFilter(e.currentTarget.value)} />
       <Show when={error()}>
         <p class="field-hint field-error" role="alert">
           {error()}
@@ -349,7 +343,7 @@ function SkillList(props: {
               // The plugins' and the CLI's skills are many: closed unless searched.
               <details class="skills-group" open={g.scope === 'project' || g.scope === 'user' || !!filter()}>
                 <summary>
-                  {t(('skills.scope.' + g.scope) as Key)} <span class="muted">{g.skills.length}</span>
+                  {t(('skills.scope.' + g.scope) as Key)} <span>{g.skills.length}</span>
                 </summary>
                 <ul>
                   <For each={g.skills}>{row}</For>
@@ -539,7 +533,7 @@ function SkillChat(props: {
             <textarea
               class="input"
               ref={box}
-              rows={3}
+              rows={2}
               value={text()}
               placeholder={t('skills.placeholder')}
               aria-label={t('skills.placeholder')}
@@ -551,17 +545,18 @@ function SkillChat(props: {
                 }
               }}
             />
-            <div class="skills-send">
-              <Show when={working()}>
-                <span class="spinner" aria-hidden="true" />
-                <button type="button" class="btn stop sm" onClick={() => void c.stop()}>
-                  <Icon name="stop" size={14} /> {t('skills.stop')}
+            <Show
+              when={working() && !text().trim()}
+              fallback={
+                <button type="submit" class="icon-btn skills-send" disabled={!text().trim() || sending()} aria-label={t('skills.send')} title={t('skills.send')}>
+                  <Icon name="send" size={16} />
                 </button>
-              </Show>
-              <button type="submit" class="btn primary sm" disabled={!text().trim() || sending()}>
-                <Icon name="send" size={14} /> {t('skills.send')}
+              }
+            >
+              <button type="button" class="icon-btn skills-send" onClick={() => void c.stop()} aria-label={t('skills.stop')} title={t('skills.stop')}>
+                <Icon name="stop" size={16} />
               </button>
-            </div>
+            </Show>
           </form>
         </div>
       </div>
