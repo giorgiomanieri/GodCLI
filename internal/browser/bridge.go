@@ -36,6 +36,7 @@ type bridgeMessage struct {
 	Owner  string          `json:"owner,omitempty"`
 	Close  bool            `json:"close,omitempty"`
 	Closed bool            `json:"closed,omitempty"`
+	Done   string          `json:"done,omitempty"`
 	Ping   bool            `json:"ping,omitempty"`
 }
 
@@ -165,6 +166,13 @@ func (b *Bridge) write(ctx context.Context, m bridgeMessage) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	return ws.Write(ctx, websocket.MessageText, data)
+}
+
+// Done tells the extension that owner's answer ended: it closes the tabs that session opened.
+func (b *Bridge) Done(owner string) {
+	if b.Connected() {
+		_ = b.write(context.Background(), bridgeMessage{Done: owner})
+	}
 }
 
 // open starts a channel for a session of owner.

@@ -2,12 +2,12 @@
 //
 // The extension connects by itself to the GodCLI of this computer (config.json, written by
 // GodCLI beside these files: its port and a secret both sides prove they know), and relays the
-// DevTools commands of internal/browser to the tabs it opened, or that the person gave it.
+// DevTools commands of internal/browser to the tabs it opened, those of the window a chat is in, or that the person gave it.
 // No other tab can be reached, and each site needs the person's consent (approve.html).
 
 // The manifest's version, written here too: Chrome may read a new manifest and still run the
 // worker it had stored, which only the worker's own number gives away.
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 importScripts('proof.js', 'overlay.js');
 
 const PROMPT_MS = 50_000;
@@ -28,10 +28,15 @@ const EVENTS = new Set(['Page.loadEventFired', 'Page.javascriptDialogOpening']);
 let ws;
 let ready = false;
 let port = 0;
-/** ch → { owner, windowId, once: Set<host>, denied: Set<host> } */
+/** ch → { owner, once: Set<host>, denied: Set<host> } */
 const channels = new Map();
-/** tabId → { ch, shared, attached: Promise | undefined, at, world (see show) } ; ch '' is a tab given and not taken yet. */
+/** tabId → { ch, shared, home, attached: Promise | undefined, at, world (see show) } ; shared: the person's, never
+ * closed; home: of the window a chat is in; ch '' is a tab given and not taken yet. */
 const tabs = new Map();
+/** owner → the tab the person chats with that session beside: the agent works in that one. */
+const homes = new Map();
+/** owner → the tab its chat is using now: vignetted until the answer ends. */
+const busy = new Map();
 /** ch + host → { id, host, owner, promise, answer } */
 const prompts = new Map();
 
@@ -75,6 +80,7 @@ function open(cfg) {
     if (ws !== sock) return;
     ws = undefined;
     ready = false;
+    for (const owner of [...busy.keys()]) idle(owner);
     for (const ch of [...channels.keys()]) endChannel(ch, false);
     badge();
   };
@@ -95,8 +101,9 @@ const emit = (ch, method, params, sessionId) => send({ ch, msg: { method, params
 
 function receive(sock, m) {
   if (m.ping) return void sock.send('{"pong":true}');
-  if (m.open) return void channels.set(m.ch, { owner: m.owner || '', windowId: undefined, once: new Set(), denied: new Set() });
+  if (m.open) return void channels.set(m.ch, { owner: m.owner || '', once: new Set(), denied: new Set() });
   if (m.close) return endChannel(m.ch, false);
+  if (m.done) return void done(m.done);
   const { id, method, params, sessionId } = m.msg;
   run(m.ch, method, params || {}, sessionId).then(
     (result) => send({ ch: m.ch, msg: { id, result: result || {} } }),
@@ -104,13 +111,46 @@ function receive(sock, m) {
   );
 }
 
-/** The channel (a session of GodCLI's) ends: its tabs stay open, no longer driven. */
+/** The channel (a session of GodCLI's) ends: what it opened closes; after the person's "Stop" it stays for them to see. */
 function endChannel(ch, tell) {
+  const c = channels.get(ch);
   if (!channels.delete(ch)) return;
+  if (!tell) void closeOpened(ch, c.owner);
   for (const [id, t] of tabs) if (t.ch === ch) release(id);
   for (const p of prompts.values()) if (p.ch === ch) p.answer('no');
   if (tell) send({ ch, closed: true });
   badge();
+}
+
+/** A session's answer ended: the glows go, the tabs it opened close, the person's stay. */
+function done(owner) {
+  idle(owner);
+  for (const [ch, c] of channels) {
+    if (c.owner !== owner) continue;
+    for (const [id, t] of tabs) {
+      if (t.ch !== ch) continue;
+      t.rest = true;
+      if (t.attached && t.world) void overlay(id, t.world, { off: true }).catch(() => {});
+    }
+    void closeOpened(ch, owner);
+  }
+}
+
+/** The chat of owner is not using its tab any more. */
+function idle(owner) {
+  const id = busy.get(owner);
+  busy.delete(owner);
+  if (id !== undefined && ![...busy.values()].includes(id)) void glow(id, true);
+}
+
+async function closeOpened(ch, owner) {
+  const ids = [...tabs].filter(([, t]) => t.ch === ch && !t.shared).map(([id]) => id);
+  if (!ids.length) return;
+  // Back to the person's tab when one of these is in front.
+  const front = (await Promise.all(ids.map((id) => chrome.tabs.get(id).catch(() => undefined)))).some((t) => t?.active);
+  const home = homes.get(owner);
+  if (front && home !== undefined) await chrome.tabs.update(home, { active: true }).catch(() => {});
+  await chrome.tabs.remove(ids).catch(() => {});
 }
 
 function release(tabId) {
@@ -131,9 +171,12 @@ async function run(ch, method, params, sessionId) {
     case 'Target.setDiscoverTargets':
       return {};
     case 'Target.getTargets': {
-      // The tabs the person gave, not taken by another session.
+      // The tabs the person gave, not taken by another session, and those of the chat's window.
+      await takeHome(ch, c);
       for (const t of tabs.values()) if (!t.ch) t.ch = ch;
-      const mine = [...tabs].filter(([, t]) => t.ch === ch).map(([id]) => id);
+      // The one the chat is beside last: GodCLI's session shows it.
+      const beside = homes.get(c.owner);
+      const mine = [...tabs].filter(([, t]) => t.ch === ch).map(([id]) => id).sort((a, b) => (a === beside) - (b === beside));
       for (const id of mine) await consentToShared(c, id);
       return { targetInfos: await Promise.all(mine.map(info)) };
     }
@@ -171,16 +214,45 @@ async function info(tabId, openerId) {
   return { targetId: String(tabId), type: 'page', url: t.url || t.pendingUrl || 'about:blank', title: t.title || '', ...(openerId ? { openerId: String(openerId) } : {}) };
 }
 
-/** The agents' tabs live in a window of their own, so they never take the person's place. */
+/** The window of the session's own tab, else the one the person used last. */
+async function windowFor(c) {
+  const home = homes.get(c?.owner);
+  const tab = home === undefined ? undefined : await chrome.tabs.get(home).catch(() => undefined);
+  return tab ? tab.windowId : (await chrome.windows.getLastFocused({ windowTypes: ['normal'] })).id;
+}
+
+/**
+ * Gives a session the tabs of the window its chat is in; those of a window before go back. A tab another
+ * session holds is taken only when that one's answer ended. Returns those new to it, the one beside last.
+ */
+async function takeHome(ch, c) {
+  const id = homes.get(c.owner);
+  const home = id === undefined ? undefined : await chrome.tabs.get(id).catch(() => undefined);
+  const all = home ? await chrome.tabs.query({ windowId: home.windowId }) : [];
+  const usable = all.filter((t) => /^(https?:|about:blank)/.test(t.url || '')).map((t) => t.id).sort((a, b) => (a === id) - (b === id));
+  const drop = (tabId) => {
+    const was = tabs.get(tabId).ch;
+    release(tabId);
+    emit(was, 'Target.targetDestroyed', { targetId: String(tabId) });
+  };
+  for (const [other, t] of tabs) if (t.home && t.ch === ch && !usable.includes(other)) drop(other);
+  const added = [];
+  for (const tabId of usable) {
+    const t = tabs.get(tabId);
+    if (t) {
+      if (t.ch === ch || !t.home || !t.rest) continue;
+      drop(tabId);
+    }
+    tabs.set(tabId, { ch, shared: true, home: true });
+    added.push(tabId);
+  }
+  return added;
+}
+
+/** The agents open tabs in the person's window, never a window of their own. */
 async function create(c, ch, url) {
   await consent(c, ch, url);
-  let tab;
-  if (c.windowId !== undefined) tab = await chrome.tabs.create({ windowId: c.windowId, url, active: true }).catch(() => undefined);
-  if (!tab) {
-    const w = await chrome.windows.create({ url, focused: false, width: 1280, height: 900 });
-    c.windowId = w.id;
-    tab = w.tabs[0];
-  }
+  const tab = await chrome.tabs.create({ windowId: await windowFor(c), url, active: true });
   tabs.set(tab.id, { ch, shared: false });
   badge();
   return { targetId: String(tab.id) };
@@ -192,8 +264,9 @@ function attach(tabId) {
     // A tab behind another one would leave a click unanswered for seconds.
     () => chrome.debugger.sendCommand({ tabId }, 'Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {}),
   ).then(
-    // The person sees at once which window the agent has taken.
-    () => void setTimeout(() => show(tabId, {})),
+    // The person sees at once which window the agent has taken. From here the glow is drawn this way:
+    // the chat's own goes, or the agent's pictures would have it.
+    () => void glow(tabId, true).then(() => show(tabId, {})),
   ).catch((e) => {
     t.attached = undefined;
     throw e;
@@ -210,6 +283,7 @@ async function page(c, ch, tabId, method, params) {
   }
   if (method === 'Page.navigate') await consent(c, ch, params.url);
   else if (!FREE_METHODS.has(method)) await consent(c, ch, (await chrome.tabs.get(tabId)).url || 'about:blank');
+  tabs.get(tabId).rest = false;
   const { clean, ...rest } = params;
   const picture = method === 'Page.captureScreenshot';
   await before(tabId, method, params);
@@ -258,11 +332,18 @@ function show(tabId, a) {
   return Promise.race([draw().catch(() => false), sleep(800).then(() => false)]);
 }
 
-// For as long as a session holds the tab, between one action and the next too: while the agent thinks, it is still at work.
-const atWork = (t) => t?.ch && t.attached;
+/** The glow on a tab a chat is using that no session drives (one that does draws its own, with the cursor). */
+function glow(tabId, off) {
+  if (!off && tabs.get(tabId)?.attached) return Promise.resolve();
+  return chrome.scripting.executeScript({ target: { tabId }, func: agentOverlay, args: [{ lease: LEASE_MS, move: MOVE_MS, bare: true, off }] }).catch(() => {});
+}
+
+// Until the answer ends, between one action and the next too: while the agent thinks, it is still at work.
+const atWork = (t) => t?.ch && t.attached && !t.rest;
 
 setInterval(() => {
   for (const [id, t] of tabs) if (atWork(t)) void show(id, {});
+  for (const id of busy.values()) void glow(id);
 }, 2000);
 
 // --- Consent, site by site ---
@@ -294,7 +375,8 @@ function hostOf(text) {
 
 async function consentToShared(c, tabId) {
   // Giving a tab is a consent to its site, for the session that takes it.
-  if (!tabs.get(tabId)?.shared) return;
+  // The tabs of the chat's window were not given one by one: their sites are asked for as any other.
+  if (!tabs.get(tabId)?.shared || tabs.get(tabId).home) return;
   try {
     const site = siteOf((await chrome.tabs.get(tabId)).url || '');
     if (site) c.once.add(site);
@@ -324,7 +406,7 @@ function ask(ch, owner, site, strict) {
   const key = ch + ' ' + site;
   const open = prompts.get(key);
   if (open) return open.promise;
-  const p = { id: crypto.randomUUID(), ch, site, owner, strict, windowId: undefined };
+  const p = { id: crypto.randomUUID(), ch, site, owner, strict, tabId: undefined };
   p.promise = new Promise((resolve) => {
     p.answer = async (value) => {
       if (value === 'always' && strict) value = 'once';
@@ -337,21 +419,29 @@ function ask(ch, owner, site, strict) {
         const { sites = [] } = await chrome.storage.local.get('sites');
         if (!sites.includes(site)) await chrome.storage.local.set({ sites: [...sites, site].sort() });
       }
-      if (p.windowId !== undefined) chrome.windows.remove(p.windowId).catch(() => {});
+      if (p.tabId !== undefined) {
+        // Back to the tab the person was on, not to the one beside the request.
+        if (p.back !== undefined) await chrome.tabs.update(p.back, { active: true }).catch(() => {});
+        chrome.tabs.remove(p.tabId).catch(() => {});
+      }
       resolve(value);
     };
   });
   p.timer = setTimeout(() => p.answer('late'), PROMPT_MS);
   prompts.set(key, p);
   tellPrompts();
-  chrome.windows.create({ url: 'approve.html?id=' + p.id, type: 'popup', width: 440, height: 300, focused: true }).then(
-    (w) => {
-      p.windowId = w.id;
-      if (!prompts.has(key)) chrome.windows.remove(w.id).catch(() => {});
-    },
-    () => p.answer('late'),
-  );
+  showPrompt(p, key).catch(() => p.answer('late'));
   return p.promise;
+}
+
+/** The open chat shows the request; with none, a tab of the same window does. */
+async function showPrompt(p, key) {
+  if ((await chrome.runtime.getContexts({ contextTypes: ['SIDE_PANEL'] })).length) return;
+  const windowId = await windowFor(channels.get(p.ch));
+  p.back = (await chrome.tabs.query({ windowId, active: true }))[0]?.id;
+  const tab = await chrome.tabs.create({ windowId, url: 'approve.html?id=' + p.id, active: true });
+  p.tabId = tab.id;
+  if (!prompts.has(key)) await chrome.tabs.remove(tab.id);
 }
 
 /** The open requests, for the side panel to show too. */
@@ -391,6 +481,7 @@ chrome.tabs.onUpdated.addListener((tabId, change) => {
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => {
+  for (const p of [...prompts.values()]) if (p.tabId === tabId) p.answer('no');
   const t = tabs.get(tabId);
   if (!t) return;
   tabs.delete(tabId);
@@ -398,18 +489,15 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   badge();
 });
 
-chrome.windows.onRemoved.addListener((windowId) => {
-  for (const p of [...prompts.values()]) if (p.windowId === windowId) p.answer('no');
-});
-
 function stopAll() {
+  for (const owner of [...busy.keys()]) idle(owner);
   for (const ch of [...channels.keys()]) endChannel(ch, true);
   for (const id of [...tabs.keys()]) release(id);
   badge();
 }
 
 function badge() {
-  const n = [...tabs.values()].filter((t) => t.ch).length;
+  const n = [...tabs.values()].filter((t) => t.ch && (!t.home || t.attached)).length;
   chrome.action.setBadgeBackgroundColor({ color: ready ? '#6d5cf6' : '#8a8a94' });
   chrome.action.setBadgeText({ text: ready ? (n ? String(n) : '') : '…' });
 }
@@ -420,12 +508,36 @@ async function answerPage(m) {
   switch (m.type) {
     case 'state': {
       const { sites = [], all = false, askFor = [] } = await chrome.storage.local.get(['sites', 'all', 'askFor']);
-      return { version: VERSION, connected: ready, sessions: channels.size, sites, all, askFor, given: tabs.has(m.tabId), shared: !!tabs.get(m.tabId)?.shared };
+      return { version: VERSION, connected: ready, sessions: channels.size, sites, all, askFor, given: tabs.has(m.tabId) && !tabs.get(m.tabId).home, shared: !!tabs.get(m.tabId)?.shared && !tabs.get(m.tabId).home };
     }
+    case 'home': {
+      // A tab an agent opened is not the person's: the chat stays with the one before.
+      if (tabs.get(m.tabId) && !tabs.get(m.tabId).shared) return {};
+      homes.set(m.owner, m.tabId);
+      if (busy.get(m.owner) !== m.tabId) idle(m.owner);
+      busy.set(m.owner, m.tabId);
+      void glow(m.tabId);
+      for (const [ch, c] of channels) {
+        if (c.owner !== m.owner) continue;
+        for (const id of await takeHome(ch, c)) if (id !== m.tabId) emit(ch, 'Target.targetCreated', { targetInfo: await info(id) });
+        // "home" as opener: GodCLI's session shows this tab.
+        if (tabs.get(m.tabId)?.ch === ch) emit(ch, 'Target.targetCreated', { targetInfo: await info(m.tabId, 'home') });
+      }
+      return badge();
+    }
+    case 'idle':
+      return idle(m.owner);
     case 'give': {
       const tab = await chrome.tabs.get(m.tabId);
       if (!siteOf(tab.url || '')) throw new Error('empty');
-      if (tabs.has(tab.id)) return {};
+      const held = tabs.get(tab.id);
+      if (held?.home) {
+        // Given by hand: its site is allowed, as for any given tab.
+        held.home = false;
+        if (channels.has(held.ch)) await consentToShared(channels.get(held.ch), tab.id);
+        return badge();
+      }
+      if (held) return {};
       // To the session at work when there is one, else to the next that starts.
       const ch = [...channels.keys()].pop() || '';
       tabs.set(tab.id, { ch, shared: true });
