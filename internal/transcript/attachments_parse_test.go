@@ -41,6 +41,13 @@ func TestTaskNotice(t *testing.T) {
 	}
 }
 
+func TestAgentMessageIsANote(t *testing.T) {
+	n, ok := notice("<agent-message from=\"ab12\">\nPrimo pezzo pronto.\nSecondo in corso.\n</agent-message>")
+	if !ok || n.Status != "agent" || n.Summary != "Primo pezzo pronto." || n.Content != "Primo pezzo pronto.\nSecondo in corso." {
+		t.Fatalf("%+v %v", n, ok)
+	}
+}
+
 func TestEffortCommandIsANote(t *testing.T) {
 	row := func(content string) []byte {
 		b, _ := json.Marshal(map[string]any{"type": "user", "uuid": "u1", "sessionId": "s", "timestamp": "2026-12-20T00:00:00Z", "message": map[string]any{"role": "user", "content": content}})

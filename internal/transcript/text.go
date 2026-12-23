@@ -266,6 +266,30 @@ func formatDuration(ms int64) string {
 	return fmt.Sprintf("%dm %ds", s/60, s%60)
 }
 
+// agentNotice turns a message an agent sent to the session ("<agent-message from=…>"), which
+// Claude Code writes in the user's place, into a note: the person did not write it.
+func agentNotice(s string) (Message, bool) {
+	t := strings.TrimSpace(s)
+	if !strings.HasPrefix(t, "<agent-message") {
+		return Message{}, false
+	}
+	_, body, found := strings.Cut(t, ">")
+	if !found {
+		return Message{}, false
+	}
+	body = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(body), "</agent-message>"))
+	first, _, _ := strings.Cut(body, "\n")
+	return Message{Kind: KindTaskNotification, Status: "agent", Summary: strings.TrimSpace(first), Content: body}, true
+}
+
+// notice is a row written in the user's place that shows as a note.
+func notice(s string) (Message, bool) {
+	if n, ok := agentNotice(s); ok {
+		return n, true
+	}
+	return taskNotice(s)
+}
+
 // taskNotice turns the note Claude Code writes in the user's place when a
 // background command or agent ends ("<task-notification>…") into a one-line
 // status: the person did not write it.

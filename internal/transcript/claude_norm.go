@@ -313,7 +313,7 @@ func claudeUser(raw *cRow, baseID string, content json.RawMessage, mk func(Messa
 				m.Content = toolContentText(p.Content)
 				out = append(out, mk(m))
 			case "text":
-				if n, ok := taskNotice(p.Text); ok {
+				if n, ok := notice(p.Text); ok {
 					n.ID = baseID + "_text_" + strconv.Itoa(i)
 					out = append(out, mk(n))
 					continue
@@ -347,7 +347,7 @@ func claudeUser(raw *cRow, baseID string, content json.RawMessage, mk func(Messa
 	}
 
 	// A plain string.
-	if n, ok := taskNotice(str); ok {
+	if n, ok := notice(str); ok {
 		n.ID = baseID
 		return []Message{mk(n)}
 	}
