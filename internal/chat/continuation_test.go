@@ -78,4 +78,20 @@ func TestCarryOnKeepsTheTitle(t *testing.T) {
 	if got, _ := title("new3"); got != "Scelto da me" {
 		t.Fatalf("own title: %q", got)
 	}
+	// After /clear, again and again, the name and the icon stay.
+	exec("INSERT INTO row_icons (key, icon) VALUES ('session:claude:new3', '🚀')")
+	s.keepTitle(ctx, key{"claude", "new3"}, key{"claude", "cleared"})
+	s.keepTitle(ctx, key{"claude", "cleared"}, key{"claude", "cleared2"})
+	s.keepTitle(ctx, key{"claude", "old"}, key{"claude", "cleared3"})
+	if a, _ := title("cleared2"); a != "Scelto da me" {
+		t.Fatalf("cleared twice: %q", a)
+	}
+	if a, _ := title("cleared3"); a != "Passaggio account GodCLI" {
+		t.Fatalf("cleared, transcript title: %q", a)
+	}
+	var icon string
+	_ = db.QueryRowContext(ctx, "SELECT icon FROM row_icons WHERE key = 'session:claude:cleared2'").Scan(&icon)
+	if icon != "🚀" {
+		t.Fatalf("icon %q", icon)
+	}
 }

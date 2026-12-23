@@ -541,6 +541,9 @@ func (s *Service) HandleHook(ctx context.Context, event string, input map[string
 			s.startedMode(k.provider, k.session, mode)
 			if reason == "account" {
 				s.carryOn(old, k)
+			} else {
+				// After /clear it is the same session to the user, under the same name.
+				s.keepTitle(context.Background(), old, k)
 			}
 			s.link(old, k, reason)
 			s.Bus.Broadcast(Event{"type": "session_started", "provider": k.provider, "sessionId": k.session, "terminalId": terminalID,
