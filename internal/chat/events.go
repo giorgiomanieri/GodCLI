@@ -15,8 +15,10 @@ type Client struct {
 
 	mu                sync.Mutex
 	provider, session string
-	closed            bool
-	local             bool
+	// side is the session of a second chat beside the first (the skill creator's).
+	sideProvider, side string
+	closed             bool
+	local              bool
 }
 
 // SetLocal marks the client as an interface on this computer (the window, a browser here).
@@ -39,10 +41,17 @@ func (c *Client) Watch(provider, session string) {
 	c.mu.Unlock()
 }
 
-func (c *Client) watching() (string, string) {
+// WatchSide records the session of the chat beside the first one ("" when none).
+func (c *Client) WatchSide(provider, session string) {
+	c.mu.Lock()
+	c.sideProvider, c.side = provider, session
+	c.mu.Unlock()
+}
+
+func (c *Client) watching() [2][2]string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.provider, c.session
+	return [2][2]string{{c.provider, c.session}, {c.sideProvider, c.side}}
 }
 
 // Bus fans events out to the connected clients.
@@ -88,8 +97,8 @@ func (b *Bus) ToClient(c *Client, e Event) {
 // ToWatchers sends an event to the clients showing a session.
 func (b *Bus) ToWatchers(provider, session string, e Event) {
 	b.send(e, func(c *Client) bool {
-		p, s := c.watching()
-		return p == provider && s == session
+		w, k := c.watching(), [2]string{provider, session}
+		return w[0] == k || w[1] == k
 	})
 }
 
@@ -102,8 +111,10 @@ func (b *Bus) Watched() map[[2]string]bool {
 	defer b.mu.Unlock()
 	out := map[[2]string]bool{}
 	for c := range b.clients {
-		if p, s := c.watching(); s != "" {
-			out[[2]string{p, s}] = true
+		for _, w := range c.watching() {
+			if w[1] != "" {
+				out[w] = true
+			}
 		}
 	}
 	return out

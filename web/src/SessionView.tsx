@@ -12,6 +12,7 @@ import { chatPathHandlers, useLinks } from '@/links';
 import { SessionHeader, type HeaderState } from '@/SessionHeader';
 import { shownModel } from '@/shownModel';
 import { narrow, setControls } from '@/store';
+import { SkillsPanel } from '@/SkillsPanel';
 import { SubagentPanel } from '@/SubagentPanel';
 import { useSubagents } from '@/subagents';
 import { clearTabStatus, setTabStatus, tabByKey, updateTab, type Tab, type View } from '@/tabs';
@@ -86,6 +87,15 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
   const subagents = useSubagents(session, () => c.activity().state !== 'idle');
   /** The subagents panel: closed, the list (''), or one subagent. */
   const [panel, setPanel] = createSignal<string>();
+  const [skills, setSkills] = createSignal(false);
+  const toggleSkills = () => {
+    const next = !(skills() && pane() === 'chat');
+    // It stands beside the chat, and takes the subagents' place.
+    if (next && pane() !== 'chat') setPane(props.tabKey, 'chat');
+    if (next) setPanel(undefined);
+    setSkills(next);
+  };
+  createEffect(() => panel() !== undefined && setSkills(false));
   const [terminalUsed, setTerminalUsed] = createSignal(false);
   // The project's work queue beside the chat: on a wide screen one choice kept for every tab,
   // on a phone (where it covers the chat) opened for the moment only.
@@ -154,6 +164,8 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
         subagents={subagents.running().length}
         subagentsDone={subagents.finished().filter((a) => a.sessionId).length}
         panelOpen={panel() !== undefined}
+        skillsOpen={skills() && pane() === 'chat'}
+        onSkills={toggleSkills}
         onSubagents={() => setPanel(panel() === undefined ? '' : undefined)}
         codaCount={coda.waitingCount()}
         codaOpen={codaShown()}
@@ -191,6 +203,12 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
         </Show>
         <Show when={codaShown()}>
           <CodaPanel snapshot={coda.snapshot()} failed={coda.failed()} onClose={closeCoda} onChanged={() => void coda.refresh()} />
+        </Show>
+        {/* Kept while another view is shown, so its chat goes on. */}
+        <Show when={skills()}>
+          <div class="skills-slot" classList={{ hidden: pane() !== 'chat' }}>
+            <SkillsPanel provider={session().provider} cwd={session().cwd} active={props.active && pane() === 'chat'} onClose={() => setSkills(false)} />
+          </div>
         </Show>
         <Show when={panel() !== undefined && session().id && pane() === 'chat'}>
           <SubagentPanel

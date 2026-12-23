@@ -1,4 +1,5 @@
 import * as agentcfg from './ext/agentcfg';
+import * as skills from './ext/skills';
 import * as extras from './ext/extras';
 import * as more from './ext/more';
 import * as annotate from './ext/annotate';
@@ -561,5 +562,5 @@ const base: BaseDict = {
   'about.license': 'Licencia AGPL-3.0',
 };
 
-export const es: Dict = { ...base, ...workspace.es, ...agentcfg.es, ...extras.es, ...more.es, ...browser.es, ...annotate.es, ...images.es, ...taskmaster.es, ...tailscale.es, ...importer.es, ...usage.es, ...coda.es, ...sidebar.es, ...worktrees.es, ...chatview.es, ...chattools.es, ...cloud.es,
+export const es: Dict = { ...base, ...workspace.es, ...agentcfg.es, ...skills.es, ...extras.es, ...more.es, ...browser.es, ...annotate.es, ...images.es, ...taskmaster.es, ...tailscale.es, ...importer.es, ...usage.es, ...coda.es, ...sidebar.es, ...worktrees.es, ...chatview.es, ...chattools.es, ...cloud.es,
   ...localagent.es };

@@ -1,4 +1,5 @@
 import * as agentcfg from './ext/agentcfg';
+import * as skills from './ext/skills';
 import * as extras from './ext/extras';
 import * as more from './ext/more';
 import * as annotate from './ext/annotate';
@@ -561,7 +562,7 @@ const base = {
 } as const;
 
 /** The whole dictionary: the base strings plus those of each block. */
-export const it = { ...base, ...workspace.it, ...agentcfg.it, ...extras.it, ...more.it, ...browser.it, ...annotate.it, ...images.it, ...taskmaster.it, ...tailscale.it, ...importer.it, ...usage.it, ...coda.it, ...sidebar.it, ...worktrees.it, ...chatview.it, ...chattools.it, ...cloud.it,
+export const it = { ...base, ...workspace.it, ...agentcfg.it, ...skills.it, ...extras.it, ...more.it, ...browser.it, ...annotate.it, ...images.it, ...taskmaster.it, ...tailscale.it, ...importer.it, ...usage.it, ...coda.it, ...sidebar.it, ...worktrees.it, ...chatview.it, ...chattools.it, ...cloud.it,
   ...localagent.it } as const;
 
 export type BaseDict = Record<keyof typeof base, string>;

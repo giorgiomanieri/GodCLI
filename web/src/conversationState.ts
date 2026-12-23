@@ -85,7 +85,8 @@ export function mergeInPlace(current: Message[], page: Message[]): Message[] {
 /** How long a message sent into a running turn waits before it goes, so it can be taken back. */
 export const STEER_HOLD_MS = 3000;
 
-export function useConversation(session: () => Session, active: () => boolean, tabKey: string) {
+/** `side`: a chat beside a tab's, not one of the tabs; `onCreated` gets the id of its new session. */
+export function useConversation(session: () => Session, active: () => boolean, tabKey: string, opts: { side?: boolean; onCreated?: (id: string) => void } = {}) {
   const [messages, setMessages] = createSignal<Message[]>([]);
   const [pending, setPending] = createSignal<Message[]>([]);
   // Messages sent into a running turn, held a few seconds so they can be taken back (cancelSteer).
@@ -190,7 +191,7 @@ export function useConversation(session: () => Session, active: () => boolean, t
         setMeta(undefined);
       }
       // Watch first, then load: whatever arrives in between is merged by id.
-      if (active()) watch(provider(), current || undefined);
+      if (active()) watch(provider(), current || undefined, opts.side);
       if (current) void refresh(current);
     }),
   );
@@ -199,13 +200,13 @@ export function useConversation(session: () => Session, active: () => boolean, t
       active,
       (now) => {
         if (!now) return;
-        watch(provider(), id() || undefined);
+        watch(provider(), id() || undefined, opts.side);
         if (id()) void refresh(id());
       },
       { defer: true },
     ),
   );
-  onCleanup(() => id() && unwatch(provider(), id()));
+  onCleanup(() => id() && unwatch(provider(), id(), opts.side));
 
   useEvent('messages', (e) => {
     if (!isMine(e.provider, e.sessionId)) return;
@@ -336,7 +337,8 @@ export function useConversation(session: () => Session, active: () => boolean, t
       clearAttentionForNew(provider(), session().cwd);
       if (!id()) {
         setCodeModeForNewSession(undefined);
-        sessionCreated(tabKey, res.sessionId);
+        if (opts.onCreated) opts.onCreated(res.sessionId);
+        else sessionCreated(tabKey, res.sessionId);
       }
       return true;
     } catch (e) {

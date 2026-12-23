@@ -148,6 +148,10 @@ func TestAgentConfigRoutes(t *testing.T) {
 	expect(js("GET", "/api/agents/claude/skills/user/helper", ""), 200, "body")
 	folder, _ := json.Marshal(map[string]string{"scope": "user", "folder": root})
 	expect(js("POST", "/api/agents/claude/skills/install", string(folder)), 403, "PATH_OUTSIDE")
+	expect(js("PUT", "/api/agents/claude/skills/user/helper", `{"content":"---\nname: helper\ndescription: Changed\n---\nbody"}`), 204, "")
+	expect(js("GET", "/api/agents/claude/skills", ""), 200, "Changed")
+	expect(js("PUT", "/api/agents/claude/skills/user/helper", `{"content":"nothing"}`), 400, "SKILL_NO_DESCRIPTION")
+	expect(js("POST", "/api/agents/claude/skills/creator", `{"project":""}`), 200, "skill-creator")
 	expect(js("DELETE", "/api/agents/claude/skills/user/helper", ""), 204, "")
 	expect(js("DELETE", "/api/agents/claude/skills/user/helper", ""), 404, "NOT_FOUND")
 

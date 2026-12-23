@@ -72,6 +72,28 @@ func TestPermissionsLifecycle(t *testing.T) {
 	}
 }
 
+// A chat beside the first one is followed too, without taking its place.
+func TestBusFollowsTheSideSession(t *testing.T) {
+	b := NewBus()
+	c, done := b.Connect()
+	defer done()
+	c.Watch("claude", "main")
+	c.WatchSide("claude", "side")
+	for _, id := range []string{"main", "side", "other"} {
+		b.ToWatchers("claude", id, Event{"type": id})
+	}
+	if len(c.Out) != 2 {
+		t.Fatalf("%d events", len(c.Out))
+	}
+	if w := b.Watched(); !w[[2]string{"claude", "main"}] || !w[[2]string{"claude", "side"}] {
+		t.Fatalf("watched: %v", w)
+	}
+	c.WatchSide("", "")
+	if w := b.Watched(); len(w) != 1 {
+		t.Fatalf("watched: %v", w)
+	}
+}
+
 func TestBusSendsMessagesOnlyToWatchers(t *testing.T) {
 	b := NewBus()
 	a, closeA := b.Connect()

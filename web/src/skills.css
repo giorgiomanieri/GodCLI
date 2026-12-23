@@ -1,0 +1,36 @@
+/* The Skills panel beside the chat (SkillsPanel.tsx). */
+.skills-slot { display: contents; }
+.skills-slot.hidden { display: none; }
+.skills-panel { width: min(30rem, 46%); }
+.skills-error { padding: 0 var(--s3); }
+.skills-panel .side-panel-head { gap: var(--s1); }
+.skills-agents { display: flex; gap: 2px; margin-right: var(--s1); }
+.skills-agents button { border: 0; background: none; padding: 2px 8px; border-radius: 6px; font: inherit; font-size: var(--fs-xs); color: var(--text-3); cursor: pointer; }
+.skills-agents button[aria-pressed="true"] { color: var(--text); background: var(--accent-soft); }
+.skills-body { display: flex; flex-direction: column; }
+.skills-body > * { flex: none; }
+.skills-search { border: 0; border-bottom: 1px solid var(--border); background: none; color: inherit; font: inherit; font-size: var(--fs-sm); padding: var(--s1) 0 var(--s2); margin-bottom: var(--s2); }
+.skills-search:focus-visible { outline: none; border-color: var(--text-3); }
+.skills-group summary { cursor: pointer; list-style: none; padding: var(--s3) var(--s2) var(--s1); font-size: var(--fs-xs); color: var(--text-3); }
+.skills-group summary::-webkit-details-marker { display: none; }
+.skills-group summary span { opacity: .6; margin-left: 4px; }
+.skills-group ul { list-style: none; margin: 0; padding: 0; }
+.skills-item { min-width: 0; border-radius: 8px; }
+.skills-item.open { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.skills-row { display: block; width: 100%; padding: 5px var(--s2); border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.skills-row:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.skills-plugin { margin-left: var(--s2); color: var(--text-3); font-size: var(--fs-xs); }
+.skills-desc { margin: 0; font-size: var(--fs-xs); color: var(--text-3); }
+.skills-detail { display: flex; flex-direction: column; gap: var(--s2); padding: 0 var(--s2) var(--s2); min-width: 0; }
+.skills-detail .acfg-skill-md { margin: 0; max-height: 40vh; }
+.skills-editor { width: 100%; min-height: 40vh; resize: vertical; font-size: var(--fs-xs); }
+.skills-actions { display: flex; gap: var(--s1); flex-wrap: wrap; }
+.skills-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.skills-chat.hidden { display: none; }
+.skills-chat .column { padding: 0 var(--s3); }
+.skills-chat .messages { padding-top: var(--s3); }
+.skills-added { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: 10px; font-size: var(--fs-sm); }
+.skills-form { position: relative; margin: 0; }
+.skills-form textarea { display: block; width: 100%; resize: none; padding-right: 44px; }
+.skills-send { position: absolute; right: 6px; bottom: 6px; }
+@media (max-width: 760px) { .skills-panel { width: 100%; } }

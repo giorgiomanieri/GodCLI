@@ -69,7 +69,9 @@ func registerAgentConfigWith(mux *http.ServeMux, a *authRoutes, d Deps, svc *age
 	mux.Handle("PATCH /api/agents/{provider}/mcp/{name}", h(r.toggleMCP))
 	mux.Handle("GET /api/agents/{provider}/skills", h(r.skills))
 	mux.Handle("GET /api/agents/{provider}/skills/{scope}/{name}", h(r.skill))
+	mux.Handle("PUT /api/agents/{provider}/skills/{scope}/{name}", h(r.saveSkill))
 	mux.Handle("DELETE /api/agents/{provider}/skills/{scope}/{name}", h(r.deleteSkill))
+	mux.Handle("POST /api/agents/claude/skills/creator", h(r.skillCreator))
 	mux.Handle("POST /api/agents/{provider}/skills/install", h(r.installSkill))
 	mux.Handle("GET /api/agents/{provider}/mods", h(r.mods))
 	mux.Handle("PUT /api/agents/{provider}/mods/{id}", h(r.setMod))
@@ -389,6 +391,41 @@ func (r *agentCfgRoutes) deleteSkill(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (r *agentCfgRoutes) saveSkill(w http.ResponseWriter, req *http.Request) {
+	p, ok := agentcfgProvider(w, req)
+	if !ok {
+		return
+	}
+	var body struct {
+		Content string `json:"content"`
+		Project string `json:"project"`
+	}
+	if !readJSON(w, req, &body, 2<<20) {
+		return
+	}
+	if err := r.svc.SaveSkill(req.Context(), p, req.PathValue("scope"), req.PathValue("name"), body.Project, body.Content); err != nil {
+		r.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// skillCreator gives the folder the chat that creates skills runs in.
+func (r *agentCfgRoutes) skillCreator(w http.ResponseWriter, req *http.Request) {
+	var body struct {
+		Project string `json:"project"`
+	}
+	if !readJSON(w, req, &body, 8<<10) {
+		return
+	}
+	cwd, err := r.svc.Creator(req.Context(), r.svc.Dirs.DataDir, body.Project)
+	if err != nil {
+		r.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"cwd": cwd})
 }
 
 // installSkill takes JSON {scope, project, folder} for a folder on this

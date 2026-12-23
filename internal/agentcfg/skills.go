@@ -151,7 +151,11 @@ func frontmatter(file string) (name, desc string) {
 		return "", ""
 	}
 	defer f.Close()
-	sc := bufio.NewScanner(io.LimitReader(f, 64<<10))
+	return parseFrontmatter(f)
+}
+
+func parseFrontmatter(r io.Reader) (name, desc string) {
+	sc := bufio.NewScanner(io.LimitReader(r, 64<<10))
 	sc.Buffer(make([]byte, 64<<10), 64<<10)
 	if !sc.Scan() || strings.TrimSpace(strings.TrimPrefix(sc.Text(), "\xef\xbb\xbf")) != "---" {
 		return "", ""
@@ -241,7 +245,7 @@ func (s *Service) SkillContent(ctx context.Context, provider, scope, plugin, nam
 		return sk, "", errNotFound("skill")
 	}
 	defer f.Close()
-	data, _ := io.ReadAll(io.LimitReader(f, 256<<10))
+	data, _ := io.ReadAll(io.LimitReader(f, maxSkillMD))
 	return sk, string(data), nil
 }
 

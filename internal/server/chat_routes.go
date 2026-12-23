@@ -238,9 +238,15 @@ func (c *chatRoutes) events(w http.ResponseWriter, r *http.Request) {
 				Type      string `json:"type"`
 				Provider  string `json:"provider"`
 				SessionID string `json:"sessionId"`
+				// Side: the session of a chat beside the first one, which stays in view.
+				Side bool `json:"side"`
 			}
 			if json.Unmarshal(data, &msg) == nil && msg.Type == "watch" {
-				client.Watch(msg.Provider, msg.SessionID)
+				if msg.Side {
+					client.WatchSide(msg.Provider, msg.SessionID)
+				} else {
+					client.Watch(msg.Provider, msg.SessionID)
+				}
 				c.svc.ShowQuestion(client, msg.Provider, msg.SessionID)
 			}
 		}
