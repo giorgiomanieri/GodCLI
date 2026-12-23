@@ -28,7 +28,7 @@ import java.util.concurrent.Executors
 
 /** One line of the list: a project's name or one of its sessions. */
 private sealed interface Line {
-    data class Heading(val name: String) : Line
+    data class Heading(val path: String, val name: String, val isOpen: Boolean, val count: Int, val light: Light) : Line
 
     data class Entry(val row: TreeRow) : Line
 }
@@ -71,6 +71,8 @@ class SidebarController(private val host: Host, private val state: LiveState) {
     private var lines = emptyList<Line>()
     private val preferences by lazy { context.getSharedPreferences("sidebar", Context.MODE_PRIVATE) }
     private val collapsed by lazy { HashSet(preferences.getStringSet("collapsed", emptySet()).orEmpty()) }
+
+    private val closedProjects by lazy { HashSet(preferences.getStringSet("closedProjects", emptySet()).orEmpty()) }
 
     private val search by lazy {
         EditText(context).apply {
@@ -263,7 +265,12 @@ class SidebarController(private val host: Host, private val state: LiveState) {
             val isSearching = needle.isNotEmpty()
             if (isSearching && needle !in name.lowercase(Locale.getDefault())) list = list.filter { needle in it.label.lowercase(Locale.getDefault()) }
             if (list.isEmpty()) continue
-            next.add(Line.Heading(name))
+            val path = group.project.path
+            // While searching every match shows, also in a closed project.
+            val isOpen = isSearching || path !in closedProjects
+            val light = if (isOpen) Light.OFF else groupLight(Light.OFF, list.map { lightOf(it.ref, state.live, state.attention.keys) })
+            next.add(Line.Heading(path, name, isOpen, list.size, light))
+            if (!isOpen) continue
             // While searching every match shows, also one under a closed parent.
             buildTree(list, data.nests, if (isSearching) emptySet() else collapsed, state.live, state.attention.keys).forEach { next.add(Line.Entry(it)) }
         }
@@ -275,6 +282,12 @@ class SidebarController(private val host: Host, private val state: LiveState) {
     private fun toggle(ref: Ref) {
         if (!collapsed.remove(ref.key)) collapsed.add(ref.key)
         preferences.edit().putStringSet("collapsed", HashSet(collapsed)).apply()
+        render()
+    }
+
+    private fun toggleProject(path: String) {
+        if (!closedProjects.remove(path)) closedProjects.add(path)
+        preferences.edit().putStringSet("closedProjects", HashSet(closedProjects)).apply()
         render()
     }
 
@@ -326,6 +339,35 @@ class SidebarController(private val host: Host, private val state: LiveState) {
         }
     }
 
+    /** A project's name: a tap closes or opens its sessions. Closed, it says how many and whether one needs a look. */
+    private inner class HeadingView(context: Context) : LinearLayout(context) {
+        val arrow = TextView(context).apply {
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(context.getColor(R.color.text_2))
+        }
+        val name = context.label("", 12f, R.color.text_muted, true).apply {
+            isSingleLine = true
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        val light = LightView(context)
+        val count = context.label("", 12f, R.color.text_muted)
+
+        init {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = context.dp(42)
+            setPadding(0, context.dp(6), context.dp(10), 0)
+            addView(arrow, params(context.dp(26), context.dp(36)))
+            addView(name, params(0, WRAP, 1f))
+            addView(light)
+            addView(count, params(WRAP).apply { marginStart = context.dp(8) })
+            background = context.pressable(null)
+            isClickable = true
+            isFocusable = true
+        }
+    }
+
     private inner class Holder(view: View) : RecyclerView.ViewHolder(view)
 
     private inner class Adapter : RecyclerView.Adapter<Holder>() {
@@ -335,7 +377,7 @@ class SidebarController(private val host: Host, private val state: LiveState) {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
             val view = if (viewType == 0) {
-                context.label("", 12f, R.color.text_muted, true).apply { setPadding(context.dp(8), context.dp(14), context.dp(8), context.dp(4)) }
+                HeadingView(context)
             } else {
                 EntryView(context)
             }
@@ -345,9 +387,19 @@ class SidebarController(private val host: Host, private val state: LiveState) {
 
         override fun onBindViewHolder(holder: Holder, position: Int) {
             when (val line = lines[position]) {
-                is Line.Heading -> (holder.itemView as TextView).text = line.name
+                is Line.Heading -> bind(holder.itemView as HeadingView, line)
                 is Line.Entry -> bind(holder.itemView as EntryView, line.row)
             }
+        }
+
+        private fun bind(view: HeadingView, line: Line.Heading) {
+            view.arrow.text = if (line.isOpen) "▾" else "▸"
+            view.name.text = line.name
+            view.light.light = line.light
+            view.light.visibility = if (line.light == Light.OFF) View.GONE else View.VISIBLE
+            view.count.text = line.count.toString()
+            view.count.visibility = if (line.isOpen) View.GONE else View.VISIBLE
+            view.setOnClickListener { toggleProject(line.path) }
         }
 
         private fun bind(view: EntryView, row: TreeRow) {
