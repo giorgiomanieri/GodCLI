@@ -80,8 +80,8 @@ export function SubagentPanel(props: {
               <Show when={props.finished.length}>
                 <details class="subagent-done" open={!props.list.length}>
                   <summary>{t('sub.finished', { count: props.finished.length })}</summary>
-                  <button type="button" class="btn ghost sm subagent-clear" onClick={() => props.onClearFinished()} title={t('sub.clearTitle')}>
-                    <Icon name="trash" size={14} /> {t('sub.clear')}
+                  <button type="button" class="icon-btn sm subagent-clear" onClick={() => props.onClearFinished()} aria-label={t('sub.clear')} title={t('sub.clearTitle')}>
+                    <Icon name="trash" size={14} />
                   </button>
                   <ul class="subagent-list">
                     <For each={props.finished}>{(a) => item(a, false)}</For>
