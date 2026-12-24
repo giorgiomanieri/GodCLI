@@ -19,6 +19,8 @@ export type CodaEntry = {
   provider: Provider | '';
   title: string;
   archived: boolean;
+  /** What a running session asks the person: the tool of each request, "" for a question in its terminal. */
+  asks?: string[];
 };
 /** What GET /api/coda answers: one project's queue (empty lists when it has none). */
 export type CodaSnapshot = {
@@ -46,7 +48,10 @@ const CLOSED_POLL_MS = 45_000;
 export function scopeCoda(snapshot: CodaSnapshot, session: { provider: string; id: string }): CodaSnapshot {
   const key = keyOf(session);
   const under = descendantsOf(key);
-  const entries = snapshot.entries.filter((e) => e.sessionId === session.id || under.has(keyOf({ provider: e.provider, id: e.sessionId })));
+  // A session with nothing to tell has no row.
+  const entries = snapshot.entries.filter(
+    (e) => (e.sessionId === session.id || under.has(keyOf({ provider: e.provider, id: e.sessionId }))) && (e.tasks.length || e.waiting.length || e.asks?.length || e.error),
+  );
   return parentOf().has(key) ? { ...snapshot, entries, user: [], later: {} } : { ...snapshot, entries };
 }
 
@@ -86,6 +91,12 @@ export function useCoda(session: () => { provider: string; id: string; cwd: stri
   useEvent('coda', (e) => {
     if (e.project === project() && enabled()) void load();
   });
+  // What the sessions do now GodCLI tells with their activity: read again, not at every tool.
+  let soon: ReturnType<typeof setTimeout> | undefined;
+  useEvent('activity', () => {
+    if (!soon && enabled() && open()) soon = setTimeout(() => ((soon = undefined), void load()), 1500);
+  });
+  onCleanup(() => clearTimeout(soon));
   useReconnect(() => void load());
 
   /** The last queue read, only while it is the current project's. */
@@ -95,7 +106,7 @@ export function useCoda(session: () => { provider: string; id: string; cwd: stri
   });
   const waitingCount = () => {
     const s = snapshot();
-    return s ? s.entries.reduce((n, e) => n + e.waiting.length, 0) + s.user.length : 0;
+    return s ? s.entries.reduce((n, e) => n + e.waiting.length + (e.asks?.length ?? 0), 0) + s.user.length : 0;
   };
   return { snapshot, failed, waitingCount, refresh: load };
 }

@@ -78,3 +78,4 @@ button.coda-session-name:hover { text-decoration: underline; color: var(--accent
 .taskbar-seg.now { background: color-mix(in srgb, var(--accent) 50%, transparent); animation: taskbar-pulse 1.6s ease-in-out infinite; }
 @keyframes taskbar-pulse { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .taskbar-seg.now { animation: none; } }
+.coda-ask { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
