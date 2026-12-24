@@ -101,7 +101,7 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
   // on a phone (where it covers the chat) opened for the moment only.
   const [phoneCoda, setPhoneCoda] = createSignal(false);
   const codaShown = () => !!session().cwd && pane() === 'chat' && (narrow() ? phoneCoda() : codaPanelOpen());
-  const coda = useCoda(() => session().cwd, codaShown, () => props.active);
+  const coda = useCoda(session, codaShown, () => props.active);
   const toggleCoda = () => {
     const next = !codaShown();
     // The panel stands beside the chat: from Files or Tasks the button brings both.

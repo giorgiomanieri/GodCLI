@@ -128,6 +128,13 @@ outside the project; texts are cut at 300 characters, lists at 50.
 - `GET /api/extras/coda` → `{ "projects": [ { "path", "name", "updatedAt", "user": [], "later": {},
   "entries": [ { "sessionId", "name", "updatedAt", "tasks": [{ "id", "text", "state" }], "waiting": [],
   "error"?: "...", "provider": "claude"|"codex"|"", "title": "..." } ] } ] }` (only projects that have a queue).
+- `GET /api/coda?project=` (the panel beside the chat) merges those files with what GodCLI sees of the sessions
+  running in that folder, of every agent: the request of the turn with the step of its plan (`inCorso`, no id), the
+  messages still waiting (`inCoda`, no id) and `asks` (questions and permissions). A file's `inCorso` tasks are
+  left out for a running session: agents write only what was put off and what waits for the person. The panel shows
+  the session of the tab and those nested under it.
+  Reading it also deletes the session files nobody needs: of a session not running, not written for a day, that is
+  archived or has nothing put off and nothing waiting; a week for one GodCLI does not know.
 - `POST /api/extras/coda/task` body `{ "projectPath", "sessionId", "taskId", "action": "pause"|"resume" }` →
   `{ "ok": true, "message": "[GodCLI queue] pause c1" }`: sends that message to the session that owns the
   file (like a chat message). The project must be one the catalog knows, the session one of its sessions,

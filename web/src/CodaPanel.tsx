@@ -24,8 +24,8 @@ const waitingKeyOf = (source: string, text: string) => source + '\n' + text;
 const nameOf = (e: CodaEntry) => e.name || e.title || e.sessionId.slice(0, 8);
 
 /**
- * Rendered by SessionView beside the chat: what each session of the project
- * does, has queued and waits for, read from <project>/.godcli/coda (the
+ * Rendered by SessionView beside the chat: what the session and those nested under it
+ * do, have queued and wait for, read from <project>/.godcli/coda (the
  * folder CodeCLI also uses). Pause and resume send the session a
  * "[GodCLI queue]" message through the chat; ✕ hides a waiting item. On a
  * wide screen its left edge is dragged (or moved with the arrow keys) to
@@ -142,6 +142,7 @@ export function CodaPanel(props: { snapshot?: CodaSnapshot; failed: boolean; onC
       ...entries().flatMap((e) => e.waiting.map((text) => ({ source: e.sessionId, who: nameOf(e), text }))),
       ...(props.snapshot?.user ?? []).map((text) => ({ source: USER_SOURCE, who: t('coda.coordinator'), text })),
     ].filter((item) => !removed().has(waitingKeyOf(item.source, item.text)));
+  const asks = () => entries().flatMap((e) => (e.asks ?? []).map((tool) => ({ who: nameOf(e), tool, entry: e })));
   const later = () => Object.entries(props.snapshot?.later ?? {});
 
   const open = (e: CodaEntry) => e.provider && void openSessionById(e.provider, e.sessionId);
@@ -154,7 +155,8 @@ export function CodaPanel(props: { snapshot?: CodaSnapshot; failed: boolean; onC
     const notice = () => (waitingAnswer() && request()!.expired ? request()!.error || t('coda.noConfirm') : '');
     const paused = () => p.task.state === 'inPausa';
     const marker = () => (p.task.state === 'inCorso' ? '▶' : paused() ? '⏸' : p.queued + '.');
-    const canPress = () => !p.entry.archived && !!p.entry.provider;
+    // Those GodCLI fills by itself have no id: nothing to pause by name.
+    const canPress = () => !!p.task.id && !p.entry.archived && !!p.entry.provider;
     return (
       <li class={'coda-task ' + p.task.state}>
         <div class="coda-task-row">
@@ -217,12 +219,22 @@ export function CodaPanel(props: { snapshot?: CodaSnapshot; failed: boolean; onC
         <Show when={props.snapshot?.error}>
           <p class="coda-error">{props.snapshot!.error}</p>
         </Show>
-        <Show when={waiting().length > 0}>
+        <Show when={waiting().length + asks().length > 0}>
           <section class="coda-waiting" data-testid="coda-waiting">
             <h3>
-              {t('coda.waiting')} ({waiting().length})
+              {t('coda.waiting')} ({waiting().length + asks().length})
             </h3>
             <ul>
+              <For each={asks()}>
+                {(a) => (
+                  <li>
+                    <button type="button" class="coda-waiting-text coda-ask" onClick={() => open(a.entry)} title={t('coda.open')}>
+                      <span class="coda-who">{a.who}</span>{' '}
+                      {a.tool === 'AskUserQuestion' ? t('coda.askQuestion') : a.tool ? t('coda.askPermission', { tool: a.tool }) : t('coda.askTerminal')}
+                    </button>
+                  </li>
+                )}
+              </For>
               <For each={waiting()}>
                 {(item) => (
                   <li>

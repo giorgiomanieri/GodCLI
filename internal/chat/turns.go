@@ -46,6 +46,7 @@ type turnProc struct {
 	// state is what the interfaces show, turn what the turn does (waiting.go).
 	state  string
 	turn   string
+	cwd    string
 	cancel context.CancelFunc
 	queue  []SendRequest
 	last   string
@@ -108,7 +109,7 @@ func (s *Service) runTurns(p TurnProvider, r SendRequest, started chan<- string,
 		k.session = pendingPrefix + newUUID()
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	tp := &turnProc{state: "working", turn: "working", cancel: cancel}
+	tp := &turnProc{state: "working", turn: "working", cancel: cancel, cwd: r.Cwd}
 	s.mu.Lock()
 	s.turns[k] = tp
 	s.mu.Unlock()

@@ -45,6 +45,8 @@ type live struct {
 	// cwd and started help find a new Codex session's rollout.
 	cwd     string
 	started time.Time
+	// sent are the messages sent while it could not take them at once (activity.go).
+	sent []string
 	// codexOffset is how far the Codex rollout has been scanned for turn events.
 	codexOffset int64
 	// codexHome is where a new Codex session writes its rollout; accountDir the
@@ -247,6 +249,7 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 		if l != nil {
 			// An effort changed in the picker goes in first, as /effort.
 			sw := effortSwitch(provider, l, r.Effort)
+			l.remember(text)
 			if l.ready {
 				s.mu.Unlock()
 				if sw != "" {
@@ -737,7 +740,7 @@ func HookSettings(exe string, dataDir ...string) []byte {
 		"SessionEnd":         entry(5, true),
 	}
 	if len(dataDir) > 0 && dataDir[0] != "" {
-		c := map[string]any{"type": "command", "command": rtkHookCommand(exe, dataDir[0]), "timeout": 10}
+		c := map[string]any{"type": "command", "command": rtkHookCommand(exe, dataDir[0]), "timeout": 30}
 		hooks["PreToolUse"] = append(hooks["PreToolUse"].([]any), map[string]any{"matcher": "Bash", "hooks": []any{c}})
 		b := map[string]any{"type": "command", "command": shellWord(exe) + " build-check " + shellWord(dataDir[0]), "timeout": 300}
 		hooks["Stop"] = append(hooks["Stop"].([]any), map[string]any{"hooks": []any{b}})

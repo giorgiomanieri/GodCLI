@@ -1,7 +1,8 @@
-import { createEffect, createSignal, onCleanup } from 'solid-js';
+import { createEffect, createMemo, createSignal, onCleanup } from 'solid-js';
 
 import { api } from '@/api';
 import { useEvent, useReconnect } from '@/events';
+import { descendantsOf, keyOf, parentOf } from '@/sidebarState';
 import type { Provider } from '@/types';
 
 /** The states a session may give a task in its file. */
@@ -18,6 +19,8 @@ export type CodaEntry = {
   provider: Provider | '';
   title: string;
   archived: boolean;
+  /** What a running session asks the person: the tool of each request, "" for a question in its terminal. */
+  asks?: string[];
 };
 /** What GET /api/coda answers: one project's queue (empty lists when it has none). */
 export type CodaSnapshot = {
@@ -39,11 +42,26 @@ const OPEN_POLL_MS = 15_000;
 const CLOSED_POLL_MS = 45_000;
 
 /**
- * Used by SessionView: the queue of the session's project, read again when the
+ * The part of a project's queue that is a session's own: its file and those of the sessions
+ * nested under it. The coordinator's lists are the project's, so a nested session has none.
+ */
+export function scopeCoda(snapshot: CodaSnapshot, session: { provider: string; id: string }): CodaSnapshot {
+  const key = keyOf(session);
+  const under = descendantsOf(key);
+  // A session with nothing to tell has no row.
+  const entries = snapshot.entries.filter(
+    (e) => (e.sessionId === session.id || under.has(keyOf({ provider: e.provider, id: e.sessionId }))) && (e.tasks.length || e.waiting.length || e.asks?.length || e.error),
+  );
+  return parentOf().has(key) ? { ...snapshot, entries, user: [], later: {} } : { ...snapshot, entries };
+}
+
+/**
+ * Used by SessionView: the queue of the session and of those nested under it, read again when the
  * server says it changed, and how many items wait for the person (the count on
  * the header's button). Nothing is read while the tab is not shown.
  */
-export function useCoda(project: () => string, open: () => boolean, enabled: () => boolean) {
+export function useCoda(session: () => { provider: string; id: string; cwd: string }, open: () => boolean, enabled: () => boolean) {
+  const project = createMemo(() => session().cwd);
   const [read, setRead] = createSignal<{ project: string; snapshot: CodaSnapshot }>();
   const [failed, setFailed] = createSignal(false);
   let seq = 0;
@@ -73,16 +91,22 @@ export function useCoda(project: () => string, open: () => boolean, enabled: () 
   useEvent('coda', (e) => {
     if (e.project === project() && enabled()) void load();
   });
+  // What the sessions do now GodCLI tells with their activity: read again, not at every tool.
+  let soon: ReturnType<typeof setTimeout> | undefined;
+  useEvent('activity', () => {
+    if (!soon && enabled() && open()) soon = setTimeout(() => ((soon = undefined), void load()), 1500);
+  });
+  onCleanup(() => clearTimeout(soon));
   useReconnect(() => void load());
 
   /** The last queue read, only while it is the current project's. */
-  const snapshot = () => {
+  const snapshot = createMemo(() => {
     const r = read();
-    return r && r.project === project() ? r.snapshot : undefined;
-  };
+    return r && r.project === project() ? scopeCoda(r.snapshot, session()) : undefined;
+  });
   const waitingCount = () => {
     const s = snapshot();
-    return s ? s.entries.reduce((n, e) => n + e.waiting.length, 0) + s.user.length : 0;
+    return s ? s.entries.reduce((n, e) => n + e.waiting.length + (e.asks?.length ?? 0), 0) + s.user.length : 0;
   };
   return { snapshot, failed, waitingCount, refresh: load };
 }

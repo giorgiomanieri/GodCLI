@@ -10,6 +10,7 @@ import (
 	"github.com/giorgiomanieri/godcli/internal/chat"
 	"github.com/giorgiomanieri/godcli/internal/coda"
 	"github.com/giorgiomanieri/godcli/internal/extras"
+	"github.com/giorgiomanieri/godcli/internal/transcript"
 )
 
 // registerCoda registers the route of the work-queue panel beside the chat
@@ -32,7 +33,14 @@ func registerCoda(mux *http.ServeMux, a *authRoutes, d Deps) {
 		onChange = func(p string) { bus.Broadcast(chat.Event{"type": "coda", "project": p}) }
 	}
 	if d.Chat != nil {
-		cr.sender = d.Chat
+		cr.sender, cr.live = d.Chat, d.Chat.Activity
+		cr.messages = func(ctx context.Context, provider, sessionID string) []transcript.Message {
+			page, err := cat.Messages(ctx, provider, sessionID, 80, 0)
+			if err != nil {
+				return nil
+			}
+			return page.Messages
+		}
 	}
 	cr.watcher = coda.NewWatcher(onChange)
 	if d.Ctx != nil {
@@ -65,6 +73,9 @@ type codaRoutes struct {
 	watcher    *coda.Watcher
 	// sender delivers the pause and resume requests through the chat's normal send (nil: none).
 	sender codaSender
+	// live and messages are what GodCLI sees the sessions do (coda_live.go; nil: files only).
+	live     func() []chat.SessionActivity
+	messages func(ctx context.Context, provider, sessionID string) []transcript.Message
 }
 
 // codaSender is the part of the chat service the panel uses.
@@ -79,6 +90,8 @@ type codaRow struct {
 	Provider string `json:"provider"`
 	Title    string `json:"title"`
 	Archived bool   `json:"archived"`
+	// Asks is what waits for the person in the running session (chat.SessionActivity.Asks).
+	Asks []string `json:"asks,omitempty"`
 }
 
 // codaPanel is what GET /api/coda answers: one project's queue, empty when it has none.
@@ -130,18 +143,19 @@ func (cr *codaRoutes) get(w http.ResponseWriter, r *http.Request) {
 		cr.watcher.Watch(project)
 	}
 	out := codaPanel{ProjectPath: project, User: []string{}, Later: map[string][]string{}, Entries: []codaRow{}}
+	known := map[string]catalog.Session{}
+	if list, err := cr.sessionsOf(r.Context(), project); err == nil {
+		for _, s := range list {
+			known[s.ID] = s
+		}
+	}
+	cr.prune(project, known)
 	snap, err := coda.Read(project)
 	if err != nil {
 		out.Error = err.Error()
 	}
 	if snap != nil {
 		out.UpdatedAt, out.User, out.Later = snap.UpdatedAt, snap.User, snap.Later
-		known := map[string]catalog.Session{}
-		if list, err := cr.sessionsOf(r.Context(), project); err == nil {
-			for _, s := range list {
-				known[s.ID] = s
-			}
-		}
 		for _, e := range coda.Unify(snap.Entries, func(e coda.Entry) string { return codaName(e, known) }) {
 			e.Name = codaName(e, known)
 			row := codaRow{Entry: e}
@@ -151,6 +165,7 @@ func (cr *codaRoutes) get(w http.ResponseWriter, r *http.Request) {
 			out.Entries = append(out.Entries, row)
 		}
 	}
+	out.Entries = cr.addLive(r.Context(), project, known, out.Entries)
 	writeJSON(w, http.StatusOK, out)
 }
 
