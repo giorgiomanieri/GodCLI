@@ -769,7 +769,7 @@ textarea.input { resize: vertical; line-height: 1.45; }
 .agent-badge-letter { width: 18px; height: 18px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; }
 @media (max-width: 720px) { .msg-block.with-agent { padding-left: 26px; } }
 /* Each answer of the agent in its own frame, so two in a row do not read as one. */
-.msg-block.assistant.with-agent { padding: 10px 12px 8px 42px; border: 1px solid color-mix(in srgb, var(--text) 26%, transparent); border-radius: 14px; }
+.msg-block.assistant.with-agent { padding: 10px 12px 8px 42px; border: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); border-radius: 14px; background: var(--surface); }
 .msg-block.assistant.with-agent > .agent-badge { left: 12px; top: 12px; }
 /* The chat keeps its bottom itself (Conversation): the browser's scroll anchoring would pull the other way. */
 .scroller { overflow-anchor: none; }
