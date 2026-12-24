@@ -143,15 +143,16 @@ func (cr *codaRoutes) get(w http.ResponseWriter, r *http.Request) {
 		cr.watcher.Watch(project)
 	}
 	out := codaPanel{ProjectPath: project, User: []string{}, Later: map[string][]string{}, Entries: []codaRow{}}
-	snap, err := coda.Read(project)
-	if err != nil {
-		out.Error = err.Error()
-	}
 	known := map[string]catalog.Session{}
 	if list, err := cr.sessionsOf(r.Context(), project); err == nil {
 		for _, s := range list {
 			known[s.ID] = s
 		}
+	}
+	cr.prune(project, known)
+	snap, err := coda.Read(project)
+	if err != nil {
+		out.Error = err.Error()
 	}
 	if snap != nil {
 		out.UpdatedAt, out.User, out.Later = snap.UpdatedAt, snap.User, snap.Later
