@@ -740,7 +740,7 @@ func HookSettings(exe string, dataDir ...string) []byte {
 		"SessionEnd":         entry(5, true),
 	}
 	if len(dataDir) > 0 && dataDir[0] != "" {
-		c := map[string]any{"type": "command", "command": rtkHookCommand(exe, dataDir[0]), "timeout": 10}
+		c := map[string]any{"type": "command", "command": rtkHookCommand(exe, dataDir[0]), "timeout": 30}
 		hooks["PreToolUse"] = append(hooks["PreToolUse"].([]any), map[string]any{"matcher": "Bash", "hooks": []any{c}})
 		b := map[string]any{"type": "command", "command": shellWord(exe) + " build-check " + shellWord(dataDir[0]), "timeout": 300}
 		hooks["Stop"] = append(hooks["Stop"].([]any), map[string]any{"hooks": []any{b}})
