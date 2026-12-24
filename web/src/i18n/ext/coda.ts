@@ -1,7 +1,7 @@
 /** Strings of the work-queue panel beside the chat and of the task bar above the composer. Every language has exactly the keys of `it`. */
 export const it = {
   'coda.toggle': 'Coda',
-  'coda.toggleHint': 'La coda dei lavori di questo progetto',
+  'coda.toggleHint': 'La coda dei lavori di questa sessione',
   'coda.waitingCount': '{count} voce aspetta te|{count} voci aspettano te',
   'coda.title': 'Coda dei lavori',
   'coda.close': 'Chiudi la coda',
@@ -11,7 +11,7 @@ export const it = {
   'coda.notRemoved': 'Non è stato possibile togliere la voce.',
   'coda.free': 'libera',
   'coda.later': "Lista d'attesa",
-  'coda.empty': 'Nessuna sessione di questo progetto ha ancora scritto la sua coda.',
+  'coda.empty': 'Questa sessione e le sue annidate non hanno ancora scritto la coda.',
   'coda.error': 'Non è stato possibile leggere la coda.',
   'coda.pause': 'Metti in pausa',
   'coda.resume': 'Riprendi',
@@ -34,7 +34,7 @@ type D = Record<keyof typeof it, string>;
 
 export const en: D = {
   'coda.toggle': 'Queue',
-  'coda.toggleHint': "This project's work queue",
+  'coda.toggleHint': "This session's work queue",
   'coda.waitingCount': '{count} item waits for you|{count} items wait for you',
   'coda.title': 'Work queue',
   'coda.close': 'Close the queue',
@@ -44,7 +44,7 @@ export const en: D = {
   'coda.notRemoved': 'The item could not be removed.',
   'coda.free': 'free',
   'coda.later': 'Waiting list',
-  'coda.empty': 'No session of this project has written its queue yet.',
+  'coda.empty': 'This session and those nested under it have not written their queue yet.',
   'coda.error': 'The queue could not be read.',
   'coda.pause': 'Pause',
   'coda.resume': 'Resume',
@@ -65,7 +65,7 @@ export const en: D = {
 
 export const fr: D = {
   'coda.toggle': 'File',
-  'coda.toggleHint': 'La file des travaux de ce projet',
+  'coda.toggleHint': 'La file des travaux de cette session',
   'coda.waitingCount': '{count} élément vous attend|{count} éléments vous attendent',
   'coda.title': 'File des travaux',
   'coda.close': 'Fermer la file',
@@ -75,7 +75,7 @@ export const fr: D = {
   'coda.notRemoved': 'Impossible de retirer l’élément.',
   'coda.free': 'libre',
   'coda.later': 'Liste d’attente',
-  'coda.empty': 'Aucune session de ce projet n’a encore écrit sa file.',
+  'coda.empty': 'Cette session et ses sessions imbriquées n’ont pas encore écrit leur file.',
   'coda.error': 'Impossible de lire la file.',
   'coda.pause': 'Mettre en pause',
   'coda.resume': 'Reprendre',
@@ -96,7 +96,7 @@ export const fr: D = {
 
 export const es: D = {
   'coda.toggle': 'Cola',
-  'coda.toggleHint': 'La cola de trabajos de este proyecto',
+  'coda.toggleHint': 'La cola de trabajos de esta sesión',
   'coda.waitingCount': '{count} elemento te espera|{count} elementos te esperan',
   'coda.title': 'Cola de trabajos',
   'coda.close': 'Cerrar la cola',
@@ -106,7 +106,7 @@ export const es: D = {
   'coda.notRemoved': 'No se pudo quitar el elemento.',
   'coda.free': 'libre',
   'coda.later': 'Lista de espera',
-  'coda.empty': 'Ninguna sesión de este proyecto ha escrito aún su cola.',
+  'coda.empty': 'Esta sesión y sus anidadas aún no han escrito su cola.',
   'coda.error': 'No se pudo leer la cola.',
   'coda.pause': 'Pausar',
   'coda.resume': 'Reanudar',
@@ -127,7 +127,7 @@ export const es: D = {
 
 export const de: D = {
   'coda.toggle': 'Warteschlange',
-  'coda.toggleHint': 'Die Arbeitswarteschlange dieses Projekts',
+  'coda.toggleHint': 'Die Warteschlange dieser Sitzung',
   'coda.waitingCount': '{count} Eintrag wartet auf dich|{count} Einträge warten auf dich',
   'coda.title': 'Arbeitswarteschlange',
   'coda.close': 'Warteschlange schließen',
@@ -137,7 +137,7 @@ export const de: D = {
   'coda.notRemoved': 'Der Eintrag konnte nicht entfernt werden.',
   'coda.free': 'frei',
   'coda.later': 'Warteliste',
-  'coda.empty': 'Noch keine Sitzung dieses Projekts hat ihre Warteschlange geschrieben.',
+  'coda.empty': 'Diese Sitzung und ihre verschachtelten haben noch keine Warteschlange geschrieben.',
   'coda.error': 'Die Warteschlange konnte nicht gelesen werden.',
   'coda.pause': 'Pausieren',
   'coda.resume': 'Fortsetzen',
