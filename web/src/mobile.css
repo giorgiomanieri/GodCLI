@@ -113,7 +113,7 @@
   .messages { gap: 20px; padding-block: 16px; }
   .msg, .msg.user, .msg .markdown { font-size: max(16px, 1rem); line-height: 1.55; }
   .chat .msg.user, .msg-block.user .msg.user { max-width: 96%; padding: 10px 12px; }
-  .chat .msg-block.with-agent { padding-left: 12px; }
+  .chat .msg-block.with-agent { padding-left: 0; }
   .chat .with-agent > .agent-badge { display: none; }
   .chat :is(.markdown, .work-body, .msg-images, .msg-file-wrap, .thumb, details) {
     min-width: 0;
