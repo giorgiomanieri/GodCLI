@@ -29,10 +29,22 @@ export function isSubagentAtWork(a: SubagentInfo, sessionBusy: boolean, now: num
   return a.running && age <= (sessionBusy || a.sessionId ? BUSY_WINDOW_MS : QUIET_WINDOW_MS);
 }
 
+/** Per session, the time of the newest finished subagent the person cleared from the list. */
+const CLEARED_KEY = 'godcli.subagentsCleared';
+
+function readCleared(): Record<string, number> {
+  try {
+    return JSON.parse(localStorage.getItem(CLEARED_KEY) ?? '{}') ?? {};
+  } catch {
+    return {};
+  }
+}
+
 /** The subagents of a Claude session, kept up to date while its messages arrive. */
 export function useSubagents(session: () => Session, busy: () => boolean) {
   const [list, setList] = createSignal<SubagentInfo[]>([]);
   const [now, setNow] = createSignal(Date.now());
+  const [cleared, setCleared] = createSignal(readCleared());
   let timer: ReturnType<typeof setTimeout> | undefined;
   let later: ReturnType<typeof setTimeout>[] = [];
 
@@ -79,8 +91,23 @@ export function useSubagents(session: () => Session, busy: () => boolean) {
   );
   const finished = createMemo(() => {
     const at = new Set(running().map((a) => a.agentId));
-    return list().filter((a) => !at.has(a.agentId));
+    const upTo = cleared()[session().id] ?? 0;
+    // One that writes again after the clearing comes back.
+    return list().filter((a) => !at.has(a.agentId) && !(Date.parse(a.lastTimestamp) <= upTo));
   });
+
+  /** Takes the finished ones off the list; their transcripts and sessions stay. */
+  const clearFinished = () => {
+    const times = finished().map((a) => Date.parse(a.lastTimestamp)).filter(Number.isFinite);
+    if (!times.length) return;
+    const next = { ...readCleared(), [session().id]: Math.max(...times) };
+    setCleared(next);
+    try {
+      localStorage.setItem(CLEARED_KEY, JSON.stringify(next));
+    } catch {
+      // storage full or refused: cleared until the page reloads
+    }
+  };
 
   // Read again while some agent is at work, so one that ends (or goes silent) leaves the list.
   createEffect(() => {
@@ -93,5 +120,5 @@ export function useSubagents(session: () => Session, busy: () => boolean) {
     later.forEach(clearTimeout);
   });
 
-  return { all: list, running, finished };
+  return { all: list, running, finished, clearFinished };
 }

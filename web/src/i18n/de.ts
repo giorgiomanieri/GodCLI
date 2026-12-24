@@ -329,6 +329,8 @@ const base: BaseDict = {
   'sub.noneRunning': 'Gerade arbeitet kein Subagent.',
   'sub.running': 'arbeitet',
   'sub.finished': 'Beendet ({count})',
+  'sub.clear': 'Liste leeren',
+  'sub.clearTitle': 'Entfernt die beendeten aus der Liste; ihre Unterhaltungen bleiben gespeichert',
   'sub.messages': '{count} Nachr.',
   'sub.refresh': 'Nachrichten des Subagenten aktualisieren',
   'sub.refreshTitle': 'Aktualisieren',
