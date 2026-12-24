@@ -328,6 +328,8 @@ const base = {
   'sub.noneRunning': 'Nessun sottoagente è al lavoro adesso.',
   'sub.running': 'al lavoro',
   'sub.finished': 'Conclusi ({count})',
+  'sub.clear': 'Pulisci elenco',
+  'sub.clearTitle': 'Toglie i conclusi dall’elenco; le conversazioni restano salvate',
   'sub.messages': '{count} msg',
   'sub.refresh': 'Aggiorna i messaggi del sottoagente',
   'sub.refreshTitle': 'Aggiorna',

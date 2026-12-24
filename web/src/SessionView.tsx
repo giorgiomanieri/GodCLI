@@ -216,6 +216,7 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
             cwd={session().cwd}
             list={subagents.running()}
             finished={subagents.finished()}
+            onClearFinished={subagents.clearFinished}
             selected={panel() || undefined}
             onSelect={(id) => setPanel(id ?? '')}
             onClose={() => setPanel(undefined)}

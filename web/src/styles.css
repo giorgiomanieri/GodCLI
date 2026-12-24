@@ -775,6 +775,7 @@ textarea.input { resize: vertical; line-height: 1.45; }
 .subagent-done { margin-top: var(--s3); }
 .subagent-done > summary { cursor: pointer; padding: 4px 2px; color: var(--text-2); font-size: var(--fs-sm); font-weight: 600; }
 .subagent-done[open] > summary { margin-bottom: var(--s2); }
+.subagent-clear { display: flex; margin: 0 0 var(--s2) auto; }
 .dialog-foot { display: flex; justify-content: flex-end; gap: var(--s2); }
 .choices { display: grid; gap: var(--s2); }
 .choice { display: flex; align-items: flex-start; gap: var(--s3); padding: var(--s3) var(--s4); border: 1px solid var(--border-strong); border-radius: var(--r-lg); background: var(--surface); text-align: left; color: var(--text); transition: border-color .12s, box-shadow .12s; }
