@@ -1,6 +1,6 @@
 import { createEffect, createSignal, on, onCleanup, onMount, For, Show } from 'solid-js';
 
-import { agentFor, autoEffort, autoPicked, effortLabel, loadAgents, modelChoice, setAutoEffort, setEffort } from '@/agents';
+import { agentFor, autoEffort, autoPicked, effortLabel, loadAgents, modelChoice, pickedEffort, rememberEffort, setAutoEffort, setEffort } from '@/agents';
 import { AttachmentStrip } from '@/AttachmentStrip';
 import { quoteRequest } from '@/chatTools';
 import { QueueStrip, ScheduleButton, ScheduledStrip, VoiceButton } from '@/ComposerExtras';
@@ -620,15 +620,18 @@ function EffortSelect(props: {
   };
   const efforts = () => (props.running && !live() ? [] : (model()?.efforts ?? []));
   const canAuto = () => props.provider === 'claude' && (!props.running || live());
-  const value = () => (canAuto() && autoEffort(props.provider) ? 'auto' : live() ? (props.runningEffort ?? '') : modelChoice(props.provider).effort);
+  const value = () => (canAuto() && autoEffort(props.provider) ? 'auto' : live() ? props.runningEffort || pickedEffort(props.provider, model()?.id ?? '') : modelChoice(props.provider).effort);
   const lastPick = () => autoPicked(props.sessionId);
   // No level with a why: the last rating failed, and the session keeps the effort it had.
   const autoText = () => 'Auto' + (lastPick() ? ' · ' + (lastPick()!.effort ? effortLabel(lastPick()!.effort) : t('composer.autoFailed')) : '');
   const pick = (e: string) => {
     if (e === 'auto') return setAutoEffort(props.provider, true);
     setAutoEffort(props.provider, false);
-    if (live()) props.onRunningEffort?.(e);
-    else setEffort(props.provider, modelChoice(props.provider).model || model()?.id || '', e);
+    if (live()) {
+      // Kept beyond the tab, which forgets it on a reload.
+      rememberEffort(props.provider, model()?.id ?? '', e);
+      props.onRunningEffort?.(e);
+    } else setEffort(props.provider, modelChoice(props.provider).model || model()?.id || '', e);
   };
   return (
     <Show when={efforts().length > 1}>
@@ -636,14 +639,14 @@ function EffortSelect(props: {
         <span class="visually-hidden">{t('common.reasoning')}</span>
         <select class="input sm" value={value()} onChange={(e) => pick(e.currentTarget.value)}>
           <Show when={!value()}>
-            <option value="" disabled>
+            <option value="" disabled selected>
               {t('common.reasoning') + ': ' + t('common.default').toLowerCase()}
             </option>
           </Show>
           <Show when={canAuto()}>
-            <option value="auto">{autoText()}</option>
+            <option value="auto" selected={value() === 'auto'}>{autoText()}</option>
           </Show>
-          <For each={efforts()}>{(e) => <option value={e}>{effortLabel(e)}</option>}</For>
+          <For each={efforts()}>{(e) => <option value={e} selected={value() === e}>{effortLabel(e)}</option>}</For>
         </select>
       </label>
     </Show>

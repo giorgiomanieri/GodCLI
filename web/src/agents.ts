@@ -97,11 +97,18 @@ export function setModel(p: Provider, model: string) {
   localStorage.setItem(CHOICE_KEY + p, JSON.stringify(choice));
 }
 
-/** The effort the user picked for one model. */
-export function setEffort(p: Provider, model: string, effort: string) {
+/** Remembers the effort picked for one model, without changing which model new sessions start with. */
+export function rememberEffort(p: Provider, model: string, effort: string) {
   const next = { ...efforts()[p], [model]: effort };
   setEfforts((prev) => ({ ...prev, [p]: next }));
   localStorage.setItem(EFFORT_KEY + p, JSON.stringify(next));
+}
+/** The effort the user picked for a model ("" when none). */
+export const pickedEffort = (p: Provider, model: string): string => efforts()[p][model] ?? '';
+
+/** The effort the user picked for one model, and that model for the next sessions. */
+export function setEffort(p: Provider, model: string, effort: string) {
+  rememberEffort(p, model, effort);
   setModel(p, model);
 }
 
