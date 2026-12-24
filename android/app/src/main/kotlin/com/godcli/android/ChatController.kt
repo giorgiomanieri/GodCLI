@@ -575,7 +575,7 @@ class ChatController(
             box.gravity = Gravity.END
         } else {
             // Each answer in its own frame: two in a row must not read as one.
-            box.background = context.box(R.color.surface, 16f, R.color.border)
+            box.background = context.box(R.color.surface, 16f, R.color.message_border)
             box.pad(12, 10)
         }
         val time = context.label(messageTime(message.timestamp, Instant.now(), ZoneId.systemDefault(), Locale.getDefault()), 12f, R.color.text_muted)
