@@ -46,6 +46,9 @@ fun sampleSize(width: Int, height: Int, maxSide: Int): Int {
     return sample
 }
 
+/** High enough that a tall board or a screenshot is not halved: the tiles are as wide as the screen. */
+private const val THUMB_SIDE = 2600
+
 /** Loads the thumbnails of the chat in the background, and keeps them. */
 class Pictures(private val api: Api) {
     class Thumb(val bitmap: Bitmap, val durationMs: Long = 0)
@@ -69,7 +72,7 @@ class Pictures(private val api: Api) {
         }
         pool.execute {
             val thumb = try {
-                if (media.isVideo) frame(media) else decodePicture(bytes(media), 900)?.let { Thumb(it) }
+                if (media.isVideo) frame(media) else decodePicture(bytes(media), THUMB_SIDE)?.let { Thumb(it) }
             } catch (_: Exception) {
                 // A file gone, or not what its name says.
                 null
@@ -88,7 +91,7 @@ class Pictures(private val api: Api) {
         val key = media.cacheKey
         pool.execute {
             val full = try {
-                decodePicture(bytes(media), 3072)
+                decodePicture(bytes(media), 4096)
             } catch (_: Exception) {
                 // The thumbnail stays.
                 null
