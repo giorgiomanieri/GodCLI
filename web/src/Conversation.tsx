@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 
-import { agentFor, modelLabel, choiceText, autoEffort, validChoice } from '@/agents';
+import { agentFor, modelLabel, choiceText, autoEffort, validChoice, sessionEffort } from '@/agents';
 import { api } from '@/api';
 import { BackgroundButton, BackgroundStrip, FindBar, QuoteButton } from '@/ChatToolsUI';
 import { backgroundTasks, canBackground, chatToolRequest, exportTranscript, findQuoteSource, flash, quoteAtPoint, quoteBlock, quoteInto, sendToBackground } from '@/chatTools';
@@ -231,11 +231,12 @@ export function Conversation(props: {
     // A picked model goes with the next message, which restarts the session with it.
     const swap = running() && pick && pick.after === undefined && canSwitchModel() ? pick.model : undefined;
     const own = ownModel() ? runningModel() : undefined;
-    if (own) choice = sessionChoice(own, choice?.effort ?? '');
+    const picked = sessionEffort(props.session.id).replace(/^auto$/, '');
+    if (own) choice = sessionChoice(own, picked || (choice?.effort ?? ''));
     const next = swap ? sessionChoice(swap, tab()?.launch?.effort ?? '') : undefined;
     const after = lastAnswer(c.messages())?.id ?? '';
-    const effort = next?.effort || (choice?.effort ?? (running() && claude() ? tab()?.launch?.effort : undefined));
-    const effortAuto = autoEffort(props.session.provider);
+    const effort = next?.effort || (choice?.effort ?? (running() && claude() ? tab()?.launch?.effort || picked || undefined : undefined));
+    const effortAuto = autoEffort(props.session.provider, props.session.id);
     const ok = await c.send(text, images, { model: swap ?? choice?.model, effort, effortAuto, handoffId: handoff?.id, switchModel: !!swap });
     if (ok) updateTab(props.tabKey, { handoff: undefined, ...(choice ? { launch: choice } : {}), ...(next ? { launch: next, pick: { model: next.model, after } } : {}) });
     return ok;
