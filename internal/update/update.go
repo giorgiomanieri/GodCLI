@@ -300,7 +300,10 @@ func (s *Service) Install() (bool, error) {
 		return false, nil
 	}
 	old := s.exe + ".old"
-	_ = os.Remove(old)
+	if err := os.Remove(old); err != nil && !errors.Is(err, os.ErrNotExist) {
+		// A process still runs it: Windows lets it be renamed, not removed.
+		_ = os.Rename(old, old+"."+strconv.FormatInt(time.Now().UnixNano(), 36))
+	}
 	if err := os.Rename(s.exe, old); err != nil {
 		return false, fmt.Errorf("cannot replace %s: %w", s.exe, err)
 	}
@@ -446,6 +449,11 @@ func (s *Service) Cleanup(justUpdated bool) {
 		return
 	}
 	_ = os.Remove(s.exe + ".failed")
+	// Those set aside by Install, once nothing runs them.
+	aside, _ := filepath.Glob(s.exe + ".old.*")
+	for _, f := range aside {
+		_ = os.Remove(f)
+	}
 	if !justUpdated {
 		_ = os.Remove(s.exe + ".old")
 	}
