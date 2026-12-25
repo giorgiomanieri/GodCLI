@@ -70,6 +70,7 @@
     <string name="copied">Copiato</string>
     <string name="copy">Copia</string>
     <string name="share">Condividi</string>
+    <string name="dictate">Detta</string>
     <string name="state_working">Sta lavorando</string>
     <string name="state_waiting">Aspetta te</string>
     <string name="state_ready">Pronta</string>
