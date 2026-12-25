@@ -32,6 +32,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.lifecycle.Lifecycle
@@ -535,6 +536,42 @@ class ChatActivity : LookActivity(), ChatController.Host, SidebarController.Host
                 }
             } catch (_: IllegalArgumentException) {
                 // Data that is not base64, or a name the device refuses.
+                main.post { toast(R.string.download_failed) }
+            }
+        }
+    }
+
+    override fun copyImage(media: Media) = handOver(media) { uri ->
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newUri(contentResolver, media.name, uri))
+        if (Build.VERSION.SDK_INT < 33) toast(R.string.copied)
+    }
+
+    override fun share(media: Media) = handOver(media) { uri ->
+        val send = Intent(Intent.ACTION_SEND)
+            .setType(contentResolver.getType(uri) ?: if (media.isVideo) "video/*" else "image/*")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = ClipData.newUri(contentResolver, media.name, uri)
+        startActivity(Intent.createChooser(send, null))
+    }
+
+    /** A copy of the file that another app may read. Those of the past days go. */
+    private fun handOver(media: Media, then: (Uri) -> Unit) {
+        work.execute {
+            try {
+                val folder = File(cacheDir, "shared").apply { mkdirs() }
+                val old = System.currentTimeMillis() - 24 * 60 * 60 * 1000
+                folder.listFiles()?.filter { it.lastModified() < old }?.forEach { it.delete() }
+                val file = File(folder, downloadName(media.name, media.isVideo))
+                if (media.data.isNotEmpty()) file.writeBytes(Base64.decode(media.data, Base64.DEFAULT)) else api.download(media.address, file)
+                val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+                main.post { if (!isDestroyed) then(uri) }
+            } catch (e: IOException) {
+                main.post {
+                    toast(R.string.download_failed)
+                    apiFailed(e)
+                }
+            } catch (_: IllegalArgumentException) {
                 main.post { toast(R.string.download_failed) }
             }
         }

@@ -69,6 +69,7 @@
     <string name="turn_error">%1$s: %2$s</string>
     <string name="copied">Copiado</string>
     <string name="copy">Copiar</string>
+    <string name="share">Compartir</string>
     <string name="state_working">Trabajando</string>
     <string name="state_waiting">Te espera</string>
     <string name="state_ready">Lista</string>
