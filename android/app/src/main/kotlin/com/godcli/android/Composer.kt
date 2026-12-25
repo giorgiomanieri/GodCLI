@@ -28,6 +28,8 @@ class Composer(
         fun send(text: String, assets: List<Asset>)
 
         fun stop()
+
+        fun dictate()
     }
 
     private var isWorking = false
@@ -53,6 +55,7 @@ class Composer(
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
     }
     private val attach = round(R.drawable.ic_plus, R.string.attach) { host.chooseAttachment() }
+    private val mic = round(R.drawable.ic_mic, R.string.dictate) { host.dictate() }
     private val stop: View = FrameLayout(context).apply {
         background = context.pressable(context.box(R.color.surface_3, 22f), 22f)
         addView(View(context).apply { background = context.box(R.color.danger, 3f) }, FrameLayout.LayoutParams(context.dp(14), context.dp(14), Gravity.CENTER))
@@ -70,6 +73,7 @@ class Composer(
         bar.gravity = Gravity.BOTTOM
         bar.addView(attach, params(context.dp(44), context.dp(44)))
         bar.addView(input, params(0, WRAP, 1f).apply { marginStart = context.dp(8) })
+        bar.addView(mic, params(context.dp(44), context.dp(44)).apply { marginStart = context.dp(8) })
         bar.addView(stop, params(context.dp(44), context.dp(44)).apply { marginStart = context.dp(8) })
         bar.addView(send, params(context.dp(44), context.dp(44)).apply { marginStart = context.dp(8) })
         bar.setPadding(context.dp(10), context.dp(8), context.dp(10), context.dp(12))
@@ -97,6 +101,13 @@ class Composer(
         view.visibility = if (hasSession) View.VISIBLE else View.GONE
         stop.visibility = if (isWorking) View.VISIBLE else View.GONE
         paint()
+    }
+
+    /** What was said goes after what is already written. */
+    fun addSpoken(text: String) {
+        val now = input.text.toString()
+        input.append(if (now.isEmpty() || now.last().isWhitespace()) text else " $text")
+        input.setSelection(input.text.length)
     }
 
     private fun canSend() = hasSession && !attachments.isUploading && (input.text.isNotBlank() || attachments.items.isNotEmpty())

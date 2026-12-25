@@ -15,6 +15,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.speech.RecognizerIntent
 import android.provider.MediaStore
 import android.text.TextUtils
 import android.util.Base64
@@ -109,6 +110,12 @@ class ChatActivity : LookActivity(), ChatController.Host, SidebarController.Host
     }
     // Refused or not, the app's settings say where things stand.
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
+    /** The phone's own dictation: no permission of ours, the text lands in the box. */
+    private val dictation = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val said = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (result.resultCode == RESULT_OK && !said.isNullOrBlank()) composer.addSpoken(said)
+    }
 
     private var toSave: File? = null
     private val saveAs = registerForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { target ->
@@ -538,6 +545,16 @@ class ChatActivity : LookActivity(), ChatController.Host, SidebarController.Host
                 // Data that is not base64, or a name the device refuses.
                 main.post { toast(R.string.download_failed) }
             }
+        }
+    }
+
+    override fun dictate() {
+        val ask = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        try {
+            dictation.launch(ask)
+        } catch (_: ActivityNotFoundException) {
+            toast(R.string.no_app)
         }
     }
 
