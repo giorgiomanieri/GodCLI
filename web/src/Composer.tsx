@@ -1,6 +1,6 @@
-import { createEffect, createSignal, on, onCleanup, onMount, For, Show } from 'solid-js';
+import { For, Show, createEffect, createSignal, on, onCleanup, onMount } from 'solid-js';
 
-import { agentFor, autoEffort, autoPicked, effortLabel, loadAgents, modelChoice, pickedEffort, rememberEffort, setAutoEffort, setEffort } from '@/agents';
+import { agentFor, autoEffort, autoPicked, effortLabel, loadAgents, modelChoice, sessionEffort, setAutoEffort, setEffort, setSessionEffort } from '@/agents';
 import { AttachmentStrip } from '@/AttachmentStrip';
 import { quoteRequest } from '@/chatTools';
 import { QueueStrip, ScheduleButton, ScheduledStrip, VoiceButton } from '@/ComposerExtras';
@@ -620,18 +620,30 @@ function EffortSelect(props: {
   };
   const efforts = () => (props.running && !live() ? [] : (model()?.efforts ?? []));
   const canAuto = () => props.provider === 'claude' && (!props.running || live());
-  const value = () => (canAuto() && autoEffort(props.provider) ? 'auto' : live() ? props.runningEffort || pickedEffort(props.provider, model()?.id ?? '') : modelChoice(props.provider).effort);
+  const own = () => sessionEffort(props.sessionId).replace(/^auto$/, '');
+  const value = () => (canAuto() && autoEffort(props.provider, props.sessionId) ? 'auto' : live() ? props.runningEffort || own() : own() || modelChoice(props.provider).effort);
+  // A session that has just got its id keeps what was chosen to start it.
+  createEffect(
+    on(
+      () => props.sessionId,
+      (id, previous) => {
+        if (id && previous === '') setSessionEffort(id, autoEffort(props.provider) ? 'auto' : modelChoice(props.provider).effort);
+      },
+    ),
+  );
   const lastPick = () => autoPicked(props.sessionId);
   // No level with a why: the last rating failed, and the session keeps the effort it had.
   const autoText = () => 'Auto' + (lastPick() ? ' · ' + (lastPick()!.effort ? effortLabel(lastPick()!.effort) : t('composer.autoFailed')) : '');
   const pick = (e: string) => {
+    // In a session the pick is its own; without one it is what new sessions start with.
+    if (props.sessionId) {
+      setSessionEffort(props.sessionId, e);
+      if (e !== 'auto' && live()) props.onRunningEffort?.(e);
+      return;
+    }
     if (e === 'auto') return setAutoEffort(props.provider, true);
     setAutoEffort(props.provider, false);
-    if (live()) {
-      // Kept beyond the tab, which forgets it on a reload.
-      rememberEffort(props.provider, model()?.id ?? '', e);
-      props.onRunningEffort?.(e);
-    } else setEffort(props.provider, modelChoice(props.provider).model || model()?.id || '', e);
+    setEffort(props.provider, modelChoice(props.provider).model || model()?.id || '', e);
   };
   return (
     <Show when={efforts().length > 1}>

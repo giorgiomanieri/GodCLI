@@ -103,8 +103,25 @@ export function rememberEffort(p: Provider, model: string, effort: string) {
   setEfforts((prev) => ({ ...prev, [p]: next }));
   localStorage.setItem(EFFORT_KEY + p, JSON.stringify(next));
 }
-/** The effort the user picked for a model ("" when none). */
-export const pickedEffort = (p: Provider, model: string): string => efforts()[p][model] ?? '';
+
+/** The level picked in each session ("auto" too): a pick in one must not change the others. */
+const SESSION_EFFORT_KEY = 'godcli.sessionEffort';
+const [sessionEfforts, setSessionEfforts] = createSignal<Record<string, string>>(readSessionEfforts());
+function readSessionEfforts(): Record<string, string> {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(SESSION_EFFORT_KEY) ?? 'null');
+    if (isRecord(raw)) return Object.fromEntries(Object.entries(raw).filter((e): e is [string, string] => typeof e[1] === 'string'));
+  } catch {
+    // ignored: no choice yet
+  }
+  return {};
+}
+export const sessionEffort = (sessionId: string | undefined): string => (sessionId ? (sessionEfforts()[sessionId] ?? '') : '');
+export function setSessionEffort(sessionId: string, effort: string) {
+  const next = { ...readSessionEfforts(), [sessionId]: effort };
+  setSessionEfforts(next);
+  localStorage.setItem(SESSION_EFFORT_KEY, JSON.stringify(next));
+}
 
 /** The effort the user picked for one model, and that model for the next sessions. */
 export function setEffort(p: Provider, model: string, effort: string) {
@@ -123,7 +140,10 @@ const [autoOn, setAutoOn] = createSignal<Record<string, boolean>>(
   Object.fromEntries(PROVIDERS.map((p) => [p, localStorage.getItem(AUTO_KEY + p) === '1'])),
 );
 /** "Auto" in the effort select: Haiku picks each Claude prompt's effort. */
-export const autoEffort = (p: Provider): boolean => p === 'claude' && !!autoOn()[p];
+export const autoEffort = (p: Provider, sessionId?: string): boolean => {
+  const own = sessionEffort(sessionId);
+  return p === 'claude' && (own ? own === 'auto' : !!autoOn()[p]);
+};
 export function setAutoEffort(p: Provider, on: boolean) {
   setAutoOn((prev) => ({ ...prev, [p]: on }));
   if (on) localStorage.setItem(AUTO_KEY + p, '1');
