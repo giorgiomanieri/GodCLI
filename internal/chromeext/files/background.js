@@ -7,7 +7,7 @@
 
 // The manifest's version, written here too: Chrome may read a new manifest and still run the
 // worker it had stored, which only the worker's own number gives away.
-const VERSION = '1.7.0';
+const VERSION = '1.8.0';
 importScripts('proof.js', 'overlay.js');
 
 const PROMPT_MS = 50_000;
@@ -128,6 +128,7 @@ function endChannel(ch, tell) {
 /** A session's answer ended: the glows go, the tabs it opened close, the person's stay. */
 function done(owner) {
   idle(owner);
+  queueMicrotask(mark);
   for (const [ch, c] of channels) {
     if (c.owner !== owner) continue;
     for (const [id, t] of tabs) {
@@ -159,6 +160,7 @@ async function closeOpened(ch, owner) {
 function release(tabId) {
   const t = tabs.get(tabId);
   tabs.delete(tabId);
+  mark();
   if (!t?.attached) return;
   if (t.world) void overlay(tabId, t.world, { off: true }).catch(() => {});
   chrome.debugger.detach({ tabId }).catch(() => {});
@@ -269,7 +271,10 @@ function attach(tabId) {
   ).then(
     // The person sees at once which window the agent has taken. From here the glow is drawn this way:
     // the chat's own goes, or the agent's pictures would have it.
-    () => void glow(tabId, true).then(() => show(tabId, {})),
+    () => {
+      mark();
+      void glow(tabId, true).then(() => show(tabId, {}));
+    },
   ).catch((e) => {
     t.attached = undefined;
     throw e;
@@ -347,7 +352,29 @@ const atWork = (t) => t?.ch && t.attached && !t.rest;
 setInterval(() => {
   for (const [id, t] of tabs) if (atWork(t)) void show(id, {});
   for (const id of busy.values()) void glow(id);
+  mark();
 }, 2000);
+
+// --- The mark on the tab itself ---
+
+// Chrome lets nothing draw on a tab: a coloured group around it is what it allows.
+const MARK = '● GodCLI';
+let marking = Promise.resolve();
+
+/** Groups the tabs an agent is at work in and frees the others. A tab the person had grouped is left there. */
+function mark() {
+  marking = marking.then(async () => {
+    const working = new Set([...busy.values(), ...[...tabs].filter(([, t]) => atWork(t)).map(([id]) => id)]);
+    const ours = new Set((await chrome.tabGroups.query({ title: MARK })).map((g) => g.id));
+    for (const t of await chrome.tabs.query({})) {
+      if (ours.has(t.groupId) && !working.has(t.id)) await chrome.tabs.ungroup(t.id);
+      else if (t.groupId === -1 && !t.pinned && working.has(t.id)) {
+        const groupId = await chrome.tabs.group({ tabIds: t.id, createProperties: { windowId: t.windowId } });
+        await chrome.tabGroups.update(groupId, { title: MARK, color: 'purple' });
+      }
+    }
+  }).catch(() => {}); // a tab being dragged or closed: the next round
+}
 
 // --- Consent, site by site ---
 
