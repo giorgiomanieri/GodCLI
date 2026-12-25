@@ -127,3 +127,22 @@ func TestWatchKeepsStarted(t *testing.T) {
 		t.Fatal("went back although it started")
 	}
 }
+
+// A process still running the previous executable keeps ".old" from being
+// removed (a hook left waiting): the update goes in all the same.
+func TestInstallOverAStuckOld(t *testing.T) {
+	dir := t.TempDir()
+	s := New("1.0.0", dir)
+	s.exe = filepath.Join(dir, "godcli.exe")
+	os.WriteFile(s.exe, []byte("old"), 0o755)
+	// A folder with something in it cannot be removed nor written over, like a running image.
+	os.MkdirAll(filepath.Join(s.exe+".old", "held"), 0o755)
+	s.ready = filepath.Join(dir, "next.exe")
+	os.WriteFile(s.ready, []byte("new"), 0o755)
+	if ok, err := s.Install(); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	if b, _ := os.ReadFile(s.exe + ".old"); string(b) != "old" {
+		t.Fatal("old not kept")
+	}
+}

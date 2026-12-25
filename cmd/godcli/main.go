@@ -373,6 +373,14 @@ func run(serverOnly, hidden bool) error {
 		args := restartArgs(app)
 		if cmd, rerr := updater.Restart(args); rerr != nil {
 			slog.Error("update failed", "error", rerr)
+			// Not to be left closed: the version that is installed starts again.
+			if exe, xerr := os.Executable(); xerr == nil {
+				afterRun = func() {
+					if serr := startExe(exe, args); serr != nil {
+						slog.Error("not started again", "error", serr)
+					}
+				}
+			}
 		} else {
 			// This process waits, without port or window, until the new version is up; else it goes back.
 			afterRun = func() {
