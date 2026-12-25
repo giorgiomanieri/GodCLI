@@ -122,6 +122,11 @@ class Viewer(private val host: Host) {
 
         fun editImage(media: Media)
 
+        /** Hands it to another app: on the clipboard, or through the share sheet. */
+        fun copyImage(media: Media)
+
+        fun share(media: Media)
+
         fun toast(text: Int)
 
         /** Puts a screen over the chat, or takes it away. */
@@ -139,6 +144,7 @@ class Viewer(private val host: Host) {
     private lateinit var dots: LinearLayout
     private lateinit var hint: TextView
     private lateinit var edit: View
+    private lateinit var copy: View
     private var video: VideoView? = null
 
     val isShown get() = view != null
@@ -150,10 +156,13 @@ class Viewer(private val host: Host) {
         index = start.coerceIn(0, list.size - 1)
         counter = context.label("", 15f, R.color.white, true).apply { gravity = Gravity.CENTER }
         edit = context.iconButton(R.drawable.ic_pencil, R.string.edit, R.color.white) { host.editImage(media[index]) }
+        copy = context.iconButton(R.drawable.ic_copy, R.string.copy, R.color.white) { host.copyImage(media[index]) }
         val top = context.row(
             context.iconButton(R.drawable.ic_close, R.string.close, R.color.white) { close() },
             counter.sized(0, WRAP, 1f),
             edit,
+            copy,
+            context.iconButton(R.drawable.ic_share, R.string.share, R.color.white) { host.share(media[index]) },
             context.iconButton(R.drawable.ic_download, R.string.download, R.color.white) { host.download(media[index]) },
         )
         top.pad(8, 6)
@@ -196,6 +205,7 @@ class Viewer(private val host: Host) {
         hint.setText(if (media.size > 1) R.string.swipe_hint else R.string.zoom_hint)
         hint.visibility = if (item.isVideo && media.size == 1) View.INVISIBLE else View.VISIBLE
         edit.visibility = if (item.isVideo) View.GONE else View.VISIBLE
+        copy.visibility = edit.visibility
         dots.removeAllViews()
         if (media.size in 2..10) {
             for (i in media.indices) {
