@@ -79,6 +79,9 @@ type row struct {
 	Type    string `json:"type"`
 	Subtype string `json:"subtype"`
 	IsMeta  bool   `json:"isMeta"`
+	// IsVirtual marks a call a script made by itself (Code Mode) and its result: the
+	// model neither wrote nor read them, only the script's own output.
+	IsVirtual bool `json:"isVirtual"`
 	Message struct {
 		ID      string          `json:"id"`
 		Content json.RawMessage `json:"content"`
@@ -107,7 +110,7 @@ func File(path string) (Report, error) {
 	turn := 0
 	for sc.Scan() {
 		var r row
-		if json.Unmarshal(sc.Bytes(), &r) != nil {
+		if json.Unmarshal(sc.Bytes(), &r) != nil || r.IsVirtual {
 			continue
 		}
 		parts := partsOf(r.Message.Content)
