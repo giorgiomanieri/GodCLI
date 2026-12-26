@@ -113,6 +113,7 @@ func TestSidebarLive(t *testing.T) {
 		{"nothing runs", "", `{"sessions":[]}`},
 		{"working", `{"type":"activity","provider":"claude","sessionId":"a","state":"working"}`, `{"sessions":[{"provider":"claude","sessionId":"a","state":"working","cwd":"C:\\\\w"}]}`},
 		{"waiting", `{"type":"activity","provider":"claude","sessionId":"a","state":"waiting"}`, `"state":"waiting"`},
+		{"background", `{"type":"activity","provider":"claude","sessionId":"a","state":"idle","background":true}`, `"state":"idle","background":true`},
 		{"closed", `{"type":"activity","provider":"claude","sessionId":"a","state":"idle","closed":true}`, `{"sessions":[]}`},
 	}
 	for _, tc := range cases {

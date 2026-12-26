@@ -1,16 +1,12 @@
 package chat
 
-import (
-	"errors"
-	"testing"
-)
+import "testing"
 
-func TestSendToBackgroundRefuses(t *testing.T) {
-	s := &Service{running: map[key]*live{}}
-	if err := s.SendToBackground("codex", "s1"); !errors.Is(err, ErrNoBackground) {
-		t.Fatalf("codex: %v, want ErrNoBackground", err)
+func TestRunningTasks(t *testing.T) {
+	task := func(status string) map[string]any {
+		return map[string]any{"background_tasks": []any{map[string]any{"type": "shell", "status": status}}}
 	}
-	if err := s.SendToBackground("claude", "s1"); !errors.Is(err, ErrNotRunning) {
-		t.Fatalf("not running: %v, want ErrNotRunning", err)
+	if !runningTasks(task("running")) || runningTasks(task("completed")) || runningTasks(map[string]any{}) {
+		t.Fatal("wrong reading of background_tasks")
 	}
 }
