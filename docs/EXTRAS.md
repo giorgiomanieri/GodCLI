@@ -145,6 +145,8 @@ outside the project; texts are cut at 300 characters, lists at 50.
 
 The rules each Claude session gets in its system prompt: `coda.Rules(project, sessionID, name)`
 (internal/coda), which also makes the folder with a `.gitignore` of `*`.
+What a session is doing is the `titolo` its agent writes with the plan of the turn (never the person's message).
+Codex gets the same rules as `developer_instructions` (`coda.CodexRules`), unless its `config.toml` sets its own.
 
 ## API keys (only from this computer)
 

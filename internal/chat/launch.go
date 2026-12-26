@@ -8,6 +8,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -178,6 +179,37 @@ func (s *Service) SetSystemPrompt(f func(cwd, sessionID, name string) string) {
 	s.systemPrompt = f
 	s.mu.Unlock()
 }
+
+// SetCodexPrompt installs the developer instructions of a Codex session;
+// sessionID is "" for a new one.
+func (s *Service) SetCodexPrompt(f func(cwd, sessionID, name string) string) {
+	s.mu.Lock()
+	s.codexPrompt = f
+	s.mu.Unlock()
+}
+
+// codexInstructions is what this Codex start adds ("" when none).
+func (s *Service) codexInstructions(cwd, sessionID, name string) string {
+	s.mu.Lock()
+	f := s.codexPrompt
+	s.mu.Unlock()
+	if f == nil {
+		return ""
+	}
+	if strings.HasPrefix(sessionID, pendingPrefix) {
+		sessionID = ""
+	}
+	return f(cwd, sessionID, s.sessionName(sessionID, name))
+}
+
+// ownInstructions reports whether the Codex folder's config.toml sets developer
+// instructions of its own, which ours would replace.
+func ownInstructions(codexHome string) bool {
+	data, err := os.ReadFile(filepath.Join(codexHome, "config.toml"))
+	return err == nil && ownInstructionsKey.Match(data)
+}
+
+var ownInstructionsKey = regexp.MustCompile(`(?m)^[ \t]*developer_instructions[ \t]*=`)
 
 // turnSystem is the text a per-turn agent's instructions get ("" when none).
 func (s *Service) turnSystem(cwd, sessionID string) string {

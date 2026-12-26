@@ -9,6 +9,9 @@ import (
 
 func TestTurnPlanLivesOneTurn(t *testing.T) {
 	project := t.TempDir()
+	if r := CodexRules(project, "", "Designer"); !strings.Contains(r, "CODEX_THREAD_ID") || !strings.Contains(r, "<CODEX_THREAD_ID>.json") || !strings.Contains(r, "titolo") {
+		t.Fatalf("codex rules: %s", r)
+	}
 	rules := TurnRules(project, "s1")
 	path := filepath.Join(TurnDir(project), "s1.json")
 	if !strings.Contains(rules, path) {

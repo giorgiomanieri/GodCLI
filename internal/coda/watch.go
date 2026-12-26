@@ -50,6 +50,15 @@ func Signature(project string) string {
 	if info, err := os.Lstat(hiddenPath(dir)); err == nil {
 		fmt.Fprintf(&b, "hidden|%d|%d\n", info.Size(), info.ModTime().UnixNano())
 	}
+	// The turn plans name what each session is doing.
+	if turns, err := safeSub(project, TurnDir(project)); err == nil && turns != "" {
+		list, _ := os.ReadDir(turns)
+		for i, de := range list {
+			if info, err := de.Info(); err == nil && i < 200 {
+				fmt.Fprintf(&b, "turn|%s|%d|%d\n", de.Name(), info.Size(), info.ModTime().UnixNano())
+			}
+		}
+	}
 	return b.String()
 }
 

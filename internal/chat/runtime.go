@@ -99,6 +99,7 @@ type Service struct {
 	launcher  Launcher
 	// systemPrompt adds text to each Claude start's system prompt (the work-queue rules).
 	systemPrompt func(cwd, sessionID, name string) string
+	codexPrompt  func(cwd, sessionID, name string) string
 	// turns are the Cursor and OpenCode sessions with a turn running (one process per turn).
 	turns map[key]*turnProc
 	// providers run the CLIs that take one process per turn (Cursor, OpenCode).
@@ -326,6 +327,9 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 	codexHome := s.codexHome
 	if launch.CodexHome != "" {
 		codexHome = launch.CodexHome
+	}
+	if provider == "codex" && !ownInstructions(codexHome) {
+		req.CodexInstructions = s.codexInstructions(r.Cwd, sessionID, r.Name)
 	}
 	k := key{provider, sessionID}
 	// Registered before the start: Claude's first hook can come before Start returns.
