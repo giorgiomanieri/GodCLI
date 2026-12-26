@@ -371,8 +371,8 @@ if (typeof window !== 'undefined') {
 
 /** What a session's CLI does: works, waits for an answer, or is open and free. */
 export type LiveState = 'working' | 'waiting' | 'idle';
-type LiveEntry = { state: LiveState; cwd: string };
-type LiveAnswer = { sessions: (NestRef & { state: LiveState; cwd: string })[] };
+type LiveEntry = { state: LiveState; cwd: string; background?: boolean };
+type LiveAnswer = { sessions: (NestRef & LiveEntry)[] };
 
 const [live, setLive] = createSignal<Record<string, LiveEntry>>({});
 let liveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -382,7 +382,7 @@ export function loadLive(): Promise<void> {
   return api<LiveAnswer>('/sidebar/live')
     .then((a) => {
       const next: Record<string, LiveEntry> = {};
-      for (const s of a?.sessions ?? []) next[refKey(s)] = { state: s.state, cwd: s.cwd };
+      for (const s of a?.sessions ?? []) next[refKey(s)] = { state: s.state, cwd: s.cwd, background: s.background };
       setLive(next);
     })
     .catch(() => undefined);
@@ -429,10 +429,11 @@ export function useLiveActivity() {
       }
       return;
     }
-    if (cur?.state === e.state) return;
+    const background = !!(e as { background?: boolean }).background;
+    if (cur?.state === e.state && !!cur.background === background) return;
     // A turn ended: a new session now has its file and, soon, its title.
     if (e.state === 'idle' && cur && catalogLacks(e.provider, e.sessionId)) refreshForNew(e.provider, e.sessionId);
-    setLive({ ...live(), [k]: { state: e.state, cwd: cur?.cwd ?? '' } });
+    setLive({ ...live(), [k]: { state: e.state, cwd: cur?.cwd ?? '', background } });
     if (!cur?.cwd) loadLiveSoon();
   });
   useEvent('session_started', (e) => {
@@ -456,7 +457,7 @@ function cwdOf(k: string, entry: LiveEntry): string {
 }
 
 /** What the dot of a session row says; undefined: nothing to say. */
-export type RowStatus = 'waiting' | 'working' | 'idle';
+export type RowStatus = 'waiting' | 'working' | 'background' | 'idle';
 
 /**
  * The state of a session as its row shows it: waiting (a permission, or a question in its
@@ -469,6 +470,7 @@ export function sessionStatus(s: { provider: Provider; id: string }): RowStatus 
   const state = live()[k]?.state;
   if (state === 'waiting' || attentionFor(s.provider, s.id)) return 'waiting';
   if (state === 'working') return 'working';
+  if (live()[k]?.background) return 'background';
   if (tabs().some((t) => t.session.id === s.id && t.session.provider === s.provider)) return 'idle';
   return undefined;
 }

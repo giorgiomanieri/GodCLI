@@ -49,11 +49,18 @@ func (s *Service) publish(k key, turn, tool string) {
 		s.mu.Unlock()
 		return
 	}
+	background := false
+	if l := s.running[k]; l != nil {
+		background = l.background && orIdle(shown) == "idle"
+	}
 	s.mu.Unlock()
 	if publicID(k.session) == "" {
 		return
 	}
 	e := Event{"type": "activity", "provider": k.provider, "sessionId": k.session, "state": orIdle(shown)}
+	if background {
+		e["background"] = true
+	}
 	if tool == "" && len(open) > 0 {
 		tool = open[0].ToolName
 	}

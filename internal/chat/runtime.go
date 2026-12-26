@@ -42,6 +42,8 @@ type live struct {
 	// asking: a question on its screen waits (waiting.go).
 	turn   string
 	asking bool
+	// background: the last turn ended with tasks still running (the Stop hook names them).
+	background bool
 	// cwd and started help find a new Codex session's rollout.
 	cwd     string
 	started time.Time
@@ -583,6 +585,7 @@ func (s *Service) HandleHook(ctx context.Context, event string, input map[string
 	case "PostToolUse", "PostToolUseFailure":
 		activity("working", "")
 	case "Stop", "StopFailure", "SessionEnd":
+		s.setBackground(k, event != "SessionEnd" && runningTasks(input))
 		activity("idle", "")
 		s.endTurnPlan(k, input)
 		msg, _ := input["last_assistant_message"].(string)
@@ -591,6 +594,29 @@ func (s *Service) HandleHook(ctx context.Context, event string, input map[string
 		return s.holdPermission(ctx, k, input)
 	}
 	return nil
+}
+
+// runningTasks reports whether a Stop hook names background work still running
+// (shells, subagents, monitors): the session is free, but not done.
+func runningTasks(input map[string]any) bool {
+	list, _ := input["background_tasks"].([]any)
+	for _, item := range list {
+		task, _ := item.(map[string]any)
+		switch task["status"] {
+		case "completed", "failed", "killed", "stopped":
+		default:
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Service) setBackground(k key, on bool) {
+	s.mu.Lock()
+	if l := s.running[k]; l != nil {
+		l.background = on
+	}
+	s.mu.Unlock()
 }
 
 // endTurnPlan deletes the plan the turn kept (coda.TurnPlan) and tells the interfaces which

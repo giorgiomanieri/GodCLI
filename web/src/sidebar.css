@@ -76,6 +76,7 @@ body.side-resizing iframe, body.side-resizing .xterm { pointer-events: none; }
 .status-dot.waiting { background: var(--danger); border-radius: 2px; transform: rotate(45deg); animation: pulse 1.6s ease-in-out infinite; }
 .status-dot.working { background: var(--warning); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warning) 18%, transparent); }
 .sess-row.waiting:not(.selected) .tree-session:not(.active):not(:hover) { background: color-mix(in srgb, var(--danger) 9%, transparent); }
+.status-dot.background { border: 2px solid var(--warning); }
 .status-dot.idle { border: 2px solid var(--success); }
 .tree-head .status-dot.proj { margin: 0 2px 0 4px; }
 

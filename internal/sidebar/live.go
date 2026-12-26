@@ -14,11 +14,17 @@ import (
 // loads, then keeps up from the same events on its socket.
 type Live struct {
 	mu       sync.Mutex
-	sessions map[Ref]string
+	sessions map[Ref]liveState
+}
+
+// liveState is what a session does; background: its turn ended with work still running.
+type liveState struct {
+	state      string
+	background bool
 }
 
 // NewLive returns an empty tracker.
-func NewLive() *Live { return &Live{sessions: map[Ref]string{}} }
+func NewLive() *Live { return &Live{sessions: map[Ref]liveState{}} }
 
 // Run reads encoded events (as the Bus sends them) until ch closes.
 func (l *Live) Run(ch <-chan []byte) {
@@ -37,6 +43,7 @@ func (l *Live) Handle(data []byte) {
 		SessionID         string `json:"sessionId"`
 		State             string `json:"state"`
 		Closed            bool   `json:"closed"`
+		Background        bool   `json:"background"`
 		PreviousSessionID string `json:"previousSessionId"`
 	}
 	if json.Unmarshal(data, &e) != nil {
@@ -54,10 +61,10 @@ func (l *Live) Handle(data []byte) {
 		case e.Closed:
 			delete(l.sessions, r)
 		case e.State == "working" || e.State == "waiting" || e.State == "idle":
-			l.sessions[r] = e.State
+			l.sessions[r] = liveState{e.State, e.Background}
 		}
 	case "session_started":
-		state := "idle"
+		state := liveState{state: "idle"}
 		if e.PreviousSessionID != "" && e.PreviousSessionID != e.SessionID {
 			prev := Ref{Provider: e.Provider, ID: e.PreviousSessionID}
 			if s, ok := l.sessions[prev]; ok {
@@ -65,7 +72,7 @@ func (l *Live) Handle(data []byte) {
 				delete(l.sessions, prev)
 			}
 		}
-		if _, ok := l.sessions[r]; !ok || state != "idle" {
+		if _, ok := l.sessions[r]; !ok || state.state != "idle" {
 			l.sessions[r] = state
 		}
 	}
@@ -75,6 +82,8 @@ func (l *Live) Handle(data []byte) {
 type LiveSession struct {
 	Ref
 	State string `json:"state"`
+	// Background: idle, with work it started still running.
+	Background bool `json:"background,omitempty"`
 	// Cwd is the session's folder, from the catalog ("" while not indexed yet).
 	Cwd string `json:"cwd"`
 }
@@ -84,7 +93,7 @@ func (l *Live) Snapshot(ctx context.Context, db *sql.DB) []LiveSession {
 	l.mu.Lock()
 	out := make([]LiveSession, 0, len(l.sessions))
 	for r, s := range l.sessions {
-		out = append(out, LiveSession{Ref: r, State: s})
+		out = append(out, LiveSession{Ref: r, State: s.state, Background: s.background})
 	}
 	l.mu.Unlock()
 	sort.Slice(out, func(i, j int) bool {

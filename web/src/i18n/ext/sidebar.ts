@@ -133,6 +133,7 @@ export const it = {
   'sidebar.status.waiting': "Attende una risposta",
   'sidebar.status.working': "Al lavoro",
   'sidebar.status.idle': "Libera",
+  'sidebar.status.background': "Turno finito, lavori in corso in secondo piano",
   'sidebar.projectStatus.waiting': "Sessioni che attendono una risposta: {count}",
   'sidebar.projectStatus.working': "Sessioni al lavoro: {count}",
 } as const;
@@ -273,6 +274,7 @@ export const en: Keys = {
   'sidebar.status.waiting': "Waiting for an answer",
   'sidebar.status.working': "Working",
   'sidebar.status.idle': "Free",
+  'sidebar.status.background': "Turn over, background work still running",
   'sidebar.projectStatus.waiting': "Sessions waiting for an answer: {count}",
   'sidebar.projectStatus.working': "Sessions working: {count}",
 };
@@ -411,6 +413,7 @@ export const fr: Keys = {
   'sidebar.status.waiting': "Attend une réponse",
   'sidebar.status.working': "Au travail",
   'sidebar.status.idle': "Libre",
+  'sidebar.status.background': "Turno terminado, trabajo en segundo plano en curso",
   'sidebar.projectStatus.waiting': "Sessions qui attendent une réponse : {count}",
   'sidebar.projectStatus.working': "Sessions au travail : {count}",
 };
@@ -549,6 +552,7 @@ export const es: Keys = {
   'sidebar.status.waiting': "Espera una respuesta",
   'sidebar.status.working': "Trabajando",
   'sidebar.status.idle': "Libre",
+  'sidebar.status.background': "Tour terminé, travail en arrière-plan en cours",
   'sidebar.projectStatus.waiting': "Sesiones que esperan una respuesta: {count}",
   'sidebar.projectStatus.working': "Sesiones trabajando: {count}",
 };
@@ -687,6 +691,7 @@ export const de: Keys = {
   'sidebar.status.waiting': "Wartet auf eine Antwort",
   'sidebar.status.working': "Arbeitet",
   'sidebar.status.idle': "Frei",
+  'sidebar.status.background': "Zug beendet, Hintergrundarbeit läuft noch",
   'sidebar.projectStatus.waiting': "Sitzungen, die auf eine Antwort warten: {count}",
   'sidebar.projectStatus.working': "Arbeitende Sitzungen: {count}",
 };
