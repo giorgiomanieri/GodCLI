@@ -13,7 +13,7 @@ import (
 )
 
 // The part of the queue GodCLI fills by itself, for every agent: what a session is doing
-// (the request of its turn, with the step of its plan), the messages that still wait and
+// (the title the agent gave its turn, with the step of its plan), the messages that still wait and
 // what it asks the person. The files the agents write keep only what GodCLI cannot see.
 
 const autoTextMax = 160
@@ -118,10 +118,7 @@ func liveTasks(project string, a chat.SessionActivity, messages []transcript.Mes
 			seen[line(m.Content)] = true
 		}
 	}
-	request, step := "", ""
-	if last >= 0 {
-		request = line(messages[last].Content)
-	}
+	title, step := line(coda.TurnTitle(project, a.SessionID)), ""
 	for _, s := range coda.TurnPlan(project, a.SessionID) {
 		if s.State == coda.StepRunning {
 			step = s.Text
@@ -131,10 +128,10 @@ func liveTasks(project string, a chat.SessionActivity, messages []transcript.Mes
 		step = todoStep(messages[last+1:])
 	}
 	switch {
-	case request != "" && step != "":
-		out = append(out, coda.Task{Text: request + " — " + step, State: coda.Running})
-	case request != "" || step != "":
-		out = append(out, coda.Task{Text: request + step, State: coda.Running})
+	case title != "" && step != "":
+		out = append(out, coda.Task{Text: title + " — " + step, State: coda.Running})
+	case title != "" || step != "":
+		out = append(out, coda.Task{Text: title + step, State: coda.Running})
 	}
 	for _, text := range a.Sent {
 		if t := line(text); t != "" && !seen[t] && !strings.HasPrefix(t, "/") && !strings.HasPrefix(t, coda.MessagePrefix) {

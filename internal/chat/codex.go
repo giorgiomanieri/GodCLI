@@ -202,7 +202,12 @@ func (s *Service) scanCodexTurns(ctx context.Context) {
 		}
 		end, events := readTurnEvents(j.path, j.offset, info.Size())
 		s.setOffset(j.k, end)
-		for _, e := range events {
+		for i, e := range events {
+			// A turn that ended takes its title and plan with it, unless the next one
+			// already started: the file may be its own.
+			if !e.started && i == len(events)-1 {
+				s.endTurnPlan(j.k, nil)
+			}
 			switch {
 			case e.started:
 				s.publish(j.k, "working", "")

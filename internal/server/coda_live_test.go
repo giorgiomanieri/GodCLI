@@ -22,6 +22,8 @@ func TestCodaPanelFillsWhatGodCLISees(t *testing.T) {
 		t.Fatal(err)
 	}
 	os.WriteFile(filepath.Join(dir, "s1.json"), []byte(`{"compiti":[{"id":"c1","testo":"vecchio","stato":"inCorso"},{"id":"c2","testo":"dopo","stato":"inCoda"}]}`), 0o644)
+	os.MkdirAll(coda.TurnDir(project), 0o755)
+	os.WriteFile(filepath.Join(coda.TurnDir(project), "s1.json"), []byte(`{"titolo":"menu nuovo","passi":[]}`), 0o644)
 	cr := &codaRoutes{
 		projects:   func(context.Context) ([]catalog.Project, error) { return []catalog.Project{{Path: project}}, nil },
 		sessionsOf: func(context.Context, string) ([]catalog.Session, error) { return nil, nil },
@@ -52,7 +54,7 @@ func TestCodaPanelFillsWhatGodCLISees(t *testing.T) {
 	}
 	got := out.Entries[0].Tasks
 	want := []coda.Task{
-		{Text: "sistema il menu — leggo il codice", State: coda.Running},
+		{Text: "menu nuovo — leggo il codice", State: coda.Running},
 		{Text: "poi i test", State: coda.Queued},
 		{ID: "c2", Text: "dopo", State: coda.Queued},
 	}

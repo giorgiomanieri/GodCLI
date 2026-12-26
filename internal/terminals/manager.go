@@ -2,6 +2,8 @@
 package terminals
 
 import (
+	"path/filepath"
+	"encoding/json"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -66,6 +68,8 @@ type Request struct {
 	// SystemPromptFile is added to Claude's system prompt (claude --append-system-prompt-file).
 	SystemPromptFile string
 	CodexConfig      []string
+	// CodexInstructions are Codex's developer_instructions for this start.
+	CodexInstructions string
 	// Env is added to the program's environment.
 	Env        []string
 	Cols, Rows uint16
@@ -297,6 +301,9 @@ func (m *Manager) commandFor(req Request) (string, []string, error) {
 		for _, kv := range req.CodexConfig {
 			args = append(args, "-c", kv)
 		}
+		if req.CodexInstructions != "" {
+			path, args = m.withInstructions(path, args, req.CodexInstructions)
+		}
 		return path, args, nil
 	case Shell:
 		if path, err := m.lookPath("pwsh"); err == nil {
@@ -311,6 +318,31 @@ func (m *Manager) commandFor(req Request) (string, []string, error) {
 		return "", nil, fmt.Errorf("no shell found")
 	}
 	return "", nil, fmt.Errorf("unknown terminal kind %q", req.Kind)
+}
+
+// withInstructions adds Codex's developer_instructions, a text of several lines.
+// npm's codex.cmd goes through cmd.exe, which would cut and reread it: there the
+// script it runs is started with node itself. Without node the text is left out.
+func (m *Manager) withInstructions(path string, args []string, text string) (string, []string) {
+	if strings.EqualFold(filepath.Ext(path), ".cmd") {
+		dir := filepath.Dir(path)
+		script := filepath.Join(dir, "node_modules", "@openai", "codex", "bin", "codex.js")
+		if _, err := os.Stat(script); err != nil {
+			return path, args
+		}
+		node := filepath.Join(dir, "node.exe")
+		if _, err := os.Stat(node); err != nil {
+			if node, err = m.lookPath("node"); err != nil {
+				return path, args
+			}
+		}
+		path, args = node, append([]string{script}, args...)
+	}
+	quoted, err := json.Marshal(text) // a JSON string is a TOML string too
+	if err != nil {
+		return path, args
+	}
+	return path, append(args, "-c", "developer_instructions="+string(quoted))
 }
 
 // claudeInstall installs Claude Code with its native installer, which needs no

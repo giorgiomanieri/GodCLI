@@ -69,6 +69,19 @@ func TurnPlan(project, sessionID string) []Step {
 	return out
 }
 
+// TurnTitle is the name the agent gave the work of its running turn ("" for none).
+func TurnTitle(project, sessionID string) string {
+	path := turnFile(project, sessionID)
+	if path == "" {
+		return ""
+	}
+	raw, err := readJSON(path)
+	if err != nil {
+		return ""
+	}
+	return text(raw["titolo"])
+}
+
 // EndTurn deletes a session's turn plan and returns the steps it left undone.
 func EndTurn(project, sessionID string) []Step {
 	path := turnFile(project, sessionID)
@@ -87,7 +100,7 @@ func EndTurn(project, sessionID string) []Step {
 	return left
 }
 
-// TurnRules tell a Claude session how to keep the plan of its turns
+// TurnRules tell a Claude session how to keep the title and plan of its turns
 // (claude --append-system-prompt); "" when the project has no usable folder.
 func TurnRules(project, sessionID string) string {
 	if !ValidStem(sessionID) {
@@ -97,12 +110,41 @@ func TurnRules(project, sessionID string) string {
 	if dir == "" {
 		return ""
 	}
-	own := filepath.Join(dir, sessionID+".json")
+	return turnRules(filepath.Join(dir, sessionID+".json"))
+}
+
+func turnRules(own string) string {
 	return "# Turn plan\n" +
-		"GodCLI shows the person a progress bar for the turn you are in. When a request needs several steps, write the steps of this turn to " + own +
-		" as soon as you start, as JSON: {\"passi\": [{\"testo\": \"...\", \"stato\": \"daFare\"}]}. " +
-		"\"stato\" is \"daFare\", \"inCorso\" or \"fatto\"; \"testo\" is a short phrase in the person's language. " +
+		"GodCLI shows the person what you are working on, in its queue panel and in a progress bar; it never guesses it from their messages. " +
+		"As soon as a request makes you do work (not for a plain answer), write to " + own +
+		" the title and steps of this turn, as JSON: {\"titolo\": \"...\", \"passi\": [{\"testo\": \"...\", \"stato\": \"daFare\"}]}. " +
+		"\"titolo\" is a short phrase in the person's language naming the actual work, clear on its own, never a copy of their words such as \"ok\"; " +
+		"\"passi\" is [] for a one-step job. \"stato\" is \"daFare\", \"inCorso\" or \"fatto\"; \"testo\" is a short phrase. " +
 		"Rewrite the file as each step starts and ends, and add a step you find along the way. " +
-		"It lasts only this turn: GodCLI deletes it when the turn ends, so write it again in each turn that has steps. " +
-		"For a plain answer or a one-step job, do not write it. It is separate from the work queue, which keeps going as before."
+		"It lasts only this turn: GodCLI deletes it when the turn ends, so write it again in each turn that does work. " +
+		"It is separate from the work queue, which keeps going as before."
+}
+
+// codexThread stands for the session id in the rules of a Codex session: one that
+// is just starting has none yet, and Codex gives it to its commands.
+const codexThread = "<CODEX_THREAD_ID>"
+
+// CodexRules are the queue and turn rules a Codex session gets as its developer
+// instructions; sessionID is "" for a new session. "" when the project has no
+// usable folder.
+func CodexRules(project, sessionID, name string) string {
+	if sessionID != "" && !ValidStem(sessionID) {
+		return ""
+	}
+	queue, turn := Ensure(project), ensureSub(project, TurnDir(project))
+	if queue == "" || turn == "" {
+		return ""
+	}
+	out := ""
+	id := sessionID
+	if id == "" {
+		id = codexThread
+		out = "In the file names below, " + codexThread + " is the value of the CODEX_THREAD_ID environment variable of your shell.\n\n"
+	}
+	return out + queueRules(queue, id, name) + "\n\n" + turnRules(filepath.Join(turn, id+".json"))
 }

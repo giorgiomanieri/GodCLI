@@ -451,6 +451,10 @@ func Rules(project, sessionID, name string) string {
 	if dir == "" {
 		return ""
 	}
+	return queueRules(dir, sessionID, name)
+}
+
+func queueRules(dir, sessionID, name string) string {
 	if name = text(name); name == "" {
 		short := sessionID
 		if len(short) > 8 {
@@ -464,7 +468,7 @@ func Rules(project, sessionID, name string) string {
 	return "# Work queue\n" +
 		"GodCLI shows the person a queue panel with what each session of this project is doing. You are the session \"" + name + "\"; " +
 		"your part is the file " + own + ", and you write only that file, never another session's. " +
-		"GodCLI sees by itself what you are doing now, the messages that wait and your questions: do not write those. " +
+		"What you are doing now comes from your turn plan, and GodCLI sees the messages that wait and your questions: do not write those here. " +
 		"Write the file only when you put work off or take it up again, and when something waits for the person, as JSON: " +
 		"{\"nome\": \"" + name + "\", \"aggiornata\": \"<dd/mm HH:MM from the clock>\", \"compiti\": [{\"id\": \"c1\", \"testo\": \"...\", \"stato\": \"inCoda\"}], \"attesa\": [\"...\"]}. " +
 		"\"stato\" is \"inCorso\", \"inCoda\" or \"inPausa\"; each task keeps its short \"id\" for its whole life; " +

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/giorgiomanieri/godcli/internal/coda"
 	"github.com/giorgiomanieri/godcli/internal/agentcfg"
 	"github.com/giorgiomanieri/godcli/internal/chat"
 	"github.com/giorgiomanieri/godcli/internal/cursor"
@@ -41,6 +42,12 @@ func registerMore(mux *http.ServeMux, a *authRoutes, d Deps) {
 			return ""
 		}
 		return sessionPrompt(cwd, sessionID, name)
+	})
+	d.Chat.SetCodexPrompt(func(cwd, sessionID, name string) string {
+		if strings.EqualFold(filepath.Dir(filepath.Clean(cwd)), creator) {
+			return ""
+		}
+		return coda.CodexRules(cwd, sessionID, name)
 	})
 	if exe, err := os.Executable(); err == nil {
 		if path, err := mcpsessions.WriteClaudeConfig(d.DataDir, exe); err == nil {

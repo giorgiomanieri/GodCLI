@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/giorgiomanieri/godcli/internal/coda"
 	"github.com/giorgiomanieri/godcli/internal/terminals"
 )
 
@@ -19,8 +20,15 @@ func TestInterruptedCodexTurnEnds(t *testing.T) {
 	}
 	s := New(Config{Terminals: terminals.NewManager()})
 	k := key{"codex", "01a29d98-cac6-7562-af14-515e8fe2eb14"}
-	s.running[k] = &live{path: p}
+	cwd := t.TempDir()
+	plan := filepath.Join(coda.TurnDir(cwd), k.session+".json")
+	os.MkdirAll(coda.TurnDir(cwd), 0o755)
+	os.WriteFile(plan, []byte(`{"titolo":"x","passi":[]}`), 0o600)
+	s.running[k] = &live{path: p, cwd: cwd}
 	s.scanCodexTurns(t.Context())
+	if _, err := os.Stat(plan); !os.IsNotExist(err) {
+		t.Errorf("the turn plan is still there: %v", err)
+	}
 	if got := s.running[k].state; got != "idle" {
 		t.Errorf("state = %q, want idle", got)
 	}
