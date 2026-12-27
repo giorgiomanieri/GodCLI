@@ -211,6 +211,7 @@ func Hook(stdin io.Reader, stdout io.Writer, dataDir, agent string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, Exe(dataDir), "hook", agent)
+	cmd.WaitDelay = time.Second // a child of rtk's holding its output does not hold the hook
 	hideWindow(cmd)
 	cmd.Stdin = bytes.NewReader(raw)
 	out, err := cmd.Output()
@@ -264,7 +265,10 @@ func HookMain() {
 	if len(os.Args) > 3 {
 		agent = os.Args[3]
 	}
-	Hook(os.Stdin, os.Stdout, dir, agent)
+	main := time.Now()
+	out, ended := within(hookLimit, func(w io.Writer) { Hook(os.Stdin, w, dir, agent) })
+	os.Stdout.Write(out)
+	noteSlow(dir, begun(main), main, time.Now(), ended)
 }
 
 // CodexConfig is the codex -c override that sends Bash commands to "godcli rtk-hook". exe and
