@@ -1,6 +1,9 @@
 package chat
 
-import "slices"
+import (
+	"slices"
+	"time"
+)
 
 // maxSent is how many messages sent to a working session are remembered.
 const maxSent = 10
@@ -12,6 +15,9 @@ type SessionActivity struct {
 	// Sent are the messages sent while it was working or before it was ready: those its
 	// transcript does not have yet still wait.
 	Sent []string
+	// SentAt is when each of Sent was sent; shorter or nil where that is not kept, for
+	// messages GodCLI itself still holds.
+	SentAt []time.Time
 	// Asks names what waits for the person: the tool of each request, "" for a question
 	// only its terminal shows.
 	Asks []string
@@ -22,7 +28,7 @@ func (s *Service) Activity() []SessionActivity {
 	s.mu.Lock()
 	out := []SessionActivity{}
 	for k, l := range s.running {
-		a := SessionActivity{Provider: k.provider, SessionID: k.session, Cwd: l.cwd, State: orIdle(l.state), Sent: slices.Clone(l.sent)}
+		a := SessionActivity{Provider: k.provider, SessionID: k.session, Cwd: l.cwd, State: orIdle(l.state), Sent: slices.Clone(l.sent), SentAt: slices.Clone(l.sentAt)}
 		if l.asking || l.question {
 			a.Asks = []string{""}
 		}
@@ -51,11 +57,11 @@ func (s *Service) Activity() []SessionActivity {
 // remember keeps a message sent to a session that cannot take it at once. s.mu held.
 func (l *live) remember(text string) {
 	if l.ready && l.state != "working" && l.state != "waiting" {
-		l.sent = nil // the turn that had the earlier ones is over
+		l.sent, l.sentAt = nil, nil // the turn that had the earlier ones is over
 		return
 	}
-	l.sent = append(l.sent, text)
-	if len(l.sent) > maxSent {
-		l.sent = l.sent[len(l.sent)-maxSent:]
+	l.sent, l.sentAt = append(l.sent, text), append(l.sentAt, time.Now())
+	if n := len(l.sent) - maxSent; n > 0 {
+		l.sent, l.sentAt = l.sent[n:], l.sentAt[n:]
 	}
 }
