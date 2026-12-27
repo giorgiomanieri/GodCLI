@@ -1,5 +1,5 @@
 // The panel's settings: this tab for the agents, the sites they may use. $ and t are panel.js's.
-const VERSION = '1.8.0';
+const VERSION = '1.9.0';
 {
   const ask = (m) => chrome.runtime.sendMessage(m);
 
@@ -49,11 +49,7 @@ const VERSION = '1.8.0';
   $('gear').title = t('settings');
   $('gear').setAttribute('aria-label', t('settings'));
   $('gear').onclick = () => {
-    const open = $('settings').hidden;
-    $('settings').hidden = !open;
-    document.body.classList.toggle('opts', open);
-    $('gear').setAttribute('aria-expanded', String(open));
-    if (open) void show();
+    if (pane('settings')) void show();
   };
   $('sitesTitle').textContent = t('sites');
   $('allLabel').textContent = t('all');

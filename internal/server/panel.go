@@ -36,6 +36,7 @@ const (
 	panelRead      = 500 // the most the catalog gives at once
 	panelReadLimit = 4 << 20
 	panelPageText  = 200_000
+	panelPast      = 100 // the past chats listed
 )
 
 type panelRoutes struct {
@@ -160,6 +161,7 @@ func (p *panelRoutes) serve(w http.ResponseWriter, r *http.Request) {
 
 var panelMethods = map[string]func(p *panelRoutes, ctx context.Context, c *chat.Client, params json.RawMessage) (any, error){
 	"agents":    (*panelRoutes).listAgents,
+	"past":      (*panelRoutes).past,
 	"open":      (*panelRoutes).open,
 	"send":      (*panelRoutes).send,
 	"interrupt": (*panelRoutes).interrupt,
@@ -195,6 +197,27 @@ func (p *panelRoutes) listAgents(ctx context.Context, _ *chat.Client, _ json.Raw
 	return out, nil
 }
 
+type panelChat struct {
+	Provider     string `json:"provider"`
+	SessionID    string `json:"sessionId"`
+	Cwd          string `json:"cwd"`
+	Title        string `json:"title"`
+	LastActivity string `json:"lastActivity"`
+}
+
+// past lists the chats started from the panel, those of closed windows too, the last used first.
+func (p *panelRoutes) past(ctx context.Context, _ *chat.Client, _ json.RawMessage) (any, error) {
+	list, err := p.cat.LooseSessions(ctx, panelPast)
+	if err != nil {
+		return nil, errors.New("could not read the past chats")
+	}
+	out := []panelChat{}
+	for _, s := range list {
+		out = append(out, panelChat{s.Provider, s.ID, s.Cwd, s.Title, s.LastActivity})
+	}
+	return out, nil
+}
+
 type panelTarget struct {
 	Provider  string `json:"provider"`
 	SessionID string `json:"sessionId"`
@@ -216,6 +239,7 @@ func (p *panelRoutes) open(ctx context.Context, c *chat.Client, raw json.RawMess
 	if t.SessionID == "" {
 		return map[string]any{}, nil
 	}
+	p.chats.adopt(ctx, t.Provider, t.SessionID, t.Window)
 	out := map[string]any{"state": p.chat.State(t.Provider, t.SessionID), "permissions": p.chat.Permissions.ForSession(t.Provider, t.SessionID), "messages": []any{}}
 	// A session just started may have no transcript yet. The panel shows no tool call, and those
 	// fill most of a transcript: read more and keep the last of what was said.

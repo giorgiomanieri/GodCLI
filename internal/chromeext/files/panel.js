@@ -202,6 +202,56 @@ async function send() {
   }
 }
 
+// --- The past chats ---
+
+/** Shows the settings or the past chats in place of the chat; asked again, or with no id, the chat is back. */
+function pane(id) {
+  const open = !!id && $(id).hidden;
+  for (const [p, button] of [['settings', 'gear'], ['past', 'history']]) {
+    $(p).hidden = !(open && p === id);
+    $(button).setAttribute('aria-expanded', String(!$(p).hidden));
+  }
+  document.body.classList.toggle('opts', open);
+  return open;
+}
+
+/** The hour for today's chats, the day for the others. */
+function when(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return '';
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleDateString([], { day: 'numeric', month: 'short', ...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) });
+}
+
+async function listPast() {
+  const box = $('past');
+  let rows;
+  try {
+    const chats = await call('past');
+    rows = chats.map((c) => {
+      const b = el('button', '', 'chat');
+      b.type = 'button';
+      b.append(el('span', c.title || nameOf(c.provider)), el('small', when(c.lastActivity)));
+      b.title = c.title;
+      const here = c.provider === cur.provider && c.sessionId === cur.id;
+      if (here) b.setAttribute('aria-current', 'true');
+      b.onclick = () => {
+        pane();
+        $('text').focus();
+        if (here) return;
+        sending = [];
+        void show({ provider: c.provider, id: c.sessionId, cwd: c.cwd });
+      };
+      return b;
+    });
+    if (!rows.length) rows = [el('p', t('noPast'), 'mut')];
+  } catch (e) {
+    rows = [el('p', e.message, 'mut')];
+  }
+  box.replaceChildren(...rows);
+}
+
 // --- What is on screen ---
 
 function option(value, text) {
@@ -471,7 +521,13 @@ $('model').setAttribute('aria-label', t('model'));
 $('text').placeholder = t('write');
 $('text').setAttribute('aria-label', t('write'));
 $('send').textContent = t('send');
+$('history').setAttribute('aria-label', t('pastChats'));
+$('history').title = t('pastChats');
+$('history').onclick = () => {
+  if (pane('past')) void listPast();
+};
 $('new').onclick = () => {
+  pane();
   sending = [];
   void show({ provider: pick?.provider || 'claude', id: '', cwd: '' });
 };

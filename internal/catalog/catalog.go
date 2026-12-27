@@ -449,6 +449,17 @@ func (c *Catalog) Sessions(ctx context.Context, project string, limit int) ([]Se
 		ORDER BY sp.pinned_at IS NULL, sp.pinned_at DESC, MAX(t.last_ts) DESC LIMIT ?`, project, limit)
 }
 
+// LooseSessions lists the chats that belong to no project, those in the trash too, the last used
+// first.
+func (c *Catalog) LooseSessions(ctx context.Context, limit int) ([]Session, error) {
+	if c.Loose == "" {
+		return []Session{}, nil
+	}
+	return c.querySessions(ctx, `WHERE t.cwd = ? COLLATE NOCASE AND t.subagent = 0
+		AND NOT EXISTS (SELECT 1 FROM session_links l WHERE l.from_provider = t.provider AND l.from_id = t.session_id AND l.reason IN ('clear', 'account'))
+		GROUP BY t.provider, t.session_id ORDER BY MAX(t.last_ts) DESC LIMIT ?`, c.Loose, limit)
+}
+
 // Session returns one session, set aside or not, or ErrNotFound.
 func (c *Catalog) Session(ctx context.Context, provider, id string) (Session, error) {
 	return c.session(ctx, provider, id)

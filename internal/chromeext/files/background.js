@@ -7,7 +7,7 @@
 
 // The manifest's version, written here too: Chrome may read a new manifest and still run the
 // worker it had stored, which only the worker's own number gives away.
-const VERSION = '1.8.0';
+const VERSION = '1.9.0';
 importScripts('proof.js', 'overlay.js');
 
 const PROMPT_MS = 50_000;

@@ -59,6 +59,28 @@ func (pc *panelChats) add(provider, id string, window int) {
 	pc.save()
 }
 
+// adopt gives window a chat shown in its panel: a past one leaves the trash, where it would be
+// deleted for good, and goes back there when this window closes. Only the panel's own chats: a
+// session of a project is never stopped because a window closed.
+func (pc *panelChats) adopt(ctx context.Context, provider, id string, window int) {
+	s, err := pc.cat.Session(ctx, provider, id)
+	if err != nil || window == 0 || pc.cat.Loose == "" || !strings.EqualFold(filepath.Clean(s.Cwd), filepath.Clean(pc.cat.Loose)) {
+		return
+	}
+	pc.add(provider, id, window)
+	if !s.Archived {
+		return
+	}
+	archived := false
+	if _, err := pc.cat.SetSession(ctx, provider, id, catalog.SessionPatch{Archived: &archived}); err != nil {
+		log.Printf("panel chats: %s %s not taken back: %v", provider, id, err)
+		return
+	}
+	if pc.chat != nil {
+		pc.chat.Bus.Broadcast(chat.Event{"type": "catalog_changed"})
+	}
+}
+
 // follow records the id a chat of the panel goes on under (after /clear, or on another account).
 func (pc *panelChats) follow(provider, previous, id string) {
 	pc.mu.Lock()
