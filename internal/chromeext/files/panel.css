@@ -20,3 +20,6 @@ body.panel{height:100vh;padding:0;display:flex;flex-direction:column}
 .settings{flex:1;min-height:0;overflow-y:auto;padding:4px 12px 12px}.settings ul{max-height:none}
 .chat{display:flex;align-items:baseline;gap:10px;width:100%;border:0;border-radius:8px;padding:9px 8px;text-align:left}.chat span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chat small{flex:none;color:var(--mut)}.chat[aria-current]{background:var(--soft);font-weight:600}
 .opts #log,.opts #fresh,.opts #state,.opts #form{display:none}
+.files{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:8px}.att{display:flex;align-items:center;gap:6px;max-width:100%;border:1px solid var(--line);border-radius:8px;padding:3px 4px 3px 8px;font-size:12.5px}.att img{width:32px;height:32px;object-fit:cover;border-radius:5px;margin-left:-4px}.att span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}.att.busy{opacity:.6}.att button{border:0;padding:2px 6px;color:var(--mut)}
+.pic{display:block;max-width:100%;max-height:180px;border-radius:8px;margin-top:6px}
+#attach{border-color:transparent;padding:8px 4px}.drop #form{outline:2px dashed var(--acc);outline-offset:-4px}

@@ -160,5 +160,20 @@
   },
   "model": {
     "message": "Model"
+  },
+  "attach": {
+    "message": "Attach files or images"
+  },
+  "removeFile": {
+    "message": "Remove $1"
+  },
+  "fileTooBig": {
+    "message": "$1 is larger than 10 MB."
+  },
+  "tooManyFiles": {
+    "message": "At most $1 files per message."
+  },
+  "image": {
+    "message": "Image"
   }
 }

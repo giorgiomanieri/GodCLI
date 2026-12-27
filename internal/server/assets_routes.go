@@ -55,6 +55,20 @@ func safeFileName(name string) string {
 	return name
 }
 
+// newAssetName is the name a new attachment is stored under and its type, from the name it
+// had and its first bytes.
+func newAssetName(original string, head []byte) (name, mediaType string) {
+	mediaType = http.DetectContentType(head)
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	name = strconv.FormatInt(time.Now().UnixMilli(), 10) + "-" + hex.EncodeToString(b)
+	if ext, ok := assetTypes[mediaType]; ok {
+		return name + ext, mediaType
+	}
+	safe := safeFileName(original)
+	return name + "-" + safe, fileMediaType(safe, mediaType)
+}
+
 // upload stores one attachment. Images (detected from their bytes) keep their own names and
 // type; any other file is taken as data, as CodeCLI does: the agent reads it with its file
 // tools, and the chat only offers it for download.
@@ -77,18 +91,8 @@ func (a *assetRoutes) upload(w http.ResponseWriter, r *http.Request) {
 	}
 	head := make([]byte, 512)
 	n, _ := io.ReadFull(file, head)
-	mediaType := http.DetectContentType(head[:n])
-	b := make([]byte, 8)
-	_, _ = rand.Read(b)
-	name := strconv.FormatInt(time.Now().UnixMilli(), 10) + "-" + hex.EncodeToString(b)
 	original := header.Filename
-	if ext, ok := assetTypes[mediaType]; ok {
-		name += ext
-	} else {
-		safe := safeFileName(original)
-		name += "-" + safe
-		mediaType = fileMediaType(safe, mediaType)
-	}
+	name, mediaType := newAssetName(original, head[:n])
 	if err := os.MkdirAll(a.dir, 0o700); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save the file")
 		return
