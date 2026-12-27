@@ -18,4 +18,5 @@ body.panel{height:100vh;padding:0;display:flex;flex-direction:column}
 #text{flex:1;min-width:0;resize:none;max-height:180px;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
 .gear{display:flex;padding:6px}.gear[aria-expanded=true]{background:var(--soft);border-color:var(--acc)}
 .settings{flex:1;min-height:0;overflow-y:auto;padding:4px 12px 12px}.settings ul{max-height:none}
+.chat{display:flex;align-items:baseline;gap:10px;width:100%;border:0;border-radius:8px;padding:9px 8px;text-align:left}.chat span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chat small{flex:none;color:var(--mut)}.chat[aria-current]{background:var(--soft);font-weight:600}
 .opts #log,.opts #fresh,.opts #state,.opts #form{display:none}

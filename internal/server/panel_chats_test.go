@@ -3,10 +3,12 @@ package server
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/giorgiomanieri/godcli/internal/catalog"
+	"github.com/giorgiomanieri/godcli/internal/chromeext"
 )
 
 func TestPanelChatsAreArchivedWithTheirWindow(t *testing.T) {
@@ -50,5 +52,49 @@ func TestPanelChatsAreArchivedWithTheirWindow(t *testing.T) {
 	}
 	if len(archived()) != 1 {
 		t.Fatal("not archived after Chrome closed")
+	}
+}
+
+func TestAPastPanelChatIsListedAndTakenBack(t *testing.T) {
+	p, srv := newPanel(t)
+	c, err := dialPanel(t, srv, chromeext.Token(p.dataDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	inTrash := func(id string) bool {
+		s, err := p.cat.Session(ctx, "claude", id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s.Archived
+	}
+	p.chats.add("claude", panelLoose, 7)
+	p.chats.windows([]int{8})
+	if !inTrash(panelLoose) {
+		t.Fatal("not archived with its window")
+	}
+	// The chats of closed windows are listed, a project's sessions are not.
+	if out, e := c.call("past", "{}"); e != "" || !strings.Contains(out, panelLoose) || !strings.Contains(out, "libera") || strings.Contains(out, panelSID) {
+		t.Fatalf("past: %s %s", out, e)
+	}
+	if inTrash(panelLoose) != true {
+		t.Fatal("listing took it back")
+	}
+	if out, e := c.call("open", `{"provider":"claude","sessionId":"`+panelLoose+`","window":8}`); e != "" || !strings.Contains(out, "libera") {
+		t.Fatalf("open: %s %s", out, e)
+	}
+	if inTrash(panelLoose) {
+		t.Fatal("still in the trash: it would be deleted")
+	}
+	// It follows its new window; a project's session shown in a panel does not.
+	c.call("open", `{"provider":"claude","sessionId":"`+panelSID+`","window":8}`)
+	p.chats.windows([]int{8})
+	if inTrash(panelLoose) {
+		t.Fatal("archived while its new window is open")
+	}
+	p.chats.windows([]int{9})
+	if !inTrash(panelLoose) || inTrash(panelSID) {
+		t.Fatalf("trash: chat %v, project's session %v", inTrash(panelLoose), inTrash(panelSID))
 	}
 }

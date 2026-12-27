@@ -77,6 +77,12 @@
   "newChat": {
     "message": "New chat"
   },
+  "pastChats": {
+    "message": "Past chats"
+  },
+  "noPast": {
+    "message": "No past chats."
+  },
   "write": {
     "message": "Write a message"
   },
@@ -87,7 +93,7 @@
     "message": "GodCLI is not connected. Trying again."
   },
   "panelEmpty": {
-    "message": "Choose a session, or write to start a new one."
+    "message": "Write to start a new chat."
   },
   "stateWorking": {
     "message": "$X$ is working",
