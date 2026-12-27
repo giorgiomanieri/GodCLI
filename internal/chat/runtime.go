@@ -591,6 +591,14 @@ func (s *Service) HandleHook(ctx context.Context, event string, input map[string
 		s.endTurnPlan(k, input)
 		msg, _ := input["last_assistant_message"].(string)
 		s.endTurn(k, msg)
+	case "SubagentStart":
+		return s.startAgent(k, input)
+	case "SubagentStop":
+		if id, _ := input["agent_id"].(string); id != "" {
+			if cwd := s.hookProject(k, input); cwd != "" {
+				coda.EndAgent(cwd, id)
+			}
+		}
 	case "PermissionRequest":
 		return s.holdPermission(ctx, k, input)
 	}
@@ -623,20 +631,39 @@ func (s *Service) setBackground(k key, on bool) {
 // endTurnPlan deletes the plan the turn kept (coda.TurnPlan) and tells the interfaces which
 // steps it left undone: the bar above the composer goes, and the steps show under the answer.
 func (s *Service) endTurnPlan(k key, input map[string]any) {
-	s.mu.Lock()
-	cwd := ""
-	if l := s.running[k]; l != nil {
-		cwd = l.cwd
-	}
-	s.mu.Unlock()
-	if cwd == "" {
-		cwd, _ = input["cwd"].(string)
-	}
+	cwd := s.hookProject(k, input)
 	if cwd == "" {
 		return
 	}
 	left := coda.EndTurn(cwd, k.session)
 	s.Bus.Broadcast(Event{"type": "turn_plan", "provider": k.provider, "sessionId": k.session, "ended": true, "left": left})
+}
+
+// hookProject is the folder a session was started in, else the one its hook names.
+func (s *Service) hookProject(k key, input map[string]any) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if l := s.running[k]; l != nil && l.cwd != "" {
+		return l.cwd
+	}
+	cwd, _ := input["cwd"].(string)
+	return cwd
+}
+
+// startAgent tells a subagent that is starting where to keep its steps (coda.AgentRules).
+func (s *Service) startAgent(k key, input map[string]any) []byte {
+	id, _ := input["agent_id"].(string)
+	kind, _ := input["agent_type"].(string)
+	cwd := s.hookProject(k, input)
+	if cwd == "" {
+		return nil
+	}
+	rules := coda.AgentRules(cwd, id, kind)
+	if rules == "" {
+		return nil
+	}
+	out, _ := json.Marshal(map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": "SubagentStart", "additionalContext": rules}})
+	return out
 }
 
 func (s *Service) holdPermission(ctx context.Context, k key, input map[string]any) []byte {
@@ -761,6 +788,8 @@ func HookSettings(exe string, dataDir ...string) []byte {
 	hooks := map[string]any{
 		"PermissionRequest":  entry(86400, false),
 		"SessionStart":       entry(5, false),
+		"SubagentStart":      entry(10, false),
+		"SubagentStop":       entry(10, true),
 		"Notification":       entry(10, true),
 		"UserPromptSubmit":   entry(5, true),
 		"PreToolUse":         entry(5, true),

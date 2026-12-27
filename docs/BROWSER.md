@@ -89,13 +89,15 @@ The settings (this tab for the agents, sites) are behind the button at its top r
 
 - **Connection**: WebSocket `GET /api/hooks/extension/panel` (`internal/server/panel.go`), with the same rules as the
   extension's own: loopback, the extension's `Origin`, both sides prove the token. It has a short list of methods
-  (`agents`, `past`, `open`, `send`, `interrupt`, `answer`, `question`), nothing else of GodCLI's API.
+  (`agents`, `past`, `open`, `attach`, `send`, `interrupt`, `answer`, `question`), nothing else of GodCLI's API.
 - **New chats** belong to no project: they run in `~/.godcli/chat` (`Catalog.Loose`), which the projects' list leaves
   out, and start with the model chosen in the panel. The model of a chat already started does not change.
 - **The page**: the active tab is read by itself with every message (`chrome.scripting`, which is why the extension asks
   for `<all_urls>`), and sent only when it changed since the last one given to that session. It is saved as an
   attachment marked as data, not instructions (text cut at 200,000 bytes, selection at 20,000). A page Chrome closes to
   extensions is left out.
+- **Files**: the paperclip, a paste or a drop gives up to 9 files of 10 MB each (images too) with a message. `attach`
+  stores each as an attachment like the chat's own, and `send` names them.
 - Permission requests, the agent's questions, plans, and the extension's site requests are answered there too. A
   question of the terminal that was already open when the panel connects does not show.
 - Answers are drawn as DOM nodes (`markdown.js`), never as HTML.

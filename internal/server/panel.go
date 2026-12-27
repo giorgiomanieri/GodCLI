@@ -34,7 +34,8 @@ import (
 const (
 	panelMessages  = 60
 	panelRead      = 500 // the most the catalog gives at once
-	panelReadLimit = 4 << 20
+	panelReadLimit = 4 << 20 // before the extension proved who it is
+	panelFileLimit = MaxAssetBytes/3*4 + 64<<10 // an attachment, as base64
 	panelPageText  = 200_000
 	panelPast      = 100 // the past chats listed
 )
@@ -87,6 +88,7 @@ func (p *panelRoutes) serve(w http.ResponseWriter, r *http.Request) {
 		_ = conn.Close(websocket.StatusPolicyViolation, "not the extension")
 		return
 	}
+	conn.SetReadLimit(panelFileLimit)
 	client, disconnect := p.chat.Bus.Connect()
 	defer disconnect()
 	client.SetLocal()
@@ -163,6 +165,7 @@ var panelMethods = map[string]func(p *panelRoutes, ctx context.Context, c *chat.
 	"agents":    (*panelRoutes).listAgents,
 	"past":      (*panelRoutes).past,
 	"open":      (*panelRoutes).open,
+	"attach":    (*panelRoutes).attach,
 	"send":      (*panelRoutes).send,
 	"interrupt": (*panelRoutes).interrupt,
 	"answer":    (*panelRoutes).answer,
@@ -264,12 +267,21 @@ func (p *panelRoutes) send(ctx context.Context, _ *chat.Client, raw json.RawMess
 		Text  string     `json:"text"`
 		Model string     `json:"model"`
 		Page  *panelPage `json:"page"`
+		// Files are names attach gave.
+		Files []string `json:"files"`
 	}
 	if err := panelParams(raw, &a); err != nil {
 		return nil, err
 	}
-	if strings.TrimSpace(a.Text) == "" {
+	if strings.TrimSpace(a.Text) == "" && len(a.Files) == 0 {
 		return nil, errors.New("empty message")
+	}
+	files := []string{}
+	for _, name := range a.Files {
+		if p.assets == "" || (!assetName.MatchString(name) && !fileName.MatchString(name)) {
+			return nil, errors.New("unknown attachment")
+		}
+		files = append(files, filepath.Join(p.assets, name))
 	}
 	if a.SessionID == "" {
 		// A new chat belongs to no project: it runs in a folder of its own.
@@ -289,13 +301,13 @@ func (p *panelRoutes) send(ctx context.Context, _ *chat.Client, raw json.RawMess
 			return nil, errors.New("unknown project folder")
 		}
 	}
-	req := chat.SendRequest{Provider: a.Provider, SessionID: a.SessionID, Cwd: a.Cwd, Text: a.Text, Model: a.Model}
+	req := chat.SendRequest{Provider: a.Provider, SessionID: a.SessionID, Cwd: a.Cwd, Text: a.Text, Model: a.Model, Images: files}
 	if a.Page != nil {
 		path, err := p.savePage(*a.Page)
 		if err != nil {
 			return nil, err
 		}
-		req.Images = []string{path}
+		req.Images = append(req.Images, path)
 	}
 	// The panel closed meanwhile does not stop a session that is starting.
 	id, _, err := p.chat.Send(context.WithoutCancel(ctx), req)
@@ -306,6 +318,31 @@ func (p *panelRoutes) send(ctx context.Context, _ *chat.Client, raw json.RawMess
 		p.chats.add(a.Provider, id, a.Window)
 	}
 	return map[string]string{"provider": a.Provider, "sessionId": id, "cwd": a.Cwd}, nil
+}
+
+// attach keeps a file the person gives for the next message, and returns its stored name.
+func (p *panelRoutes) attach(_ context.Context, _ *chat.Client, raw json.RawMessage) (any, error) {
+	var a struct {
+		Name string `json:"name"`
+		Data []byte `json:"data"` // base64
+	}
+	if err := panelParams(raw, &a); err != nil {
+		return nil, err
+	}
+	if p.assets == "" {
+		return nil, errors.New("attachments are not available")
+	}
+	if len(a.Data) == 0 {
+		return nil, errors.New("the file is empty")
+	}
+	if len(a.Data) > MaxAssetBytes {
+		return nil, errors.New("the file is larger than 10 MB")
+	}
+	name, _ := newAssetName(a.Name, a.Data[:min(512, len(a.Data))])
+	if os.MkdirAll(p.assets, 0o700) != nil || os.WriteFile(filepath.Join(p.assets, name), a.Data, 0o600) != nil {
+		return nil, errors.New("could not save the file")
+	}
+	return map[string]string{"name": name}, nil
 }
 
 func (p *panelRoutes) hasModel(ctx context.Context, provider, model string) bool {

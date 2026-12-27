@@ -26,6 +26,12 @@ let error = '';
 let requests = [];
 let question;
 let sites = [];
+/** The files for the next message: { file, url (a picture's), name (once GodCLI has it), done }. */
+let files = [];
+/** The pictures sent from here, by the name GodCLI gave them: the chat shows them. */
+const pictures = new Map();
+const MAX_FILE = 10 * 1024 * 1024;
+const MAX_FILES = 9; // ten a message, and one is the page
 /** The page last given, and to which session: the same one is not sent again. */
 let given = { id: '', page: '' };
 
@@ -158,13 +164,91 @@ function merge(list) {
   }
 }
 
+// --- The files given with a message ---
+
+function base64(file) {
+  return new Promise((ok, no) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result).split(',')[1] || '');
+    r.onerror = () => no(r.error);
+    r.readAsDataURL(file);
+  });
+}
+
+function addFiles(list) {
+  error = '';
+  for (const file of list) {
+    if (file.size > MAX_FILE) {
+      error = t('fileTooBig', file.name);
+      continue;
+    }
+    if (files.length >= MAX_FILES) {
+      error = t('tooManyFiles', String(MAX_FILES));
+      break;
+    }
+    const f = { file, url: /^image\/(png|jpeg|webp|gif)$/.test(file.type) ? URL.createObjectURL(file) : '' };
+    files.push(f);
+    f.done = base64(file)
+      .then((data) => call('attach', { name: file.name, data }))
+      .then((r) => {
+        f.name = r.name;
+        if (f.url) pictures.set(r.name, f.url);
+      })
+      .catch((e) => {
+        if (!files.includes(f)) return;
+        files = files.filter((x) => x !== f);
+        fail(new Error(file.name + ': ' + e.message));
+      })
+      .finally(drawFiles);
+  }
+  drawFiles();
+  drawState();
+}
+
+function drawFiles() {
+  $('files').hidden = !files.length;
+  $('files').replaceChildren(
+    ...files.map((f) => {
+      const d = el('div', '', 'att' + (f.name ? '' : ' busy'));
+      if (f.url) d.append(picture(f.url, f.file.name, ''));
+      const x = el('button', '×');
+      x.type = 'button';
+      x.title = t('removeFile', f.file.name);
+      x.setAttribute('aria-label', x.title);
+      x.onclick = () => {
+        files = files.filter((o) => o !== f);
+        drawFiles();
+        $('text').focus();
+      };
+      d.append(el('span', f.file.name), x);
+      d.title = f.file.name;
+      return d;
+    }),
+  );
+}
+
+function picture(url, name, cls) {
+  const i = el('img', '', cls);
+  i.src = url;
+  i.alt = name;
+  return i;
+}
+
+/** What a message shows of a picture: itself when it was sent from here, else that there was one. */
+function pictureOf(name) {
+  const url = pictures.get(name);
+  return url ? picture(url, t('image'), 'pic') : el('span', '🖼 ' + t('image'), 'file');
+}
+
 async function send() {
   const text = $('text').value.trim();
-  if (!text || $('send').disabled) return;
+  if ((!text && !files.length) || $('send').disabled) return;
   error = '';
   const to = cur;
   $('send').disabled = true;
   try {
+    await Promise.all(files.map((f) => f.done));
+    if (error) return; // a file did not get there: the person decides
     const [beside] = await chrome.tabs.query({ active: true, currentWindow: true });
     // The agent works in this tab (background.js).
     const home = (id) => beside && id && chrome.runtime.sendMessage({ type: 'home', owner: to.provider + ' ' + id, tabId: beside.id }).catch(() => {});
@@ -172,13 +256,16 @@ async function send() {
     let page = await readPage(beside);
     const seen = page ? JSON.stringify(page) : '';
     if (page && to.id && given.id === to.id && given.page === seen) page = undefined;
-    const mine = { text, page: page?.title || page?.url };
+    const sent = files;
+    const mine = { text, page: page?.title || page?.url, files: sent };
     sending.push(mine);
+    files = [];
+    drawFiles();
     $('text').value = '';
     grow();
     draw(true);
     try {
-      const r = await call('send', { provider: to.provider, sessionId: to.id, cwd: to.cwd, model: to.id ? '' : pick.model, text, page, window: windowId });
+      const r = await call('send', { provider: to.provider, sessionId: to.id, cwd: to.cwd, model: to.id ? '' : pick.model, text, page, files: sent.map((f) => f.name), window: windowId });
       if (page) given = { id: r.sessionId, page: seen };
       // Again: a CLI that was starting may have said it was idle meanwhile.
       void home(r.sessionId);
@@ -192,6 +279,8 @@ async function send() {
       sending = sending.filter((x) => x !== mine);
       if (to.id) void chrome.runtime.sendMessage({ type: 'idle', owner: to.provider + ' ' + to.id }).catch(() => {});
       if (!$('text').value) $('text').value = text;
+      files = [...sent, ...files].slice(0, MAX_FILES);
+      drawFiles();
       throw e;
     }
   } catch (e) {
@@ -303,7 +392,7 @@ const ATTACHED = /(^|\n)```allegati[^\S\n]*\n([\s\S]*?)(\n```[^\S\n]*(?=\n|$)|$)
 
 /** A line of the chat: what the person or the agent says. The tool calls are not shown. */
 function row(m) {
-  if (m.kind !== 'text' || m.isLocalCommand || m.isLocalCommandStdout || m.isCompactSummary || !(m.content || m.files?.length)) return;
+  if (m.kind !== 'text' || m.isLocalCommand || m.isLocalCommandStdout || m.isCompactSummary || !(m.content || m.files?.length || m.images?.length)) return;
   const d = el('div', '', 'msg ' + (m.role === 'user' ? 'user' : 'agent'));
   const files = (m.files || []).map((f) => f.name || f.path);
   if (m.role === 'user') d.append(m.content || '');
@@ -314,6 +403,7 @@ function row(m) {
     });
     d.append(markdown(said));
   }
+  for (const i of m.images || []) d.append(pictureOf((i.path || '').split(/[\\/]/).pop()));
   for (const f of files) d.append(el('span', '📄 ' + f, 'file'));
   return d;
 }
@@ -334,6 +424,7 @@ function draw(toEnd) {
   for (const k of drawn.keys()) if (!seen.has(k)) drawn.delete(k);
   for (const s of sending) {
     const d = el('div', s.text, 'msg user wait');
+    for (const f of s.files) d.append(f.url ? picture(f.url, f.file.name, 'pic') : el('span', '📄 ' + f.file.name, 'file'));
     if (s.page) d.append(el('span', '📄 ' + s.page, 'file'));
     nodes.push(d);
   }
@@ -537,6 +628,37 @@ $('model').onchange = () => {
   choose(v.slice(0, cut), v.slice(cut + 1));
   void chrome.storage.local.set({ model: pick });
 };
+$('attach').setAttribute('aria-label', t('attach'));
+$('attach').title = t('attach');
+$('attach').onclick = () => $('pickFile').click();
+$('pickFile').onchange = () => {
+  addFiles([...$('pickFile').files]);
+  $('pickFile').value = ''; // the same file can be picked again
+  $('text').focus();
+};
+document.addEventListener('paste', (e) => {
+  const list = [...(e.clipboardData?.files || [])];
+  // Text copied from a document comes with a picture of it: then the text is what is wanted.
+  if (!list.length || document.body.classList.contains('opts') || e.clipboardData.getData('text/plain')) return;
+  e.preventDefault();
+  addFiles(list);
+});
+const hasFiles = (e) => !!e.dataTransfer?.types.includes('Files');
+document.addEventListener('dragover', (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  document.body.classList.add('drop');
+});
+document.addEventListener('dragleave', (e) => {
+  if (!e.relatedTarget) document.body.classList.remove('drop');
+});
+document.addEventListener('drop', (e) => {
+  document.body.classList.remove('drop');
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  pane();
+  addFiles([...e.dataTransfer.files]);
+});
 $('text').oninput = grow;
 $('text').onkeydown = (e) => {
   if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;

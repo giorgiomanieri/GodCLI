@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/giorgiomanieri/godcli/internal/catalog"
+	"github.com/giorgiomanieri/godcli/internal/coda"
 	"github.com/giorgiomanieri/godcli/internal/sidebar"
 	"github.com/giorgiomanieri/godcli/internal/transcript"
 )
@@ -217,7 +218,26 @@ func (c *catalogRoutes) subagents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.nestOutside(r.Context(), r.PathValue("id"), out)
+	c.addSteps(r.Context(), r.PathValue("id"), out)
 	writeJSON(w, http.StatusOK, out)
+}
+
+// addSteps gives the agents at work the steps they keep in the session's project.
+func (c *catalogRoutes) addSteps(ctx context.Context, id string, list []catalog.Subagent) {
+	project := ""
+	for i := range list {
+		if !list[i].Running || list[i].SessionID != "" {
+			continue
+		}
+		if project == "" {
+			s, err := c.cat.Session(ctx, string(transcript.ProviderClaude), id)
+			if err != nil || s.Cwd == "" {
+				return
+			}
+			project = s.Cwd
+		}
+		list[i].Steps = coda.AgentSteps(project, list[i].AgentID)
+	}
 }
 
 // oneSession answers a session by its id, also one the lists leave out (not one in the trash).
