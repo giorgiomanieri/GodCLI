@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/giorgiomanieri/godcli/internal/catalog"
 	"github.com/giorgiomanieri/godcli/internal/chat"
@@ -107,17 +108,30 @@ func todoStep(messages []transcript.Message) string {
 	return ""
 }
 
+// oldest is when the first dated message was written (zero for none).
+func oldest(messages []transcript.Message) time.Time {
+	for _, m := range messages {
+		if at, err := time.Parse(time.RFC3339Nano, m.Timestamp); err == nil {
+			return at
+		}
+	}
+	return time.Time{}
+}
+
 // liveTasks is what a busy session does and what waits for it. These tasks have no id:
 // there is nothing to pause or resume by name.
 func liveTasks(project string, a chat.SessionActivity, messages []transcript.Message) []coda.Task {
 	out := []coda.Task{}
 	last, seen := -1, map[string]bool{}
 	for i, m := range messages {
-		if asked(m) {
-			last = i
+		if m.Role == "user" {
 			seen[line(m.Content)] = true
 		}
+		if asked(m) {
+			last = i
+		}
 	}
+	since := oldest(messages)
 	title, step := line(coda.TurnTitle(project, a.SessionID)), ""
 	for _, s := range coda.TurnPlan(project, a.SessionID) {
 		if s.State == coda.StepRunning {
@@ -133,7 +147,12 @@ func liveTasks(project string, a chat.SessionActivity, messages []transcript.Mes
 	case title != "" || step != "":
 		out = append(out, coda.Task{Text: title + step, State: coda.Running})
 	}
-	for _, text := range a.Sent {
+	for i, text := range a.Sent {
+		// A message sent before everything read here went in long ago: a waiting one is
+		// taken at the next step of the turn, not after all these.
+		if i < len(a.SentAt) && a.SentAt[i].Before(since) {
+			continue
+		}
 		if t := line(text); t != "" && !seen[t] && !strings.HasPrefix(t, "/") && !strings.HasPrefix(t, coda.MessagePrefix) {
 			out = append(out, coda.Task{Text: t, State: coda.Queued})
 		}

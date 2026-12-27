@@ -48,7 +48,8 @@ type live struct {
 	cwd     string
 	started time.Time
 	// sent are the messages sent while it could not take them at once (activity.go).
-	sent []string
+	sent   []string
+	sentAt []time.Time
 	// codexOffset is how far the Codex rollout has been scanned for turn events.
 	codexOffset int64
 	// codexHome is where a new Codex session writes its rollout; accountDir the

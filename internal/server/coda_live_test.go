@@ -8,12 +8,27 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/giorgiomanieri/godcli/internal/catalog"
 	"github.com/giorgiomanieri/godcli/internal/chat"
 	"github.com/giorgiomanieri/godcli/internal/coda"
 	"github.com/giorgiomanieri/godcli/internal/transcript"
 )
+
+func TestDeliveredMessagesLeaveTheQueue(t *testing.T) {
+	sent := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
+	a := chat.SessionActivity{Provider: "claude", SessionID: "s1", State: "working",
+		Sent: []string{"usa i subagenti", "<pasted_content> nota", "poi i test"}, SentAt: []time.Time{sent, sent.Add(2 * time.Hour), sent.Add(2 * time.Hour)}}
+	// The turn went on so long that the delivered message is no longer in the page read.
+	got := liveTasks(t.TempDir(), a, []transcript.Message{
+		{Role: "assistant", Timestamp: "2026-01-01T11:00:00.000Z"},
+		{Role: "user", Content: "<pasted_content> nota"},
+	})
+	if len(got) != 1 || got[0].Text != "poi i test" {
+		t.Fatalf("tasks: %+v", got)
+	}
+}
 
 func TestCodaPanelFillsWhatGodCLISees(t *testing.T) {
 	project := t.TempDir()
