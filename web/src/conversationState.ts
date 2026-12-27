@@ -145,17 +145,35 @@ export function useConversation(session: () => Session, active: () => boolean, t
     }
   };
 
+  /** Goes up with every live permission event: an answer read before one of them is old. */
+  let permissionEvents = 0;
+  /**
+   * The open permission requests, read apart from the messages: a long conversation takes seconds
+   * to load, and a request that came meanwhile would be wiped by the list read before it.
+   */
+  const refreshPermissions = async (sessionId: string) => {
+    for (let i = 0; i < 5; i++) {
+      const before = permissionEvents;
+      const open = await api<PermissionRequest[]>('/chat/permissions?provider=' + provider() + '&sessionId=' + encodeURIComponent(sessionId));
+      if (id() !== sessionId) return;
+      if (before === permissionEvents) {
+        setPermissions(open ?? []);
+        return;
+      }
+    }
+  };
+
   /** The newest page and the open permission requests, merged with what is already shown. */
   const refresh = async (sessionId: string) => {
     setLoading(true);
     try {
-      const [page, open] = await Promise.all([
+      const [page] = await Promise.all([
         loadPage(sessionId, 0).catch((e: unknown) => {
           // A session just started may have no transcript yet.
           if (e instanceof ApiError && e.status === 404) return undefined;
           throw e;
         }),
-        api<PermissionRequest[]>('/chat/permissions?provider=' + provider() + '&sessionId=' + encodeURIComponent(sessionId)),
+        refreshPermissions(sessionId),
       ]);
       if (id() !== sessionId) return;
       // The questions answered before: shown again in the chat where they were asked.
@@ -168,7 +186,6 @@ export function useConversation(session: () => Session, active: () => boolean, t
         setHasMore(page.hasMore);
         readMeta(page);
       }
-      setPermissions(open ?? []);
       if (page) await fill(sessionId);
     } catch (e) {
       setError(errorText(e));
@@ -216,9 +233,13 @@ export function useConversation(session: () => Session, active: () => boolean, t
   });
   useEvent('permission', (e) => {
     if (!isMine(e.request.provider, e.request.sessionId)) return;
+    permissionEvents++;
     setPermissions((list) => [...list.filter((p) => p.id !== e.request.id), e.request]);
   });
-  useEvent('permission_resolved', (e) => setPermissions((list) => list.filter((p) => p.id !== e.id)));
+  useEvent('permission_resolved', (e) => {
+    permissionEvents++;
+    setPermissions((list) => list.filter((p) => p.id !== e.id));
+  });
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(idleTimer));
   // Shortly after live messages: the newest page, so a row the live updates skipped shows up
