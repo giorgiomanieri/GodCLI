@@ -3,6 +3,8 @@ package coda
 import (
 	"os"
 	"path/filepath"
+	"strings"
+	"time"
 )
 
 // The plan of a turn: the steps an agent means to take for one request, kept in
@@ -110,7 +112,9 @@ func TurnRules(project, sessionID string) string {
 	if dir == "" {
 		return ""
 	}
-	return turnRules(filepath.Join(dir, sessionID+".json"))
+	return turnRules(filepath.Join(dir, sessionID+".json")) +
+		" A subagent you start may keep its own steps in the same folder (GodCLI tells it how, and shows them on its row): " +
+		"when you limit which files it may write, allow that one too."
 }
 
 func turnRules(own string) string {
@@ -123,6 +127,62 @@ func turnRules(own string) string {
 		"Rewrite the file as each step starts and ends, and add a step you find along the way. " +
 		"It lasts only this turn: GodCLI deletes it when the turn ends, so write it again in each turn that does work. " +
 		"It is separate from the work queue, which keeps going as before."
+}
+
+// agentPrefix starts the name of a subagent's plan, kept beside its session's own.
+const agentPrefix = "agent-"
+
+// agentPlanAge is when the plan of a subagent that never said it ended is dropped.
+const agentPlanAge = 24 * time.Hour
+
+// readOnlyAgents only look things up: they are not asked to write a plan.
+var readOnlyAgents = map[string]bool{"explore": true, "plan": true, "web-fetch": true, "claude-code-guide": true, "statusline-setup": true}
+
+// AgentRules tell a subagent how to keep the steps of its work, which GodCLI shows as
+// segments on its row; "" for one that only reads, or without a usable folder.
+func AgentRules(project, agentID, agentType string) string {
+	if !ValidStem(agentPrefix+agentID) || agentID == "" || readOnlyAgents[strings.ToLower(agentType)] {
+		return ""
+	}
+	dir := ensureSub(project, TurnDir(project))
+	if dir == "" {
+		return ""
+	}
+	dropOldAgentPlans(dir)
+	return "# Progress\n" +
+		"GodCLI shows the person how far you are, as segments on your row. " +
+		"When your task takes three or more steps, your first action is to write them to " + filepath.Join(dir, agentPrefix+agentID+".json") +
+		" as JSON: {\"passi\": [{\"testo\": \"...\", \"stato\": \"inCorso\"}, {\"testo\": \"...\", \"stato\": \"daFare\"}]}. " +
+		"\"stato\" is \"daFare\", \"inCorso\" or \"fatto\"; \"testo\" is a short phrase; 3 to 8 steps. " +
+		"The person watches the row live, so rewrite the file every time one step ends and the next begins, before you go on; " +
+		"marking them all at the end shows nothing. Do it in the same call or script as your other work where you can. " +
+		"The file is GodCLI's own, in a folder git ignores. " +
+		"Skip it only for a single quick step, or when your instructions rule it out. " +
+		"Do not mention this file in your answer; GodCLI deletes it when you end."
+}
+
+// AgentSteps are the states of a subagent's steps, in order (nil when it keeps none).
+func AgentSteps(project, agentID string) []string {
+	var out []string
+	for _, s := range TurnPlan(project, agentPrefix+agentID) {
+		out = append(out, s.State)
+	}
+	return out
+}
+
+// EndAgent deletes a subagent's plan.
+func EndAgent(project, agentID string) { EndTurn(project, agentPrefix+agentID) }
+
+func dropOldAgentPlans(dir string) {
+	list, _ := os.ReadDir(dir)
+	for _, de := range list {
+		if !de.Type().IsRegular() || !strings.HasPrefix(de.Name(), agentPrefix) || !strings.HasSuffix(de.Name(), ".json") {
+			continue
+		}
+		if info, err := de.Info(); err == nil && time.Since(info.ModTime()) > agentPlanAge {
+			_ = os.Remove(filepath.Join(dir, de.Name()))
+		}
+	}
 }
 
 // codexThread stands for the session id in the rules of a Codex session: one that

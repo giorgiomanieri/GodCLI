@@ -43,6 +43,8 @@ type Subagent struct {
 	LastTimestamp string `json:"lastTimestamp"`
 	// Running: its transcript does not say it ended (see agentRunning).
 	Running bool `json:"running"`
+	// Steps are the states of the steps it means to take, when it keeps a plan (coda.AgentSteps).
+	Steps []string `json:"steps,omitempty"`
 	// Provider and SessionID name the session that does the work, when it is one of its own: a
 	// Codex the Claude session started from its shell (see outsideAgents). AgentID is its id too.
 	Provider  string `json:"provider,omitempty"`

@@ -33,6 +33,20 @@ export function SubagentPanel(props: {
           <Show when={!a.sessionId}>{t('sub.messages', { count: formatNumber(a.total) })} · </Show>
           {ago(a.lastTimestamp)}
         </span>
+        <Show when={running && (a.steps?.length ?? 0) > 1 && a.steps}>
+          {(steps) => (
+            <span
+              class="subagent-steps"
+              role="progressbar"
+              aria-label={t('taskbar.label')}
+              aria-valuemin={0}
+              aria-valuemax={steps().length}
+              aria-valuenow={steps().filter((s) => s === 'fatto').length}
+            >
+              <For each={steps()}>{(s) => <span classList={{ done: s === 'fatto', now: s === 'inCorso' }} />}</For>
+            </span>
+          )}
+        </Show>
       </button>
     </li>
   );
