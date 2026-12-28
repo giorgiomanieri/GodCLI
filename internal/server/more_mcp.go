@@ -53,6 +53,16 @@ const startingNote = "The agent is still starting: the message is delivered once
 // queuedNote explains a "queued" answer to the agent that called.
 const queuedNote = "The session is busy: the message waits in its queue and is delivered when its turn ends. Do not send it again."
 
+// midTurnNote explains a "midTurn" answer.
+const midTurnNote = "The session is working: the message went into its running turn, and it reads it at its next step. Do not send it again."
+
+// takesMidTurn reports whether a session reads a message typed while it works. One that waits for
+// the person does not (the text would land in the question), nor do the agents that run one
+// process per turn.
+func takesMidTurn(provider, state string) bool {
+	return state == "working" && (provider == "claude" || provider == "codex")
+}
+
 // validModel accepts a model name: letters, digits and . _ - [ ] (as the terminals do).
 func validModel(s string) bool {
 	if len(s) > 80 {
@@ -414,6 +424,8 @@ func (m *mcpRoutes) openSession(ctx context.Context, c mcpCaller, args json.RawM
 		Project   string `json:"project"`
 		Message   string `json:"message"`
 		Model     string `json:"model"`
+		// AfterTurn keeps the message for the end of a running turn.
+		AfterTurn bool `json:"afterTurn"`
 	}
 	if e := decodeArgs(args, &a); e != nil {
 		return nil, e
@@ -429,14 +441,15 @@ func (m *mcpRoutes) openSession(ctx context.Context, c mcpCaller, args json.RawM
 		return nil, e
 	}
 	req := chat.SendRequest{Provider: a.Provider, SessionID: a.SessionID, Model: strings.TrimSpace(a.Model), StartBudget: mcpStartBudget}
-	state := ""
+	state, midTurn := "", false
 	if a.SessionID != "" {
 		if c.is(a.Provider, a.SessionID) {
 			return nil, mcpErr(http.StatusConflict, "SESSION_IS_CALLER", "this is the session you run in")
 		}
 		state = m.chat.State(a.Provider, a.SessionID)
-		// A turn under way takes the message later; without a queue, or before the session has started, it is refused.
-		if busyState(state) && (m.queue == nil || state == "starting") {
+		midTurn = takesMidTurn(a.Provider, state) && !a.AfterTurn
+		// A busy session that cannot take it now takes it later; without a queue, or before the session has started, it is refused.
+		if busyState(state) && !midTurn && (m.queue == nil || state == "starting") {
 			return nil, mcpErr(http.StatusConflict, "SESSION_BUSY", "the session is "+state+": try again when it is idle")
 		}
 		cwd, archived, ok := m.sessionInfo(ctx, a.Provider, a.SessionID)
@@ -469,7 +482,7 @@ func (m *mcpRoutes) openSession(ctx context.Context, c mcpCaller, args json.RawM
 		from += " (" + c.provider + " " + c.sessionID + ")"
 	}
 	req.Text = "[Message from " + from + ", not typed by the user]\n" + msg
-	if busyState(state) {
+	if busyState(state) && !midTurn {
 		if err := m.queue(ctx, a.Provider, a.SessionID, req.Text); err != nil {
 			return nil, mcpErr(http.StatusConflict, "SESSION_QUEUE", "the message could not be queued: "+err.Error())
 		}
@@ -491,6 +504,9 @@ func (m *mcpRoutes) openSession(ctx context.Context, c mcpCaller, args json.RawM
 	}
 	if err != nil {
 		return nil, sendError(err)
+	}
+	if midTurn {
+		return map[string]any{"provider": a.Provider, "sessionId": id, "new": false, "wasOpen": true, "midTurn": true, "note": midTurnNote}, nil
 	}
 	if nest && id != "" {
 		_ = m.recordNested(ctx, a.Provider, id, c, depth, "")
