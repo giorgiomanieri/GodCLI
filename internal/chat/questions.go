@@ -78,6 +78,8 @@ func (s *Service) watchClaude(t *terminals.Terminal, fallback key, cwd string, r
 	start, lastChunk := time.Now(), time.Now()
 	lastAsked, answered := "", ""
 	open, told := false, false
+	hookKey, hookAt := "", time.Time{} // the last question a hook's card asked, and when it was last open
+	gone := 0                          // looks in a row that found no question on a moving screen
 	tick := time.NewTicker(250 * time.Millisecond)
 	defer tick.Stop()
 	for {
@@ -94,11 +96,25 @@ func (s *Service) watchClaude(t *terminals.Terminal, fallback key, cwd string, r
 			s.dropQuestions(t.ID)
 			return
 		}
-		if time.Since(lastChunk) < 400*time.Millisecond {
+		moving := time.Since(lastChunk) < 400*time.Millisecond
+		if moving && !open {
 			continue
 		}
 		k, ready, chat := s.terminalState(t.ID, fallback)
 		p := claudeQuestion(scr, ready)
+		if moving {
+			// A question is read on a quiet screen only, but once answered Claude works and its
+			// spinner may leave no pause until the turn ends: its going is seen here. Not at the
+			// first look, which may fall in the middle of a redraw.
+			if p != nil {
+				gone = 0
+				continue
+			}
+			if gone++; gone < 3 {
+				continue
+			}
+		}
+		gone = 0
 		if p != nil {
 			if !open {
 				open = true
@@ -116,8 +132,11 @@ func (s *Service) watchClaude(t *terminals.Terminal, fallback key, cwd string, r
 			} else if s.hookAsks(k) {
 				// The same question already came through Claude's hook as a card: the screen's copy would double it.
 				lastAsked = key
+				hookKey, hookAt = key, time.Now()
 				s.dropQuestions(t.ID)
 				s.setAsking(t.ID, false)
+			} else if key == hookKey && time.Since(hookAt) < 3*time.Second {
+				// Its card was just answered: Claude is about to take it off the screen.
 			} else if key != lastAsked || !s.hasQuestion(t.ID) {
 				lastAsked = key
 				s.askPrompt(t, k, cwd, p)
@@ -140,7 +159,9 @@ func (s *Service) watchClaude(t *terminals.Terminal, fallback key, cwd string, r
 					"terminalId": t.ID, "reason": agentName[k.provider] + " aspetta una risposta nel terminale"})
 			}
 		}
-		s.settled(t.ID)
+		if !moving {
+			s.settled(t.ID)
+		}
 	}
 }
 
