@@ -84,6 +84,8 @@ type Service struct {
 
 	// stateMu orders the states told to the interfaces (waiting.go).
 	stateMu sync.Mutex
+	// pasteMu: one message typed into a CLI at a time.
+	pasteMu sync.Mutex
 
 	mu         sync.Mutex
 	running    map[key]*live
@@ -510,6 +512,9 @@ func (s *Service) paste(terminalID, text string) error {
 	if err != nil {
 		return err
 	}
+	// One at a time: two messages arriving together would share one Enter.
+	s.pasteMu.Lock()
+	defer s.pasteMu.Unlock()
 	if _, err := t.Write([]byte("\x1b[200~" + text + "\x1b[201~")); err != nil {
 		return err
 	}

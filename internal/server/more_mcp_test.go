@@ -202,7 +202,7 @@ func TestSessionsMCPTools(t *testing.T) {
 
 	// open_session refusals.
 	expect(t, mcpDo(mux, "open_session", "term-a", `{"provider":"claude","sessionId":"`+mcpSID1+`","message":"hi"}`), 409, "SESSION_IS_CALLER")
-	expect(t, mcpDo(mux, "open_session", "term-a", `{"provider":"claude","sessionId":"`+mcpSID2+`","message":"hi"}`), 409, "SESSION_BUSY")
+	expect(t, mcpDo(mux, "open_session", "term-a", `{"provider":"claude","sessionId":"`+mcpSID2+`","message":"hi","afterTurn":true}`), 409, "SESSION_BUSY")
 	for _, s := range []string{"waiting", "starting"} {
 		fc.states["claude/"+mcpSID2] = s
 		expect(t, mcpDo(mux, "open_session", "term-a", `{"provider":"claude","sessionId":"`+mcpSID2+`","message":"hi"}`), 409, "SESSION_BUSY")
@@ -213,10 +213,10 @@ func TestSessionsMCPTools(t *testing.T) {
 		queued = append(queued, provider+"/"+id+" "+text)
 		return nil
 	}
-	for _, s := range []string{"working", "waiting"} {
-		fc.states["claude/"+mcpSID2] = s
-		expect(t, mcpDo(mux, "open_session", "term-a", `{"provider":"claude","sessionId":"`+mcpSID2+`","message":"hi"}`), 200, `"queued":true`)
-	}
+	fc.states["claude/"+mcpSID2] = "working"
+	expect(t, mcpDo(mux, "open_session", "term-a", `{"provider":"claude","sessionId":"`+mcpSID2+`","message":"hi","afterTurn":true}`), 200, `"queued":true`)
+	fc.states["claude/"+mcpSID2] = "waiting"
+	expect(t, mcpDo(mux, "open_session", "term-a", `{"provider":"claude","sessionId":"`+mcpSID2+`","message":"hi"}`), 200, `"queued":true`)
 	fc.states["claude/"+mcpSID2] = "starting"
 	expect(t, mcpDo(mux, "open_session", "term-a", `{"provider":"claude","sessionId":"`+mcpSID2+`","message":"hi"}`), 409, "SESSION_BUSY")
 	if len(queued) != 2 || !strings.HasPrefix(queued[0], "claude/"+mcpSID2+" [Message from another GodCLI session") {
@@ -228,6 +228,19 @@ func TestSessionsMCPTools(t *testing.T) {
 	expect(t, mcpDo(mux, "open_session", "term-a", `{"provider":"claude","project":`+string(unknown)+`,"message":"hi"}`), 404, "PROJECT_NOT_FOUND")
 	if len(fc.sends) != 0 {
 		t.Fatalf("sent despite a refusal: %+v", fc.sends)
+	}
+
+	// open_session: a session that works reads the message in its running turn.
+	fc.states["claude/"+mcpSID2] = "working"
+	expect(t, mcpDo(mux, "open_session", "term-a", `{"provider":"claude","sessionId":"`+mcpSID2+`","message":"now"}`), 200, `"midTurn":true`)
+	if len(fc.sends) != 1 || !strings.HasSuffix(fc.sends[0].Text, "\nnow") {
+		t.Fatalf("mid turn: %+v", fc.sends)
+	}
+	fc.sends = nil
+	for provider, want := range map[string]bool{"claude": true, "codex": true, "cursor": false, "opencode": false} {
+		if takesMidTurn(provider, "working") != want || takesMidTurn(provider, "waiting") {
+			t.Errorf("takesMidTurn %s", provider)
+		}
 	}
 
 	// open_session: an idle session, then a new one.

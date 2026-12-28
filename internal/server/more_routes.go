@@ -47,7 +47,7 @@ func registerMore(mux *http.ServeMux, a *authRoutes, d Deps) {
 		if strings.EqualFold(filepath.Dir(filepath.Clean(cwd)), creator) {
 			return ""
 		}
-		return coda.CodexRules(cwd, sessionID, name)
+		return withCodexSessions(coda.CodexRules(cwd, sessionID, name))
 	})
 	if exe, err := os.Executable(); err == nil {
 		if path, err := mcpsessions.WriteClaudeConfig(d.DataDir, exe); err == nil {

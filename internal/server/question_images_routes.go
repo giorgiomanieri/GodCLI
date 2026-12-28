@@ -18,6 +18,26 @@ import (
 	"github.com/giorgiomanieri/godcli/internal/coda"
 )
 
+// answerSessions says how to answer a message that open_session brought.
+const answerSessions = "A prompt that starts with \"[Message from another GodCLI session (provider id)\" comes from that session: when it needs an answer, send it with open_session to that provider and sessionId. "
+
+// CodexSessionsPrompt is OpenSessionsPrompt for a Codex session, which has neither ListAgents nor
+// SendMessage: open_session is its way to every other session.
+const CodexSessionsPrompt = "# Other sessions\n" +
+	"The person lets you write to the other GodCLI sessions, Claude and Codex alike, and open them on your own initiative, whenever work or a message belongs to one. " +
+	"Find it by title with list_sessions of the \"godcli_sessions\" MCP server, then open_session with its provider and sessionId gives it your message, and starts it again if it is closed. " +
+	"Look for an existing one before you start a new one. " +
+	"A Claude or Codex session that is working reads the message in its running turn; for what can wait, set afterTurn and it gets it when the turn ends. " + answerSessions +
+	"The project's own rules on who gives work to whom, and on how many tasks may be open, still apply.\n"
+
+// withCodexSessions adds CodexSessionsPrompt to a Codex session's instructions.
+func withCodexSessions(rules string) string {
+	if rules == "" {
+		return CodexSessionsPrompt
+	}
+	return rules + "\n\n" + CodexSessionsPrompt
+}
+
 // OpenSessionsPrompt tells a session it may open the project's other sessions by itself: the
 // agent's own list (ListAgents) has only those running now, and a closed one looked out of reach.
 const OpenSessionsPrompt = "# Other sessions\n" +
@@ -25,7 +45,8 @@ const OpenSessionsPrompt = "# Other sessions\n" +
 	"ListAgents shows only the sessions running now; one missing there is usually just closed. Find it by title with list_sessions of the \"godcli-sessions\" MCP server (mcp__godcli-sessions__list_sessions), " +
 	"then open_session with its sessionId starts it again, with its conversation, and gives it your message. " +
 	"If no session fits, open_session with project, or create_nested_session with a title, starts a new one. Look for an existing one before you start a new one. " +
-	"For a session that is working, open_session queues the message until its turn ends; to reach it during the turn use SendMessage, if you have it. " +
+	"A Claude or Codex session that is working reads an open_session message in its running turn; for what can wait, set afterTurn and it gets it when the turn ends. " +
+	"SendMessage reaches Claude sessions only: write to a Codex one with open_session. " + answerSessions +
 	"The project's own rules on who gives work to whom, and on how many tasks may be open, still apply.\n"
 
 // QuestionImagesPrompt asks Claude to name the image a question is about: the
