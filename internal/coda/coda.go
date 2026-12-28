@@ -4,6 +4,8 @@
 package coda
 
 import (
+	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"os"
@@ -12,6 +14,8 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/giorgiomanieri/godcli/internal/safepath"
 )
@@ -170,6 +174,34 @@ func lockDir(dir string) func() {
 	return mu.Unlock
 }
 
+// plainUTF8 is data as UTF-8 without a byte order mark. Codex writes its files from Windows
+// PowerShell, which puts one in front of UTF-8, or writes UTF-16 or the Windows code page.
+func plainUTF8(data []byte) []byte {
+	var order binary.ByteOrder
+	switch {
+	case bytes.HasPrefix(data, []byte{0xEF, 0xBB, 0xBF}):
+		return data[3:]
+	case bytes.HasPrefix(data, []byte{0xFF, 0xFE}):
+		order = binary.LittleEndian
+	case bytes.HasPrefix(data, []byte{0xFE, 0xFF}):
+		order = binary.BigEndian
+	case utf8.Valid(data):
+		return data
+	default:
+		// The code page: its accented letters have the numbers they have in Unicode.
+		out := make([]rune, len(data))
+		for i, b := range data {
+			out[i] = rune(b)
+		}
+		return []byte(string(out))
+	}
+	units := make([]uint16, 0, len(data)/2)
+	for i := 2; i+1 < len(data); i += 2 {
+		units = append(units, order.Uint16(data[i:]))
+	}
+	return []byte(string(utf16.Decode(units)))
+}
+
 // readJSON reads a small regular file (not a link) as JSON.
 func readJSON(path string) (map[string]any, error) {
 	info, err := os.Lstat(path)
@@ -187,7 +219,7 @@ func readJSON(path string) (map[string]any, error) {
 		return nil, err
 	}
 	var v map[string]any
-	if err := json.Unmarshal(data, &v); err != nil {
+	if err := json.Unmarshal(plainUTF8(data), &v); err != nil {
 		return nil, errors.New("not valid JSON")
 	}
 	return v, nil
