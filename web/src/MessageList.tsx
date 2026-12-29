@@ -38,6 +38,9 @@ type Item =
   | { kind: 'answered'; key: string; item: AnsweredQuestion }
   | { kind: 'work'; key: string; messages: Message[] };
 
+/** The person's answer to a question the session went on without. */
+const isLaterAnswer = (m: Message) => m.kind === 'task_notification' && (m as Message & { status?: string }).status === 'answer';
+
 const isWork = (m: Message) => m.kind === 'tool_use' || m.kind === 'tool_result' || m.kind === 'thinking';
 
 function group(list: Message[]): Item[] {
@@ -337,14 +340,27 @@ function placeAnswered(items: Item[], answered: AnsweredQuestion[]): Item[] {
     })
     .filter((it): it is Item => !!it);
   const out: Item[] = [];
-  const queue = [...answered].sort((a, b) => Date.parse(a.askedAt) - Date.parse(b.askedAt));
+  // The answer to a question the session went on without reached it as a message: the card takes its place.
+  const byRow = new Map<string, AnsweredQuestion>();
+  for (const it of shown) {
+    if (it.kind !== 'message' || !isLaterAnswer(it.message)) continue;
+    const text = it.message.content ?? '';
+    const at = itemTime(it);
+    const far = (q: AnsweredQuestion) => Math.abs(Date.parse(q.answeredAt) - at) || 0;
+    const taken = new Set([...byRow.values()].map((q) => q.id));
+    const q = answered.filter((a) => !taken.has(a.id) && firstOf(a) && text.includes('«' + firstOf(a) + '»')).sort((a, b) => far(a) - far(b))[0];
+    if (q) byRow.set(it.key, q);
+  }
+  const placed = new Set([...byRow.values()].map((q) => q.id));
+  const queue = answered.filter((q) => !placed.has(q.id)).sort((a, b) => Date.parse(a.askedAt) - Date.parse(b.askedAt));
   for (const it of shown) {
     const at = itemTime(it);
     while (queue.length && Number.isFinite(at) && Date.parse(queue[0].askedAt) < at) {
       const q = queue.shift()!;
       out.push({ kind: 'answered', key: 'q:' + q.id, item: q });
     }
-    out.push(it);
+    const own = byRow.get(it.key);
+    out.push(own ? { kind: 'answered', key: 'q:' + own.id, item: own } : it);
   }
   for (const q of queue) out.push({ kind: 'answered', key: 'q:' + q.id, item: q });
   return out;

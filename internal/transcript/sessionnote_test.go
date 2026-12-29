@@ -31,6 +31,12 @@ func TestSessionMessageIsANote(t *testing.T) {
 	got, err := normalizeCodexLine([]byte(`{"type":"event_msg","payload":{"type":"user_message","message":`+q(text)+`}}`), "s", 0)
 	check("codex", got, err)
 
+	const answer = "Risposta alla tua domanda «Quale?»:\nLa prima"
+	got, err = normalizeClaudeRow([]byte(`{"type":"attachment","uuid":"u","attachment":{"type":"queued_command","prompt":`+q(answer)+`}}`), "s", 0)
+	if err != nil || len(got) != 1 || got[0].Kind != KindTaskNotification || got[0].Status != "answer" || got[0].Content != answer || !isRequest(got[0]) {
+		t.Errorf("answer: %v %+v", err, got)
+	}
+
 	if s := tidyTitle(text); s != "Mi avvisi? Grazie" {
 		t.Errorf("title %q", s)
 	}

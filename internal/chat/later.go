@@ -6,6 +6,8 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"github.com/giorgiomanieri/godcli/internal/transcript"
 )
 
 // While Claude asks something with AskUserQuestion it reads nothing. When a message comes for it
@@ -83,7 +85,7 @@ func LaterAnswer(req PermissionRequest, updated json.RawMessage) string {
 			if b.Len() > 0 {
 				b.WriteString("\n\n")
 			}
-			b.WriteString("Risposta alla tua domanda «" + q.Question + "»:\n" + a)
+			b.WriteString(transcript.AnswerPrefix + q.Question + "»:\n" + a)
 		}
 	}
 	return b.String()

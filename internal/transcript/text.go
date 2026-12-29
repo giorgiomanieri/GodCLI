@@ -279,11 +279,23 @@ func SessionMessage(s string) (string, bool) {
 	return strings.TrimSpace(s[at[1]:]), true
 }
 
+// AnswerPrefix starts the message that carries the answer to a question the session went on
+// without (chat.LaterAnswer).
+const AnswerPrefix = "Risposta alla tua domanda «"
+
 // sessionNote turns a user row another session sent into a note, as an agent's message is: the
 // person did not write it. It keeps the user's role, since the session took it as a request.
 func sessionNote(m *Message) {
+	if m.Kind != KindText || m.Role != "user" {
+		return
+	}
+	if strings.HasPrefix(m.Content, AnswerPrefix) && strings.Contains(m.Content, "»:\n") {
+		// The interfaces show the question's card, with the answer, in its place.
+		m.Kind, m.Status = KindTaskNotification, "answer"
+		return
+	}
 	body, ok := SessionMessage(m.Content)
-	if m.Kind != KindText || m.Role != "user" || !ok {
+	if !ok {
 		return
 	}
 	first, _, _ := strings.Cut(body, "\n")
@@ -292,7 +304,7 @@ func sessionNote(m *Message) {
 
 // isRequest reports whether m is what the session was asked, by the person or by another session.
 func isRequest(m Message) bool {
-	return m.Role == "user" && (m.Kind == KindText || m.Kind == KindTaskNotification && m.Status == "agent")
+	return m.Role == "user" && (m.Kind == KindText || m.Kind == KindTaskNotification && (m.Status == "agent" || m.Status == "answer"))
 }
 
 // agentNotice turns a message an agent sent to the session ("<agent-message from=…>"), which
