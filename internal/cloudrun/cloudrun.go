@@ -81,9 +81,9 @@ type Run struct {
 
 // Service runs the queue.
 type Service struct {
-	DB   *sql.DB
-	Dir  string // GodCLI's folder for the copies
-	Git  *gitcli.Git
+	DB  *sql.DB
+	Dir string // GodCLI's folder for the copies
+	Git *gitcli.Git
 	// NewSession starts a cloud session from dir and returns its id and account folder.
 	NewSession func(ctx context.Context, project, dir, model string) (id, account string, err error)
 	// Send puts a message in a cloud session.
