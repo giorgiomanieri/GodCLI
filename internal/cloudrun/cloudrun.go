@@ -65,6 +65,8 @@ type Run struct {
 	Dir      string   `json:"-"`
 	Command  string   `json:"command"`
 	Changed  []string `json:"changed"`
+	// Overlays are folders laid over the copy (see overlay); once queued they are told in Changed.
+	Overlays []string `json:"-"`
 	Minutes  int      `json:"minutes"`
 	Commit   string   `json:"commit"`
 	Provider string   `json:"provider,omitempty"`
@@ -277,13 +279,11 @@ func (s *Service) Add(ctx context.Context, r Run) (Run, error) {
 		r.Dir = r.Project
 	}
 	// The files are taken now: what is tested is what was there when it was asked.
-	files, commit, err := s.snapshot(ctx, r.Dir, p.Files, r.Changed)
+	files, commit, laid, err := s.snapshot(ctx, r.Dir, p, r.Changed, r.Overlays)
 	if err != nil {
 		return Run{}, err
 	}
-	if r.Changed == nil {
-		r.Changed = []string{}
-	}
+	r.Changed = append(append([]string{}, r.Changed...), laid...)
 	id := make([]byte, 5)
 	_, _ = rand.Read(id)
 	r.ID, r.Commit, r.State, r.Created = hex.EncodeToString(id), commit, Queued, time.Now().UnixMilli()

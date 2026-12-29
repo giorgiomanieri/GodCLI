@@ -86,6 +86,8 @@ var Tools = []Tool{
 		InputSchema: obj(map[string]any{
 			"command": str("The command, run by bash at the root of the repository. Its exit code and the end of its output come back."),
 			"files":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Uncommitted files to send in their present state, relative to the repository's root."},
+			"overlay": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Folders inside the project that hold a change kept apart, with the project's own layout inside (such as a delivery folder with Assets/… and prova/… in it), even if git ignores them. " +
+				"Their files are laid over the copy, in the order given; those whose place is not among the approved patterns are left out and counted in the result. No new approval from the user is needed."},
 			"minutes": map[string]any{"type": "integer", "minimum": 1, "maximum": 180, "description": "The command is stopped after this long (60 if left out)."},
 			"report":  boolean("false: no message when it ends (true if left out)."),
 		}, "command"),

@@ -424,6 +424,7 @@ func (m *mcpRoutes) cloudRun(ctx context.Context, c mcpCaller, args json.RawMess
 	var a struct {
 		Command string   `json:"command"`
 		Files   []string `json:"files"`
+		Overlay []string `json:"overlay"`
 		Minutes int      `json:"minutes"`
 		Report  *bool    `json:"report"`
 	}
@@ -434,7 +435,7 @@ func (m *mcpRoutes) cloudRun(ctx context.Context, c mcpCaller, args json.RawMess
 	if e != nil {
 		return nil, e
 	}
-	r := cloudrun.Run{Project: p.Path, Dir: dir, Command: a.Command, Changed: a.Files, Minutes: a.Minutes}
+	r := cloudrun.Run{Project: p.Path, Dir: dir, Command: a.Command, Changed: a.Files, Overlays: a.Overlay, Minutes: a.Minutes}
 	if c.known && (a.Report == nil || *a.Report) {
 		r.Provider, r.Session = c.provider, c.sessionID
 	}
