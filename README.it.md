@@ -284,6 +284,7 @@ firmato. L'interfaccia è Solid + TypeScript (`web/`), incorporata nell'eseguibi
 | `internal/screen` | emulatore di terminale che legge menu, campi e link dallo schermo |
 | `internal/transcript`, `internal/catalog` | trascrizioni lette a pagine, indice di progetti e sessioni |
 | `internal/terminals` | terminali ConPTY |
+| `internal/cloudrun` | comandi eseguiti nella sessione cloud di Claude di un progetto ([doc](docs/CLOUD-RUNS.md)) |
 | `internal/remote`, `internal/phones` | tunnel Cloudflare, abbinamento dei telefoni, Web Push |
 | `internal/update` | aggiornamento automatico firmato |
 | `internal/server` | API HTTP e WebSocket, accesso dal tunnel |

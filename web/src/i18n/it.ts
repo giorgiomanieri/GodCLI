@@ -13,6 +13,7 @@ import * as worktrees from './ext/worktrees';
 import * as chatview from './ext/chatview';
 import * as chattools from './ext/chattools';
 import * as cloud from './ext/cloud';
+import * as cloudruns from './ext/cloudruns';
 import * as localagent from './ext/localagent';
 import * as coda from './ext/coda';
 import * as sidebar from './ext/sidebar';
@@ -566,7 +567,7 @@ const base = {
 
 /** The whole dictionary: the base strings plus those of each block. */
 export const it = { ...base, ...workspace.it, ...agentcfg.it, ...skills.it, ...extras.it, ...more.it, ...browser.it, ...annotate.it, ...images.it, ...taskmaster.it, ...tailscale.it, ...importer.it, ...usage.it, ...coda.it, ...sidebar.it, ...worktrees.it, ...chatview.it, ...chattools.it, ...cloud.it,
-  ...localagent.it } as const;
+  ...localagent.it, ...cloudruns.it } as const;
 
 export type BaseDict = Record<keyof typeof base, string>;
 export type Key = keyof typeof it;

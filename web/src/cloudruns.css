@@ -1,0 +1,31 @@
+/* The cloud runs of a project: its row in the sidebar and its window. */
+.cr-dialog { width: min(100%, 46rem); }
+.tree-cloud .tree-session > svg { color: var(--text-3); flex: none; }
+.tree-cloud.live .tree-session > svg { color: var(--accent); }
+.cr-start { display: flex; gap: var(--s2); }
+.cr-start input { flex: 1; min-width: 0; }
+.cr-dialog > .cr-start { margin-top: var(--s3); }
+.cr-dialog > .cr-start input { font-family: var(--mono, monospace); font-size: var(--fs-sm); }
+.cr-mono { font-family: var(--mono, monospace); font-size: var(--fs-sm); resize: vertical; }
+.cr-list { list-style: none; margin: var(--s3) 0 0; padding: 0; display: grid; gap: 4px; max-height: 50vh; overflow-y: auto; }
+.cr-empty { color: var(--text-3); font-size: var(--fs-sm); padding: var(--s2) 0; }
+.cr-run { border: 1px solid var(--border); border-radius: var(--r); min-width: 0; }
+.cr-line { display: flex; align-items: center; padding-right: 4px; }
+.cr-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s2); padding: 8px var(--s2); background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cr-main[aria-expanded='true'] .chev { transform: rotate(90deg); }
+.cr-cmd { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); background: none; padding: 0; }
+.cr-meta { flex: none; font-size: var(--fs-sm); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.cr-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); flex: none; }
+.cr-dot.ok { background: var(--success, #3fa45b); }
+.cr-dot.bad { background: var(--danger); }
+.cr-dot.live { background: var(--accent); }
+.cr-body { padding: 0 var(--s2) var(--s2); }
+.cr-info { margin: 0 0 var(--s2); font-size: var(--fs-sm); color: var(--text-3); overflow-wrap: anywhere; }
+.cr-error { margin: 0 0 var(--s2); font-size: var(--fs-sm); color: var(--danger); overflow-wrap: anywhere; }
+.cr-out { margin: 0; max-height: 40vh; overflow: auto; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-2); border-radius: var(--r); padding: var(--s2); }
+.cr-dialog :is(input, textarea, select) { width: 100%; padding: 8px 10px; font: inherit; font-size: var(--fs-sm); color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r); }
+.cr-dialog :is(input, textarea, select):focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.cr-dialog :is(.cr-mono, .cr-start input) { font-family: var(--mono); }
+.cr-dialog .cr-start input { width: auto; }
+.cr-dialog .banner { font-weight: 400; border-color: var(--border); }
+.cr-dialog .field > span { font-size: var(--fs-sm); font-weight: 600; }

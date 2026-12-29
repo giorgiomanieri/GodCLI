@@ -66,8 +66,9 @@ func CodexConfig(exe string) []string {
 		p + "tool_timeout_sec=90",
 	}
 	// A permission mode of GodCLI's runs Codex with approval_policy=never, which refuses a
-	// tool that would ask: these three, to reach another session, are approved beforehand.
-	for _, tool := range []string{"list_sessions", "open_session", "create_nested_session"} {
+	// tool that would ask: these, to reach another session or
+	// the cloud machine the user turned on, are approved beforehand.
+	for _, tool := range []string{"list_sessions", "open_session", "create_nested_session", "cloud_run", "cloud_runs"} {
 		out = append(out, p+"tools."+tool+".approval_mode="+tomlString("approve"))
 	}
 	if browserOn.Load() {

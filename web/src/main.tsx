@@ -19,6 +19,7 @@ import '@/usage.css';
 import '@/sidebar.css';
 import '@/coda.css';
 import '@/worktrees.css';
+import '@/cloudruns.css';
 import '@/chatview.css';
 import '@/chattools.css';
 import '@/mobile.css';

@@ -78,6 +78,27 @@ var Tools = []Tool{
 		}, "task"),
 	},
 	{
+		Name: "cloud_run",
+		Description: "Runs a shell command (bash, Linux) on Anthropic's cloud machine instead of this computer, for tests, builds and checks that need no Windows, no graphics card and no files outside the project's approved list. " +
+			"It works on this folder's last commit; name in files the uncommitted ones to send as they are now. Only files the user approved are sent (cloud_runs lists the patterns). " +
+			"Runs of a project go one at a time, about 4 processors and 16 GB. It answers at once with an id, and the result comes to this session as a message when the run ends: do not wait or poll. " +
+			"The folder there is new each time. Works only in projects where the user turned cloud runs on; it uses the user's Claude plan a little, so put several commands in one run.",
+		InputSchema: obj(map[string]any{
+			"command": str("The command, run by bash at the root of the repository. Its exit code and the end of its output come back."),
+			"files":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Uncommitted files to send in their present state, relative to the repository's root."},
+			"minutes": map[string]any{"type": "integer", "minimum": 1, "maximum": 180, "description": "The command is stopped after this long (60 if left out)."},
+			"report":  boolean("false: no message when it ends (true if left out)."),
+		}, "command"),
+	},
+	{
+		Name:        "cloud_runs",
+		Description: "Lists the cloud runs of this project, newest first, with the file patterns the user approved; with id, that run and its output; with id and cancel, stops it.",
+		InputSchema: obj(map[string]any{
+			"id":     str("A run's id, from cloud_run."),
+			"cancel": boolean("true stops that run. Only one you asked for."),
+		}),
+	},
+	{
 		Name: "create_nested_session",
 		Description: "Creates an autonomous GodCLI session nested under this one and starts it on message. It is a full, independent session the user can open and write to: " +
 			"NOT a subagent, and its result does not come back here. Use it when the user asks for a nested or separate session, or on your own initiative when work needs a session of its own and none that exists fits. " +
