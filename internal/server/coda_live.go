@@ -148,6 +148,7 @@ func liveTasks(project string, a chat.SessionActivity, messages []transcript.Mes
 		out = append(out, coda.Task{Text: title + step, State: coda.Running})
 	}
 	for i, text := range a.Sent {
+		text, _ = transcript.SessionMessage(text) // its row in the transcript has no header either
 		// A message sent before everything read here went in long ago: a waiting one is
 		// taken at the next step of the turn, not after all these.
 		if i < len(a.SentAt) && a.SentAt[i].Before(since) {

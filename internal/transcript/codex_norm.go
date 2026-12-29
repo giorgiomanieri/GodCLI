@@ -227,7 +227,7 @@ func normalizeCodexLine(line []byte, sessionID string, offset int64) ([]Message,
 		if strings.TrimSpace(text) == "" && len(images) == 0 && len(files) == 0 {
 			return
 		}
-		add(Message{Kind: KindText, Role: "user", Content: text, Images: images, Files: files})
+		sessionNote(add(Message{Kind: KindText, Role: "user", Content: text, Images: images, Files: files}))
 	}
 
 	switch l.Type {

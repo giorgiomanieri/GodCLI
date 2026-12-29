@@ -124,6 +124,7 @@ func readTail(f *os.File, size, window int64) ([][]byte, error) {
 }
 
 func tidyTitle(s string) string {
+	s, _ = SessionMessage(s)
 	// A title is plain text: markdown emphasis and code marks would show as symbols.
 	s = strings.NewReplacer("**", "", "__", "", "`", "").Replace(s)
 	s = strings.Join(strings.Fields(s), " ")
@@ -215,7 +216,7 @@ func metaClaude(m *Meta, head, tail [][]byte) {
 			if inHead && firstPrompt == "" {
 				if msgs, err := normalizeClaudeRow(line, m.SessionID, 0); err == nil {
 					for _, x := range msgs {
-						if x.Kind == KindText && x.Role == "user" && !x.IsLocalCommand && strings.TrimSpace(x.Content) != "" {
+						if isRequest(x) && !x.IsLocalCommand && strings.TrimSpace(x.Content) != "" {
 							firstPrompt = x.Content
 							break
 						}
@@ -303,7 +304,7 @@ func metaCodex(m *Meta, head, tail [][]byte) {
 			if firstPrompt == "" {
 				if msgs, err := normalizeCodexLine(line, m.SessionID, 0); err == nil {
 					for _, x := range msgs {
-						if x.Kind == KindText && x.Role == "user" && strings.TrimSpace(x.Content) != "" {
+						if isRequest(x) && strings.TrimSpace(x.Content) != "" {
 							firstPrompt = x.Content
 							break
 						}

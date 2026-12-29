@@ -65,7 +65,7 @@ export function QueueStrip(props: { items: Queued[]; error: string; onChange: ()
                   when={editing() === q.id}
                   fallback={
                     <button type="button" class="xq-text" title={t('extras.queue.edit')} onClick={() => (setDraft(q.text), setEditing(q.id))}>
-                      {q.text}
+                      {q.text.replace(SESSION_HEADER, () => t('cv.fromAgent') + ': ')}
                     </button>
                   }
                 >
@@ -116,6 +116,9 @@ export function QueueStrip(props: { items: Queued[]; error: string; onChange: ()
     </Show>
   );
 }
+
+/** What GodCLI puts before a message of another session: the row says it in the person's language. */
+const SESSION_HEADER = /^\[Message from another GodCLI session(?: \([^)\n]*\))?, not typed by the user\]\s*/;
 
 /** The session's scheduled messages, and the notice of those that went late or failed. */
 export function ScheduledStrip(props: { items: Scheduled[]; onChange: () => void; onError: (msg: string) => void }) {

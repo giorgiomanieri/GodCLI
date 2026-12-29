@@ -30,6 +30,16 @@ func TestDeliveredMessagesLeaveTheQueue(t *testing.T) {
 	}
 }
 
+// A message of another session has a header when sent, and none in the note its chat shows.
+func TestDeliveredSessionMessagesLeaveTheQueue(t *testing.T) {
+	const header = "[Message from another GodCLI session (codex c1), not typed by the user]\n"
+	a := chat.SessionActivity{Provider: "claude", SessionID: "s1", State: "working", Sent: []string{header + "arrivato", header + "in attesa"}}
+	got := liveTasks(t.TempDir(), a, []transcript.Message{{Kind: transcript.KindTaskNotification, Status: "agent", Role: "user", Content: "arrivato"}})
+	if len(got) != 1 || got[0].Text != "in attesa" {
+		t.Fatalf("tasks: %+v", got)
+	}
+}
+
 func TestCodaPanelFillsWhatGodCLISees(t *testing.T) {
 	project := t.TempDir()
 	dir := coda.Dir(project)
