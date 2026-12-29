@@ -272,6 +272,7 @@ the signed APK. The interface is Solid + TypeScript (`web/`), embedded in the ex
 | `internal/screen` | terminal emulator that reads menus, fields and links off the screen |
 | `internal/transcript`, `internal/catalog` | transcripts read by page, project and session index |
 | `internal/terminals` | ConPTY terminals |
+| `internal/cloudrun` | commands run in a project's Claude cloud session ([docs](docs/CLOUD-RUNS.md)) |
 | `internal/remote`, `internal/phones` | Cloudflare tunnel, phone pairing, Web Push |
 | `internal/update` | signed self-update |
 | `internal/server` | HTTP and WebSocket API, tunnel gate |

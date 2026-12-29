@@ -13,6 +13,7 @@ import * as worktrees from './ext/worktrees';
 import * as chatview from './ext/chatview';
 import * as chattools from './ext/chattools';
 import * as cloud from './ext/cloud';
+import * as cloudruns from './ext/cloudruns';
 import * as localagent from './ext/localagent';
 import * as coda from './ext/coda';
 import * as sidebar from './ext/sidebar';
@@ -566,4 +567,4 @@ const base: BaseDict = {
 };
 
 export const fr: Dict = { ...base, ...workspace.fr, ...agentcfg.fr, ...skills.fr, ...extras.fr, ...more.fr, ...browser.fr, ...annotate.fr, ...images.fr, ...taskmaster.fr, ...tailscale.fr, ...importer.fr, ...usage.fr, ...coda.fr, ...sidebar.fr, ...worktrees.fr, ...chatview.fr, ...chattools.fr, ...cloud.fr,
-  ...localagent.fr };
+  ...localagent.fr, ...cloudruns.fr };

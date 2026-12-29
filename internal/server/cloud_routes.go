@@ -1,16 +1,12 @@
 package server
 
 import (
-	"context"
-	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
-	"time"
 
-	"github.com/giorgiomanieri/godcli/internal/gitcli"
 	"github.com/giorgiomanieri/godcli/internal/terminals"
 )
 
@@ -64,37 +60,14 @@ func (t *terminalRoutes) cloudSend(w http.ResponseWriter, r *http.Request) {
 		writeCoded(w, http.StatusBadRequest, "EMPTY_MESSAGE", "Write the message.")
 		return
 	}
-	claude, err := exec.LookPath("claude")
+	id, url, err := sendToCloud(r.Context(), nil, target, text)
+	if errors.Is(err, errCloudSilent) {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "Claude Code is not installed")
+		writeCoded(w, http.StatusBadRequest, "CLOUD_SEND_FAILED", err.Error())
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, claude, "-p", text, "--cloud", target, "--output-format", "json")
-	cmd.Dir, _ = os.UserHomeDir()
-	gitcli.HideWindow(cmd)
-	out, _ := cmd.Output()
-	var res struct {
-		OK        bool   `json:"ok"`
-		SessionID string `json:"session_id"`
-		URL       string `json:"url"`
-		Error     string `json:"error"`
-	}
-	line := strings.TrimSpace(string(out))
-	if i := strings.Index(line, "{"); i >= 0 {
-		line = line[i:]
-	}
-	if json.Unmarshal([]byte(line), &res) != nil {
-		writeError(w, http.StatusBadGateway, "Claude did not answer: is this computer signed in to claude.ai?")
-		return
-	}
-	if !res.OK {
-		writeCoded(w, http.StatusBadRequest, "CLOUD_SEND_FAILED", res.Error)
-		return
-	}
-	if res.URL == "" && res.SessionID != "" {
-		res.URL = "https://claude.ai/code/" + res.SessionID
-	}
-	writeJSON(w, http.StatusOK, map[string]string{"sessionId": res.SessionID, "url": res.URL})
+	writeJSON(w, http.StatusOK, map[string]string{"sessionId": id, "url": url})
 }

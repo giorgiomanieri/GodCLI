@@ -3,6 +3,8 @@ import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Sh
 import { byPinnedRecent, hasSessions, loadMany, loadSessions, projects, projectsError, refreshCatalog, sessionsOf } from '@/catalog';
 import { ApiError } from '@/api';
 import { CloudMark } from '@/CloudMark';
+import { cloudRunsOf, openCloudRuns } from '@/cloudRuns';
+import { CloudRunsHost } from '@/CloudRunsDialog';
 import { ago } from '@/format';
 import { openArchived, openContext, openDialog, openSettings, requestDelete } from '@/dialogs';
 import { fuzzy } from '@/fuzzy';
@@ -391,6 +393,7 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
     // Shared before the copy existed, outside the cloud folder: its folder can still go there.
     ...(isShared(path()) && outsideCloud(path()) ? [{ icon: 'cloud', label: t('share.menuCopy'), run: () => void shareToCloud() } as MenuEntry] : []),
     { icon: 'branch', label: t('wt.menu'), run: () => openWorktrees(path(), props.project.name) },
+    { icon: 'cloud', label: t('cr.menu'), run: () => openCloudRuns(path(), props.project.name) },
     { icon: 'palette', label: t('sidebar.color.menu'), run: () => setColoring(true) },
     { icon: 'edit', label: t('sessions.rename'), separator: true, run: () => setRenaming(true) },
     // CodeCLI's "Remove from list" hides the project (its files stay): GodCLI's archive, which the Archive dialog undoes.
@@ -531,6 +534,15 @@ function ProjectRow(props: { project: Project; matches?: Session[]; worktrees: s
                 </div>
               </li>
             )}
+          </Show>
+          <Show when={cloudRunsOf(path()) !== undefined && !props.matches}>
+            <li class="tree-cloud" classList={{ live: !!cloudRunsOf(path()) }}>
+              <button class="tree-session" onClick={() => openCloudRuns(path(), props.project.name)} title={cloudRunsOf(path()) ? t('cr.busy', { count: cloudRunsOf(path())! }) : t('cr.row')}>
+                <Icon name="cloud" size={14} />
+                <span class="ts-title">{t('cr.row')}</span>
+                <Show when={cloudRunsOf(path())}>{(n) => <span class="count">{n()}</span>}</Show>
+              </button>
+            </li>
           </Show>
           <Show when={!loaded()}>
             <li class="tree-note">{t('common.loading')}</li>
@@ -770,6 +782,7 @@ export function Sidebar() {
       </nav>
       <NestPicker />
       <WorktreesHost />
+      <CloudRunsHost />
       <UpdateNotice />
       <div class="side-foot">
         <AccountMenus />

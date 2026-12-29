@@ -22,6 +22,7 @@ import (
 	"github.com/giorgiomanieri/godcli/internal/agentcfg"
 	"github.com/giorgiomanieri/godcli/internal/catalog"
 	"github.com/giorgiomanieri/godcli/internal/chat"
+	"github.com/giorgiomanieri/godcli/internal/cloudrun"
 	"github.com/giorgiomanieri/godcli/internal/extras"
 	"github.com/giorgiomanieri/godcli/internal/hookcli"
 )
@@ -111,10 +112,12 @@ type mcpRoutes struct {
 	termDir func(terminalID string) string
 	// queue holds a message for a session as wait says (nil: a busy session is refused).
 	queue func(ctx context.Context, provider, sessionID, text string, wait queueWait) error
+	// cloud runs commands in the project's cloud session (nil: not available).
+	cloud *cloudrun.Service
 }
 
 // registerSessionsMCP registers POST /api/hooks/mcp/{tool}.
-func registerSessionsMCP(mux *http.ServeMux, _ *authRoutes, d Deps) {
+func registerSessionsMCP(mux *http.ServeMux, a *authRoutes, d Deps) {
 	if d.Chat == nil || d.Catalog == nil || d.DB == nil {
 		return
 	}
@@ -147,6 +150,7 @@ func registerSessionsMCP(mux *http.ServeMux, _ *authRoutes, d Deps) {
 			return err
 		}
 	}
+	m.cloud = registerCloudRuns(mux, a, d, m)
 	m.register(mux)
 }
 
@@ -171,6 +175,8 @@ func writeMCPError(w http.ResponseWriter, e *mcpError) {
 type mcpCaller struct {
 	terminalID, provider, sessionID string
 	known                           bool
+	// label names a caller that is no session (GodCLI itself).
+	label string
 }
 
 func (c mcpCaller) is(provider, id string) bool {
@@ -186,6 +192,8 @@ func (m *mcpRoutes) tools() map[string]mcpTool {
 		"open_session":          m.openSession,
 		"create_nested_session": m.createNested,
 		"local_agent":           m.localAgent,
+		"cloud_run":             m.cloudRun,
+		"cloud_runs":            m.cloudRuns,
 		"rename_project":        m.renameProject,
 		"archive_project":       m.archiveProject,
 		"archive_sessions":      m.archiveSessions,
@@ -505,6 +513,9 @@ func (m *mcpRoutes) openSession(ctx context.Context, c mcpCaller, args json.RawM
 	from := "another GodCLI session"
 	if c.known {
 		from += " (" + c.provider + " " + c.sessionID + ")"
+	}
+	if c.label != "" {
+		from = c.label
 	}
 	req.Text = "[Message from " + from + ", not typed by the user]\n" + msg
 	if state == "waiting" && !a.AfterTurn && m.chat.PostponeQuestions(a.Provider, a.SessionID) {

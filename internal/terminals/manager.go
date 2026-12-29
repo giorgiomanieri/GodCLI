@@ -59,6 +59,8 @@ type Request struct {
 	// an id or a claude.ai/code link; TeleportPick lets the user choose it from the list.
 	Teleport     string
 	TeleportPick bool
+	// CloudPrompt starts a new cloud session on Dir's repository (claude --cloud), one line.
+	CloudPrompt string
 	// Update runs the CLI's own updater ("claude update", "codex update") instead of a
 	// session, or installs the CLI with npm when it is not there yet.
 	Update bool
@@ -246,6 +248,16 @@ func (m *Manager) commandFor(req Request) (string, []string, error) {
 				return "", nil, fmt.Errorf("invalid cloud session")
 			}
 			return path, []string{"--teleport", req.Teleport}, nil
+		}
+		if req.CloudPrompt != "" {
+			if strings.ContainsAny(req.CloudPrompt, "\r\n\"%") {
+				return "", nil, fmt.Errorf("invalid cloud prompt")
+			}
+			args := []string{"--cloud", req.CloudPrompt}
+			if req.Model != "" {
+				args = append([]string{"--model", req.Model}, args...)
+			}
+			return path, args, nil
 		}
 		var args []string
 		switch {
