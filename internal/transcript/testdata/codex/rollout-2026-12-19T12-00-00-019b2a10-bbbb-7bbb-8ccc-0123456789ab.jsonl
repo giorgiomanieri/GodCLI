@@ -10,7 +10,7 @@
 {"timestamp":"2026-12-19T12:00:09.000Z","type":"response_item","payload":{"type":"custom_tool_call","name":"exec","input":"await tools.write_stdin({session_id: 1, chars: \"\"})","call_id":"call_s"}}
 {"timestamp":"2026-12-19T12:00:10.000Z","type":"response_item","payload":{"type":"custom_tool_call","name":"exec","input":"console.log(1)","call_id":"call_x"}}
 {"timestamp":"2026-12-19T12:00:11.000Z","type":"event_msg","payload":{"type":"item_completed","item":{"type":"Extension","kind":"web.search","id":"ws_9","query":"gust factor ...","action":{"type":"search","query":null,"queries":["gust factor","wind speed"]},"results":[{"type":"text_result","title":"Gusts","url":"https://example.org/g"}]}}}
-{"timestamp":"2026-12-19T12:00:12.000Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":1234},"model_context_window":258400}}}
+{"timestamp":"2026-12-19T12:00:12.000Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":987654321},"last_token_usage":{"total_tokens":1234},"model_context_window":258400}}}
 {"timestamp":"2026-12-19T12:00:13.000Z","type":"response_item","payload":{"type":"function_call","name":"mcp__docs__search","arguments":"{\"q\":\"x\"}","call_id":"call_m"}}
 {"timestamp":"2026-12-19T12:00:14.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"call_m","output":"found"}}
 {"timestamp":"2026-12-19T12:00:15.000Z","type":"event_msg","payload":{"type":"item_completed","item":{"type":"CommandExecution","id":"exec-1","command":["pwsh","-Command","ls"],"aggregated_output":"x"}}}

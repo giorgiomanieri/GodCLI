@@ -589,14 +589,16 @@ func codexResultIn(line []byte) (r codexResult, ok bool) {
 	return r, r.callID != ""
 }
 
-// tokenUsageIn reads a token_count line: the session's total tokens and its context window.
+// tokenUsageIn reads a token_count line: the tokens now in the context and the context window.
+// The context is the last request's total, which Codex lowers after a compaction;
+// total_token_usage adds up every request of the session and only grows.
 func tokenUsageIn(line []byte) *TokenUsage {
 	var l struct {
 		Payload struct {
 			Info *struct {
-				Total struct {
+				Last struct {
 					TotalTokens int64 `json:"total_tokens"`
-				} `json:"total_token_usage"`
+				} `json:"last_token_usage"`
 				Window int64 `json:"model_context_window"`
 			} `json:"info"`
 		} `json:"payload"`
@@ -604,7 +606,7 @@ func tokenUsageIn(line []byte) *TokenUsage {
 	if json.Unmarshal(line, &l) != nil || l.Payload.Info == nil {
 		return nil
 	}
-	u := &TokenUsage{Used: l.Payload.Info.Total.TotalTokens, Total: l.Payload.Info.Window}
+	u := &TokenUsage{Used: l.Payload.Info.Last.TotalTokens, Total: l.Payload.Info.Window}
 	if u.Total == 0 {
 		u.Total = 200000
 	}
