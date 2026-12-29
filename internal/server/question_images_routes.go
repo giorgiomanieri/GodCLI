@@ -27,7 +27,7 @@ const CodexSessionsPrompt = "# Other sessions\n" +
 	"The person lets you write to the other GodCLI sessions, Claude and Codex alike, and open them on your own initiative, whenever work or a message belongs to one. " +
 	"Find it by title with list_sessions of the \"godcli_sessions\" MCP server, then open_session with its provider and sessionId gives it your message, and starts it again if it is closed. " +
 	"Look for an existing one before you start a new one. " +
-	"A Claude or Codex session that is working reads the message in its running turn; for what can wait, set afterTurn and it gets it when the turn ends. " + answerSessions +
+	"A Claude or Codex session that is working reads the message in its running turn; for what can wait, set afterTurn and it gets it when the turn ends, or after 2 minutes. " + answerSessions +
 	"The project's own rules on who gives work to whom, and on how many tasks may be open, still apply.\n"
 
 // withCodexSessions adds CodexSessionsPrompt to a Codex session's instructions.
@@ -45,7 +45,7 @@ const OpenSessionsPrompt = "# Other sessions\n" +
 	"ListAgents shows only the sessions running now; one missing there is usually just closed. Find it by title with list_sessions of the \"godcli-sessions\" MCP server (mcp__godcli-sessions__list_sessions), " +
 	"then open_session with its sessionId starts it again, with its conversation, and gives it your message. " +
 	"If no session fits, open_session with project, or create_nested_session with a title, starts a new one. Look for an existing one before you start a new one. " +
-	"A Claude or Codex session that is working reads an open_session message in its running turn; for what can wait, set afterTurn and it gets it when the turn ends. " +
+	"A Claude or Codex session that is working reads an open_session message in its running turn; for what can wait, set afterTurn and it gets it when the turn ends, or after 2 minutes. " +
 	"SendMessage reaches Claude sessions only: write to a Codex one with open_session. " + answerSessions +
 	"The project's own rules on who gives work to whom, and on how many tasks may be open, still apply.\n"
 

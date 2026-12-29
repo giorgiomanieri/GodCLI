@@ -167,6 +167,36 @@ func TestQueueAfterAnAnswer(t *testing.T) {
 	}
 }
 
+// A message of another session waits for the end of the turn only so long; the person's own do.
+func TestQueueLimit(t *testing.T) {
+	m, f, act := newMessages(t)
+	ctx := context.Background()
+	k := Key{"claude", "s1"}
+	at := time.Now()
+	m.now = func() time.Time { return at }
+	act.Handle(event("activity", "claude", "s1", "working"))
+	m.Enqueue(ctx, 1, k, "mio", nil)
+	m.EnqueueLimited(ctx, 1, k, "altra sessione")
+	at = at.Add(AfterTurnLimit - time.Second)
+	dispatchWait(t, m)
+	if len(f.texts()) != 0 {
+		t.Fatalf("too early: %v", f.texts())
+	}
+	at = at.Add(time.Second)
+	// Not into a permission it waits on.
+	act.Handle(event("activity", "claude", "s1", "waiting"))
+	dispatchWait(t, m)
+	if len(f.texts()) != 0 {
+		t.Fatalf("while it waits: %v", f.texts())
+	}
+	act.Handle(event("activity", "claude", "s1", "working"))
+	dispatchWait(t, m)
+	dispatchWait(t, m)
+	if got := f.texts(); len(got) != 1 || got[0] != "altra sessione" {
+		t.Fatalf("after the limit: %v", got)
+	}
+}
+
 func TestFailedQueuedSendGoesBack(t *testing.T) {
 	m, f, _ := newMessages(t)
 	ctx := context.Background()
