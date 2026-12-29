@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -207,6 +208,34 @@ func (s *Service) codexInstructions(cwd, sessionID, name string) string {
 func ownInstructions(codexHome string) bool {
 	data, err := os.ReadFile(filepath.Join(codexHome, "config.toml"))
 	return err == nil && ownInstructionsKey.Match(data)
+}
+
+// codexCompactTokens is where GodCLI has Codex compact a conversation: past 272,000 input
+// tokens OpenAI bills the whole request at the long-context rate. Codex alone compacts at 90% of
+// the model's window, 450,000 on the models with 500,000; it keeps that 90% where it is lower.
+const codexCompactTokens = 272000
+
+// codexCompact is the codex -c override for it: none when the Codex folder's config.toml has a
+// threshold of its own.
+func codexCompact(codexHome string) []string {
+	if data, err := os.ReadFile(filepath.Join(codexHome, "config.toml")); err == nil && ownCompactKey.Match(data) {
+		return nil
+	}
+	return []string{"model_auto_compact_token_limit=" + strconv.Itoa(codexCompactTokens)}
+}
+
+var ownCompactKey = regexp.MustCompile(`(?m)^[ \t]*model_auto_compact_token_limit[ \t]*=`)
+
+// TerminalCodexConfig are the codex -c overrides of a session opened in a terminal; env is what
+// TerminalEnv gave for it.
+func (s *Service) TerminalCodexConfig(env []string) []string {
+	home := s.codexHome
+	for _, kv := range env {
+		if v, ok := strings.CutPrefix(kv, "CODEX_HOME="); ok && v != "" {
+			home = v
+		}
+	}
+	return codexCompact(home)
 }
 
 var ownInstructionsKey = regexp.MustCompile(`(?m)^[ \t]*developer_instructions[ \t]*=`)
