@@ -66,9 +66,6 @@ func (t *terminalRoutes) start(w http.ResponseWriter, r *http.Request) {
 	if t.chat != nil {
 		req.Env = t.chat.TerminalEnv(r.Context(), body.Kind, body.Resume)
 		req.Model = t.chat.SessionModel(r.Context(), body.Kind, body.Resume)
-		if body.Kind == "codex" {
-			req.CodexConfig = t.chat.TerminalCodexConfig(req.Env)
-		}
 	}
 	term, err := t.mgr.Start(req)
 	if err != nil {

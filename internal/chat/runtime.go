@@ -333,11 +333,8 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 	if launch.CodexHome != "" {
 		codexHome = launch.CodexHome
 	}
-	if provider == "codex" {
-		req.CodexConfig = append(req.CodexConfig, codexCompact(codexHome)...)
-		if !ownInstructions(codexHome) {
-			req.CodexInstructions = s.codexInstructions(r.Cwd, sessionID, r.Name)
-		}
+	if provider == "codex" && !ownInstructions(codexHome) {
+		req.CodexInstructions = s.codexInstructions(r.Cwd, sessionID, r.Name)
 	}
 	k := key{provider, sessionID}
 	// Registered before the start: Claude's first hook can come before Start returns.
