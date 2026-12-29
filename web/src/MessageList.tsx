@@ -234,6 +234,30 @@ function UserLines(props: { text: string }) {
   );
 }
 
+/** The result of a cloud run, given to the session: one line, the output only when opened. */
+function CloudNote(props: { text: string }) {
+  const end = () => /exit code (\d+)(?:, (\d+) s)?/.exec(props.text.split('\n', 1)[0]!);
+  const command = () => /^Command: (.*)$/m.exec(props.text)?.[1] ?? '';
+  const outcome = () => {
+    const e = end();
+    if (!e) return t('cv.cloudFailed');
+    const s = Number(e[2] ?? -1);
+    const time = s < 0 ? '' : s < 60 ? s + ' s' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    return [e[1] === '0' ? t('cv.cloudOk') : t('cv.cloudExit', { code: e[1]! }), time].filter(Boolean).join(' · ');
+  };
+  return (
+    <details class="msg agent-note">
+      <summary>
+        <b>{t('cv.cloudRun')}</b>{' '}
+        <span>
+          {outcome()} · {command()}
+        </span>
+      </summary>
+      <div>{props.text}</div>
+    </details>
+  );
+}
+
 /** A text message with its actions (copy, edit, fork: see MessageActions); a long press on a phone opens them. */
 function MessageView(props: { message: Message; ctx: ListContext; files?: string[]; left?: string[] }) {
   const m = () => props.message;
@@ -269,6 +293,9 @@ function MessageView(props: { message: Message; ctx: ListContext; files?: string
           </summary>
           <div>{m().content}</div>
         </details>
+      </Match>
+      <Match when={m().kind === 'task_notification' && (m() as Message & { status?: string }).status === 'cloud'}>
+        <CloudNote text={m().content ?? ''} />
       </Match>
       <Match when={m().kind === 'text' && m().role === 'user'}>
         <MessageImages images={m().images} align="end" />

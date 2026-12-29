@@ -37,6 +37,12 @@ func TestSessionMessageIsANote(t *testing.T) {
 		t.Errorf("answer: %v %+v", err, got)
 	}
 
+	const run = "[Message from GodCLI's cloud runs, not typed by the user]\nCloud run ab ended: exit code 0, 427 s.\nCommand: make test"
+	got, err = normalizeClaudeRow([]byte(`{"type":"user","uuid":"u","message":{"role":"user","content":`+q(run)+`}}`), "s", 0)
+	if err != nil || len(got) != 1 || got[0].Kind != KindTaskNotification || got[0].Status != "cloud" || got[0].Summary != "Cloud run ab ended: exit code 0, 427 s." || !isRequest(got[0]) {
+		t.Errorf("cloud run: %v %+v", err, got)
+	}
+
 	if s := tidyTitle(text); s != "Mi avvisi? Grazie" {
 		t.Errorf("title %q", s)
 	}

@@ -267,9 +267,9 @@ func formatDuration(ms int64) string {
 }
 
 // sessionHeader is what open_session (internal/server/more_mcp.go) puts before a message.
-var sessionHeader = regexp.MustCompile(`^\s*\[Message from another GodCLI session(?: \([^)\n]*\))?, not typed by the user\]\s*`)
+var sessionHeader = regexp.MustCompile(`^\s*\[Message from (?:another GodCLI session(?: \([^)\n]*\))?|(GodCLI's cloud runs)), not typed by the user\]\s*`)
 
-// SessionMessage is a text another session sent through GodCLI, without its header; false when s
+// SessionMessage is a text another session, or a cloud run, sent through GodCLI, without its header; false when s
 // is not one.
 func SessionMessage(s string) (string, bool) {
 	at := sessionHeader.FindStringIndex(s)
@@ -294,17 +294,21 @@ func sessionNote(m *Message) {
 		m.Kind, m.Status = KindTaskNotification, "answer"
 		return
 	}
-	body, ok := SessionMessage(m.Content)
+	text := m.Content
+	body, ok := SessionMessage(text)
 	if !ok {
 		return
 	}
 	first, _, _ := strings.Cut(body, "\n")
 	m.Kind, m.Status, m.Summary, m.Content = KindTaskNotification, "agent", strings.TrimSpace(first), body
+	if at := sessionHeader.FindStringSubmatch(text); at[1] != "" {
+		m.Status = "cloud" // the result of a cloud run (internal/cloudrun)
+	}
 }
 
 // isRequest reports whether m is what the session was asked, by the person or by another session.
 func isRequest(m Message) bool {
-	return m.Role == "user" && (m.Kind == KindText || m.Kind == KindTaskNotification && (m.Status == "agent" || m.Status == "answer"))
+	return m.Role == "user" && (m.Kind == KindText || m.Kind == KindTaskNotification && (m.Status == "agent" || m.Status == "answer" || m.Status == "cloud"))
 }
 
 // agentNotice turns a message an agent sent to the session ("<agent-message from=…>"), which
