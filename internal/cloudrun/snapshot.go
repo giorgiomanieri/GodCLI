@@ -235,15 +235,8 @@ func (s *Service) push(ctx context.Context, p Project, id string, files map[stri
 		"commit", "-q", "--allow-empty", "-m", "run "+id); err != nil {
 		return err
 	}
-	heads, err := s.git(ctx, dir, gitcli.Opts{}, "ls-remote", "--heads", p.Repo, "refs/heads/main")
-	if err != nil {
+	if err := s.ensureMain(ctx, p.Repo); err != nil {
 		return err
-	}
-	if len(bytes.TrimSpace(heads)) == 0 {
-		// A new, empty repository: the cloud session needs a branch to start from.
-		if _, err := s.git(ctx, dir, gitcli.Opts{}, "push", "-q", p.Repo, "HEAD:refs/heads/main"); err != nil {
-			return err
-		}
 	}
 	_, err = s.git(ctx, dir, gitcli.Opts{Timeout: 5 * time.Minute}, "push", "-q", "-f", p.Repo, "HEAD:refs/heads/"+runBranch(id))
 	return err

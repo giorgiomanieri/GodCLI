@@ -101,7 +101,9 @@ type Service struct {
 	turnEnd   map[key][]chan string
 	handoffs  map[string]*handoff
 	questions map[string]*termQuestion
-	launcher  Launcher
+	// replied is the last question answered in a terminal outside the chats (see QuestionOn).
+	replied  map[string]reply
+	launcher Launcher
 	// systemPrompt adds text to each Claude start's system prompt (the work-queue rules).
 	systemPrompt func(cwd, sessionID, name string) string
 	codexPrompt  func(cwd, sessionID, name string) string
@@ -137,7 +139,7 @@ func New(cfg Config) *Service {
 		hookURL: cfg.HookURL, hookToken: cfg.HookToken, settings: cfg.ClaudeSettings,
 		db: cfg.DB, codexHome: cfg.CodexHome, assetsDir: cfg.AssetsDir,
 		running: map[key]*live{}, byTerminal: map[string]key{}, totals: map[key]int{},
-		turnEnd: map[key][]chan string{}, handoffs: map[string]*handoff{}, questions: map[string]*termQuestion{},
+		turnEnd: map[key][]chan string{}, handoffs: map[string]*handoff{}, questions: map[string]*termQuestion{}, replied: map[string]reply{},
 		turns: map[key]*turnProc{}, providers: map[string]TurnProvider{},
 	}
 }

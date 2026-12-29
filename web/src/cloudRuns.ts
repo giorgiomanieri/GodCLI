@@ -1,6 +1,7 @@
 import { createSignal } from 'solid-js';
 
 import { api } from '@/api';
+import type { ScreenPrompt } from '@/events';
 
 /** What the user approved for a project's cloud session (docs/CLOUD-RUNS.md). */
 export type CloudProject = { path: string; repo: string; files: string[]; setup: string; model: string; sessionId: string; uses: number };
@@ -22,7 +23,7 @@ export type CloudRun = {
   output?: string;
   error?: string;
 };
-export type CloudInfo = { configured: boolean; config?: CloudProject; proposal?: Partial<CloudProject>; runs: CloudRun[]; terminalId?: string };
+export type CloudInfo = { configured: boolean; config?: CloudProject; proposal?: Partial<CloudProject>; runs: CloudRun[]; terminalId?: string; question?: { id: string; prompt: ScreenPrompt }; trouble?: string };
 
 const norm = (p: string) => p.replace(/[\\/]+$/, '').toLowerCase();
 const [projects, setProjects] = createSignal<Record<string, number>>({});

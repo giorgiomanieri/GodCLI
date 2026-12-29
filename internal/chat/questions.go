@@ -74,7 +74,7 @@ func claudeQuestion(scr *screen.Screen, ready bool) *screen.Prompt {
 func (s *Service) watchClaude(t *terminals.Terminal, fallback key, cwd string, resume bool) {
 	sub, stop := t.Hub.Subscribe()
 	defer stop()
-	scr := screen.New(screenCols, screenRows)
+	scr := screen.New(ScreenCols, ScreenRows)
 	start, lastChunk := time.Now(), time.Now()
 	lastAsked, answered := "", ""
 	open, told := false, false

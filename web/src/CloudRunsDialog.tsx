@@ -9,6 +9,7 @@ import { ago, errorText } from '@/format';
 import { t, type Key } from '@/i18n';
 import { Icon } from '@/icons';
 import { openExternal } from '@/remote';
+import { ScreenQuestion } from '@/ScreenQuestion';
 import { showNotice } from '@/sessionActions';
 import { Modal } from '@/ui';
 
@@ -92,13 +93,33 @@ function CloudRunsDialog(props: { path: string; name: string }) {
           >
             <Show when={d().terminalId}>
               {(id) => (
-                <div class="banner" role="status">
-                  <span class="banner-text">{t('cr.opening')}</span>
-                  <button type="button" class="btn sm" onClick={() => (closeCloudRuns(), openTerminalDialog(id(), t('cr.terminal')))}>
-                    {t('cr.openTerminal')}
-                  </button>
-                </div>
+                <Show
+                  when={d().question}
+                  keyed
+                  fallback={
+                    <div class="banner" role="status">
+                      <span class="banner-text">{t('cr.opening')}</span>
+                    </div>
+                  }
+                >
+                  {(q) => (
+                    <div class="cr-ask">
+                      <p class="cr-info">{t('cr.askHint')}</p>
+                      <ScreenQuestion
+                        id={q.id}
+                        agent="Claude"
+                        prompt={q.prompt}
+                        onDone={() => void refetch()}
+                        onError={setError}
+                        onOpenTerminal={() => (closeCloudRuns(), openTerminalDialog(id(), t('cr.terminal')))}
+                      />
+                    </div>
+                  )}
+                </Show>
               )}
+            </Show>
+            <Show when={!d().terminalId && d().trouble}>
+              <p class="cr-error">{d().trouble}</p>
             </Show>
             <form
               class="cr-start"

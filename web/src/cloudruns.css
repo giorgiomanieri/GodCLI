@@ -29,3 +29,5 @@
 .cr-dialog .cr-start input { width: auto; }
 .cr-dialog .banner { font-weight: 400; border-color: var(--border); }
 .cr-dialog .field > span { font-size: var(--fs-sm); font-weight: 600; }
+.cr-ask .screen-q > * { min-width: 0; max-width: 100%; }
+.cr-ask .screen-q-lines p { overflow-wrap: anywhere; }
