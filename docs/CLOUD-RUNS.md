@@ -29,7 +29,9 @@ the repository is not private (checked before each run).
 ## Needs
 
 `gh` signed in, GitHub connected to the Claude account, and Claude Code signed in with a claude.ai plan.
-The first session of a project starts in a terminal where Claude asks to trust the folder: the user answers.
+The cloud session starts as soon as the user turns the feature on. The first time, Claude asks to trust the
+folder (it holds only the copy of the approved files): the window shows the question with its choices, and the
+user answers there with a click. GodCLI never answers it by itself.
 
 ## API
 

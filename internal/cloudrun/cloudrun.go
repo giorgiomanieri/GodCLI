@@ -483,8 +483,64 @@ func (s *Service) start(ctx context.Context, r Run) {
 	s.set(ctx, r)
 }
 
+// Prepare starts the project's cloud session ahead of the first run, so that what Claude asks
+// the user is asked while they set it up. failed hears why it could not.
+func (s *Service) Prepare(ctx context.Context, path string, failed func(error)) {
+	p, ok := s.Config(ctx, path)
+	if !ok || p.SessionID != "" {
+		return
+	}
+	k := strings.ToLower(p.Path)
+	s.mu.Lock()
+	if s.busy == nil {
+		s.busy, s.polled = map[string]bool{}, map[string]time.Time{}
+	}
+	if s.busy[k] {
+		s.mu.Unlock()
+		return
+	}
+	s.busy[k] = true
+	s.mu.Unlock()
+	go func() {
+		_, _, err := s.open(ctx, p)
+		s.mu.Lock()
+		s.busy[k] = false
+		s.mu.Unlock()
+		if err != nil && ctx.Err() == nil {
+			failed(err)
+		}
+	}()
+}
+
+// ensureMain gives a new, empty repository the branch a cloud session starts from.
+func (s *Service) ensureMain(ctx context.Context, repo string) error {
+	heads, err := s.git(ctx, s.Dir, gitcli.Opts{}, "ls-remote", "--heads", repo, "refs/heads/main")
+	if err != nil || len(strings.TrimSpace(string(heads))) > 0 {
+		return err
+	}
+	dir, err := os.MkdirTemp(s.Dir, "first-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("Files GodCLI sends to a Claude cloud session. Each run is a branch, deleted when it ends.\n"), 0o644); err != nil {
+		return err
+	}
+	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"add", "."},
+		{"-c", "user.name=GodCLI", "-c", "user.email=godcli@localhost", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "GodCLI cloud runs"},
+		{"push", "-q", repo, "HEAD:refs/heads/main"}} {
+		if _, err := s.git(ctx, dir, gitcli.Opts{}, args...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // open starts the project's cloud session from a clone of the repository.
 func (s *Service) open(ctx context.Context, p Project) (string, string, error) {
+	if err := s.ensureMain(ctx, p.Repo); err != nil {
+		return "", "", err
+	}
 	dir := filepath.Join(s.dirOf(p.Path), "session")
 	if out, err := s.git(ctx, s.Dir, gitcli.Opts{}, "-C", dir, "remote", "get-url", "origin"); err != nil || strings.TrimSpace(string(out)) != p.Repo {
 		if err := os.RemoveAll(dir); err != nil {

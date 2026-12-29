@@ -8,7 +8,7 @@ import (
 )
 
 func screenOf(lines ...string) *screen.Screen {
-	scr := screen.New(screenCols, screenRows)
+	scr := screen.New(ScreenCols, ScreenRows)
 	scr.Write([]byte(strings.Join(lines, "\r\n")))
 	return scr
 }

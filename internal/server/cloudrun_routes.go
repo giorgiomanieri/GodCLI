@@ -19,6 +19,7 @@ import (
 	"github.com/giorgiomanieri/godcli/internal/chat"
 	"github.com/giorgiomanieri/godcli/internal/cloudrun"
 	"github.com/giorgiomanieri/godcli/internal/gitcli"
+	"github.com/giorgiomanieri/godcli/internal/screen"
 	"github.com/giorgiomanieri/godcli/internal/sidebar"
 	"github.com/giorgiomanieri/godcli/internal/terminals"
 )
@@ -35,6 +36,17 @@ type cloudRoutes struct {
 	mu sync.Mutex
 	// opening is the terminal of a cloud session being started, by project: the user may have to confirm there.
 	opening map[string]string
+	// asks is what Claude asks in that terminal, trouble why a session did not start.
+	asks    map[string]cloudAsk
+	trouble map[string]string
+	chat    *chat.Service
+	ctx     context.Context
+}
+
+// cloudAsk is a question of the terminal that the window shows with its choices.
+type cloudAsk struct {
+	ID     string         `json:"id"`
+	Prompt *screen.Prompt `json:"prompt"`
 }
 
 var cloudIDRE = regexp.MustCompile(`session_[A-Za-z0-9]{16,64}`)
@@ -44,7 +56,7 @@ func registerCloudRuns(mux *http.ServeMux, a *authRoutes, d Deps, m *mcpRoutes) 
 	if d.DataDir == "" || d.Terminals == nil || d.Ctx == nil {
 		return nil
 	}
-	c := &cloudRoutes{mcp: m, opening: map[string]string{}}
+	c := &cloudRoutes{mcp: m, opening: map[string]string{}, asks: map[string]cloudAsk{}, trouble: map[string]string{}, chat: d.Chat, ctx: d.Ctx}
 	acfg := agentcfg.New(d.DB, d.DataDir)
 	c.svc = &cloudrun.Service{
 		DB: d.DB, Dir: filepath.Join(d.DataDir, "cloud"), Git: gitcli.Find(),
@@ -86,9 +98,9 @@ func registerCloudRuns(mux *http.ServeMux, a *authRoutes, d Deps, m *mcpRoutes) 
 }
 
 // launch starts a cloud session in a terminal and reads its id from it. The first time Claude
-// asks there to trust the folder: the interface shows the terminal, and the user answers.
+// asks there to trust the folder: the window shows the question, and the user answers.
 func (c *cloudRoutes) launch(ctx context.Context, mgr *terminals.Manager, project, dir, model string, env []string) (string, error) {
-	t, err := mgr.Start(terminals.Request{Kind: terminals.Claude, Dir: dir, CloudPrompt: cloudrun.FirstPrompt, Model: model, Env: env, Cols: 160, Rows: 40})
+	t, err := mgr.Start(terminals.Request{Kind: terminals.Claude, Dir: dir, CloudPrompt: cloudrun.FirstPrompt, Model: model, Env: env, Cols: chat.ScreenCols, Rows: chat.ScreenRows})
 	if err != nil {
 		return "", err
 	}
@@ -96,11 +108,16 @@ func (c *cloudRoutes) launch(ctx context.Context, mgr *terminals.Manager, projec
 	tell := func(id string) {
 		c.mu.Lock()
 		c.opening[key] = id
+		delete(c.asks, key)
+		delete(c.trouble, key)
 		c.mu.Unlock()
 		c.svc.Changed(project)
 	}
 	tell(t.ID)
 	defer tell("")
+	if c.chat != nil {
+		defer c.chat.ForgetQuestions(t.ID)
+	}
 	limit := time.NewTimer(15 * time.Minute)
 	defer limit.Stop()
 	for {
@@ -121,7 +138,30 @@ func (c *cloudRoutes) launch(ctx context.Context, mgr *terminals.Manager, projec
 			return "", errors.New("the cloud session did not start: " + lastWords(t.Hub.Scrollback()))
 		case <-time.After(500 * time.Millisecond):
 		}
+		if c.chat == nil {
+			continue
+		}
+		id, p := c.chat.QuestionOn(t)
+		c.mu.Lock()
+		changed := c.asks[key].ID != id
+		if changed {
+			c.asks[key] = cloudAsk{ID: id, Prompt: p}
+		}
+		c.mu.Unlock()
+		if changed {
+			c.svc.Changed(project)
+		}
 	}
+}
+
+// prepare starts the cloud session of a project just set up.
+func (c *cloudRoutes) prepare(dir string) {
+	c.svc.Prepare(c.ctx, dir, func(err error) {
+		c.mu.Lock()
+		c.trouble[strings.ToLower(filepath.Clean(dir))] = err.Error()
+		c.mu.Unlock()
+		c.svc.Changed(dir)
+	})
 }
 
 var ansiRE = regexp.MustCompile("\x1b\\][^\x07\x1b]*(?:\x07|\x1b\\\\)|\x1b\\[[0-9;?<>=]*[A-Za-z]|\x1b.")
@@ -275,9 +315,13 @@ func (c *cloudRoutes) get(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		c.mu.Lock()
-		term := c.opening[strings.ToLower(filepath.Clean(dir))]
+		key := strings.ToLower(filepath.Clean(dir))
+		term, ask, trouble := c.opening[key], c.asks[key], c.trouble[key]
 		c.mu.Unlock()
-		out = map[string]any{"configured": true, "config": p, "runs": runs, "terminalId": term}
+		out = map[string]any{"configured": true, "config": p, "runs": runs, "terminalId": term, "trouble": trouble}
+		if ask.ID != "" {
+			out["question"] = ask
+		}
 	} else if p := proposed(dir); p != nil {
 		out["proposal"] = p
 	}
@@ -320,6 +364,7 @@ func (c *cloudRoutes) config(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	c.prepare(dir)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 

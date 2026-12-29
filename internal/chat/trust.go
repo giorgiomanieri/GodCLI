@@ -134,6 +134,49 @@ func (s *Service) ShowQuestion(c *Client, provider, sessionID string) {
 	}
 }
 
+// reply is a question already answered, and when.
+type reply struct {
+	key string
+	at  time.Time
+}
+
+// QuestionOn is the question a terminal that belongs to no chat has on its screen, with the id
+// AnswerQuestion takes ("" when there is none). The caller shows it: no session is told.
+func (s *Service) QuestionOn(t *terminals.Terminal) (string, *screen.Prompt) {
+	p := claudeQuestion(liveScreen(t), false)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, q := range s.questions {
+		if q.terminalID != t.ID {
+			continue
+		}
+		if p != nil && q.prompt != nil && q.prompt.Key() == p.Key() {
+			return id, q.prompt
+		}
+		delete(s.questions, id)
+	}
+	if p == nil {
+		return "", nil
+	}
+	// Just answered: Claude is about to take it off the screen.
+	if a := s.replied[t.ID]; a.key == p.Key() && time.Since(a.at) < 5*time.Second {
+		return "", nil
+	}
+	b := make([]byte, 9)
+	_, _ = rand.Read(b)
+	id := hex.EncodeToString(b)
+	s.questions[id] = &termQuestion{id: id, terminalID: t.ID, provider: "claude", kind: "prompt", prompt: p}
+	return id, p
+}
+
+// ForgetQuestions drops what QuestionOn kept of a terminal that is done.
+func (s *Service) ForgetQuestions(terminalID string) {
+	s.dropQuestions(terminalID)
+	s.mu.Lock()
+	delete(s.replied, terminalID)
+	s.mu.Unlock()
+}
+
 func (s *Service) hasQuestion(terminalID string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -161,6 +204,11 @@ func (s *Service) AnswerQuestion(id string, a Answer) error {
 	s.mu.Lock()
 	q := s.questions[id]
 	delete(s.questions, id)
+	if q != nil && q.prompt != nil {
+		if _, ok := s.byTerminal[q.terminalID]; !ok {
+			s.replied[q.terminalID] = reply{q.prompt.Key(), time.Now()}
+		}
+	}
 	s.mu.Unlock()
 	if q == nil {
 		return errors.New("the question is no longer open")
@@ -221,7 +269,7 @@ func liveScreen(t *terminals.Terminal) *screen.Screen {
 		}
 		raw = next
 	}
-	scr := screen.New(screenCols, screenRows)
+	scr := screen.New(ScreenCols, ScreenRows)
 	scr.Write(raw)
 	return scr
 }
@@ -254,7 +302,7 @@ func chooseIndex(t *terminals.Terminal, want int) error {
 }
 
 // The size GodCLI starts its terminals with.
-const screenCols, screenRows = 120, 40
+const ScreenCols, ScreenRows = 120, 40
 
 // watchStartup follows a CLI's screen until it is ready, putting in the chat
 // every question it asks meanwhile. ready gets the raw output, how long the
@@ -265,7 +313,7 @@ func (s *Service) watchStartup(done <-chan struct{}, t *terminals.Terminal, k ke
 	sub, stop := t.Hub.Subscribe()
 	defer stop()
 	var raw []byte
-	scr := screen.New(screenCols, screenRows)
+	scr := screen.New(ScreenCols, ScreenRows)
 	start, lastChunk := time.Now(), time.Now()
 	lastKey, lastAsk := "", time.Time{}
 	asked, told := false, false

@@ -123,7 +123,7 @@ func (s *Service) watchCodex(t *terminals.Terminal) {
 	defer stop()
 	var raw []byte
 	state, lastChunk := "", time.Now()
-	scr := screen.New(screenCols, screenRows)
+	scr := screen.New(ScreenCols, ScreenRows)
 	lastAsked, askedAt := "", time.Time{}
 	tick := time.NewTicker(250 * time.Millisecond)
 	defer tick.Stop()
