@@ -197,11 +197,14 @@ func answerPermission(ctx context.Context, svc *chat.Service, db *sql.DB, id str
 		if body.Allow {
 			text = chat.LaterAnswer(req, body.UpdatedInput)
 		}
+		answeredAt := time.Now()
 		// Not cut by the page going away: a closed session takes a while to start.
 		if err := svc.AnswerLater(context.WithoutCancel(ctx), id, text); err != nil {
 			return false
 		}
 		if body.Allow {
+			// Its card goes where the answer came, not back where the question was asked.
+			req.CreatedAt = answeredAt
 			saveAnswered(ctx, db, req, body.UpdatedInput)
 		}
 		return true

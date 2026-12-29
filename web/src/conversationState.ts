@@ -414,7 +414,7 @@ export function useConversation(session: () => Session, active: () => boolean, t
     const answers = (body.updatedInput as { answers?: Record<string, string> } | undefined)?.answers;
     if (request.toolName === 'AskUserQuestion' && body.allow && answers) {
       const input = request.input as { questions?: unknown };
-      const q: AnsweredQuestion = { id: request.id, questions: input.questions ?? [], answers, askedAt: request.createdAt, answeredAt: new Date().toISOString() };
+      const q: AnsweredQuestion = { id: request.id, questions: input.questions ?? [], answers, askedAt: request.later ? new Date().toISOString() : request.createdAt, answeredAt: new Date().toISOString() };
       setAnswered((list) => (list.some((x) => x.id === q.id) ? list : [...list, q]));
     }
   };
