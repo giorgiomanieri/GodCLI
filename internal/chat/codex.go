@@ -213,6 +213,7 @@ func (s *Service) scanCodexTurns(ctx context.Context) {
 				s.publish(j.k, "working", "")
 			case e.aborted:
 				s.publish(j.k, "idle", "")
+				s.endTurn(j.k, "") // no answer: a handoff waiting for it must not wait on
 			default:
 				s.publish(j.k, "idle", "")
 				s.endTurn(j.k, e.message)

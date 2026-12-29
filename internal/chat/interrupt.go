@@ -20,6 +20,7 @@ func (s *Service) markInterrupted(k key) {
 	if busy {
 		// Interrupted at a question: it shows until Claude drops it, a moment later.
 		s.publish(k, "idle", "")
+		s.endTurn(k, "") // a handoff waiting for the answer must not wait on
 	}
 }
 
