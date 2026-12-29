@@ -95,7 +95,7 @@ func claudeSearchText(line []byte, sessionID string) []string {
 		}
 		var out []string
 		for _, m := range msgs {
-			if m.Kind == KindText && m.Role == "user" && !m.IsLocalCommand {
+			if isRequest(m) && !m.IsLocalCommand {
 				out = append(out, m.Content)
 			}
 		}
@@ -161,7 +161,7 @@ func codexSearchText(line []byte, sessionID string) []string {
 	}
 	var out []string
 	for _, m := range msgs {
-		if m.Kind == KindText && (m.Role == "user" || m.Role == "assistant") {
+		if isRequest(m) || m.Kind == KindText && m.Role == "assistant" {
 			out = append(out, m.Content)
 		}
 	}

@@ -241,6 +241,7 @@ func finishUser(msgs []Message, anchor *string) []Message {
 		}
 		if m.Kind == KindText {
 			m.Content = unwrapPasted(m.Content)
+			sessionNote(m)
 		}
 		if anchor != nil && *anchor != "" {
 			m.TranscriptAnchorID = *anchor

@@ -266,6 +266,35 @@ func formatDuration(ms int64) string {
 	return fmt.Sprintf("%dm %ds", s/60, s%60)
 }
 
+// sessionHeader is what open_session (internal/server/more_mcp.go) puts before a message.
+var sessionHeader = regexp.MustCompile(`^\s*\[Message from another GodCLI session(?: \([^)\n]*\))?, not typed by the user\]\s*`)
+
+// SessionMessage is a text another session sent through GodCLI, without its header; false when s
+// is not one.
+func SessionMessage(s string) (string, bool) {
+	at := sessionHeader.FindStringIndex(s)
+	if at == nil {
+		return s, false
+	}
+	return strings.TrimSpace(s[at[1]:]), true
+}
+
+// sessionNote turns a user row another session sent into a note, as an agent's message is: the
+// person did not write it. It keeps the user's role, since the session took it as a request.
+func sessionNote(m *Message) {
+	body, ok := SessionMessage(m.Content)
+	if m.Kind != KindText || m.Role != "user" || !ok {
+		return
+	}
+	first, _, _ := strings.Cut(body, "\n")
+	m.Kind, m.Status, m.Summary, m.Content = KindTaskNotification, "agent", strings.TrimSpace(first), body
+}
+
+// isRequest reports whether m is what the session was asked, by the person or by another session.
+func isRequest(m Message) bool {
+	return m.Role == "user" && (m.Kind == KindText || m.Kind == KindTaskNotification && m.Status == "agent")
+}
+
 // agentNotice turns a message an agent sent to the session ("<agent-message from=…>"), which
 // Claude Code writes in the user's place, into a note: the person did not write it.
 func agentNotice(s string) (Message, bool) {
