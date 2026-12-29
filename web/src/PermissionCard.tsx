@@ -374,6 +374,9 @@ export function PermissionDock(props: { requests: PermissionRequest[]; active?: 
       {(first) => (
         <div class="dock-card">
           <PermissionCard request={first} onRespond={(a) => props.onRespond(first, a)} />
+          <Show when={props.requests[0]?.later}>
+            <p class="dock-more">{t('perm.later')}</p>
+          </Show>
           <Show when={props.requests.length > 1}>
             <p class="dock-more">
               {t('perm.queued', { count: props.requests.length - 1 })}

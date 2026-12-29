@@ -48,7 +48,7 @@ var Tools = []Tool{
 			"Use it on your own initiative when work or a message belongs to another session: a closed session is not out of reach. " +
 			"Without sessionId it starts a new session in project. The message reaches it as a prompt marked as coming from another session, not from the user. " +
 			"Refused for the session you run in. A Claude or Codex session that is working reads the message in its running turn, at its next step (midTurn: true): set afterTurn for what can wait, so its work is not interrupted. " +
-			"A session waiting for the person, or another agent that is working, gets it when its turn ends (queued: true). In both cases do not send it again. It can take up to a minute; " +
+			"One that asks the person a question reads it at once too; one waiting for a permission gets it as soon as they answer, and another agent that is working when its turn ends (queued: true). In both cases do not send it again. It can take up to a minute; " +
 			"an agent still starting after that answers starting: true, and the message reaches it once it is ready (do not send it again).",
 		InputSchema: obj(map[string]any{
 			"provider":  str(providerDesc),

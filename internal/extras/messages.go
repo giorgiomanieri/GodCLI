@@ -52,6 +52,8 @@ type Queued struct {
 	Text      string   `json:"text"`
 	Images    []string `json:"images"`
 	CreatedAt string   `json:"createdAt"`
+	// AfterAnswer: it goes into the running turn as soon as the session no longer waits for the person.
+	AfterAnswer bool `json:"afterAnswer,omitempty"`
 }
 
 // Scheduled is a message to send at a time.
@@ -85,6 +87,9 @@ type Messages struct {
 	mu       sync.Mutex
 	sending  map[Key]bool
 	failures map[Key]failure
+	// afterAnswer holds the queued messages that do not wait for the end of the turn. In memory:
+	// after a restart no turn runs, and they go as the others.
+	afterAnswer map[int64]bool
 }
 
 type failure struct {
@@ -95,7 +100,7 @@ type failure struct {
 // NewMessages returns the service; call Run to send.
 func NewMessages(db *sql.DB, sessions *Sessions, activity *Activity, sender Sender) *Messages {
 	m := &Messages{DB: db, Sessions: sessions, Activity: activity, Chat: sender, now: time.Now,
-		wake: make(chan struct{}, 1), sending: map[Key]bool{}, failures: map[Key]failure{}}
+		wake: make(chan struct{}, 1), sending: map[Key]bool{}, failures: map[Key]failure{}, afterAnswer: map[int64]bool{}}
 	return m
 }
 
@@ -158,6 +163,9 @@ func (m *Messages) Queue(ctx context.Context, userID int64, k Key) ([]Queued, er
 		}
 		_ = json.Unmarshal([]byte(images), &q.Images)
 		q.CreatedAt = iso(created)
+		m.mu.Lock()
+		q.AfterAnswer = m.afterAnswer[q.ID]
+		m.mu.Unlock()
 		out = append(out, q)
 	}
 	return out, rows.Err()
@@ -207,6 +215,22 @@ func (m *Messages) Enqueue(ctx context.Context, userID int64, k Key, text string
 	return Queued{ID: id, Provider: k.Provider, SessionID: k.Session, Text: text, Images: images, CreatedAt: iso(now)}, nil
 }
 
+// EnqueueAfterAnswer is Enqueue for a message to a session that waits for the person: it goes into
+// the running turn once they have answered, not at its end.
+func (m *Messages) EnqueueAfterAnswer(ctx context.Context, userID int64, k Key, text string) (Queued, error) {
+	q, err := m.Enqueue(ctx, userID, k, text, nil)
+	if err != nil {
+		return q, err
+	}
+	m.mu.Lock()
+	m.afterAnswer[q.ID] = true
+	m.mu.Unlock()
+	q.AfterAnswer = true
+	m.announce("queue", k, nil)
+	m.Wake() // answered meanwhile
+	return q, nil
+}
+
 // EditQueued changes a queued message's text.
 func (m *Messages) EditQueued(ctx context.Context, userID, id int64, text string) (Queued, error) {
 	text, err := cleanText(text)
@@ -249,6 +273,9 @@ func (m *Messages) DeleteQueued(ctx context.Context, userID, id int64) error {
 	if _, err := m.DB.ExecContext(ctx, `DELETE FROM extras_queue WHERE id = ? AND user_id = ?`, id, userID); err != nil {
 		return err
 	}
+	m.mu.Lock()
+	delete(m.afterAnswer, id)
+	m.mu.Unlock()
 	m.announce("queue", k, nil)
 	return nil
 }
@@ -527,9 +554,11 @@ type job struct {
 
 // Dispatch starts sending, for each idle session, its next due message:
 // a scheduled one first, then the head of its queue. One at a time per session.
+// A session that works gets the messages that only waited for an answer of the person.
 func (m *Messages) Dispatch(ctx context.Context) {
 	now := m.now()
 	jobs := map[Key]*job{}
+	answered := map[Key]int64{} // the first message of each queue that goes mid-turn
 	rows, err := m.DB.QueryContext(ctx, `SELECT id, provider, session_id FROM extras_scheduled WHERE status = 'pending' AND due_at <= ? ORDER BY due_at, id`, ms(now))
 	if err == nil {
 		for rows.Next() {
@@ -546,9 +575,17 @@ func (m *Messages) Dispatch(ctx context.Context) {
 		for rows.Next() {
 			var id int64
 			var k Key
-			if rows.Scan(&id, &k.Provider, &k.Session) == nil && jobs[k] == nil {
+			if rows.Scan(&id, &k.Provider, &k.Session) != nil {
+				continue
+			}
+			if jobs[k] == nil {
 				jobs[k] = &job{k: k, queued: id}
 			}
+			m.mu.Lock()
+			if m.afterAnswer[id] && answered[k] == 0 {
+				answered[k] = id
+			}
+			m.mu.Unlock()
 		}
 		rows.Close()
 	}
@@ -557,10 +594,14 @@ func (m *Messages) Dispatch(ctx context.Context) {
 			// Its CLI is not open: nothing can be running there.
 			m.Activity.Forget(k)
 		}
+		midTurn := answered[k] != 0 && m.Activity.InTurn(k)
+		if midTurn {
+			j = &job{k: k, queued: answered[k]}
+		}
 		m.mu.Lock()
 		f := m.failures[k]
 		blocked := m.sending[k] || now.Before(f.until)
-		if !blocked && !m.Activity.Busy(k) {
+		if !blocked && (midTurn || !m.Activity.Busy(k)) {
 			m.sending[k] = true
 		} else {
 			blocked = true
@@ -573,7 +614,11 @@ func (m *Messages) Dispatch(ctx context.Context) {
 			defer func() {
 				m.mu.Lock()
 				delete(m.sending, j.k)
+				more := len(m.afterAnswer) > 0
 				m.mu.Unlock()
+				if more {
+					m.Wake()
+				}
 			}()
 			if j.scheduled != 0 {
 				m.sendScheduled(ctx, j.k, j.scheduled)
@@ -648,6 +693,7 @@ func (m *Messages) sendQueued(ctx context.Context, k Key, id int64) {
 	}
 	m.mu.Lock()
 	delete(m.failures, k)
+	delete(m.afterAnswer, id)
 	m.mu.Unlock()
 	m.announce("queue", k, map[string]any{"sent": id})
 }

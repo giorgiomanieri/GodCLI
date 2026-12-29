@@ -19,7 +19,8 @@ func (s *Service) publish(k key, turn, tool string) {
 	// One at a time, so the interfaces get the states in the order they were decided.
 	s.stateMu.Lock()
 	defer s.stateMu.Unlock()
-	open := s.Permissions.ForSession(k.provider, k.session)
+	open := s.Permissions.holding(k.provider, k.session)
+	later := len(s.Permissions.ForSession(k.provider, k.session)) > len(open)
 	s.mu.Lock()
 	shown := turn
 	asking := len(open) > 0
@@ -60,6 +61,9 @@ func (s *Service) publish(k key, turn, tool string) {
 	e := Event{"type": "activity", "provider": k.provider, "sessionId": k.session, "state": orIdle(shown)}
 	if background {
 		e["background"] = true
+	}
+	if later {
+		e["asks"] = true // it goes on, but a question of its still waits for the person
 	}
 	if tool == "" && len(open) > 0 {
 		tool = open[0].ToolName

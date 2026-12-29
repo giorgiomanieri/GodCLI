@@ -27,6 +27,8 @@ type Activity struct {
 	now      func() time.Time
 	// OnIdle is called (outside the lock) when a session's turn ends.
 	OnIdle func(Key)
+	// OnResumed is called when a turn that waited for the person goes on.
+	OnResumed func(Key)
 	// OnRenamed is called when a session goes on under a new id (after /clear).
 	OnRenamed func(from, to Key)
 }
@@ -89,6 +91,7 @@ func (a *Activity) set(k Key, state string) {
 	a.mu.Lock()
 	s := a.get(k)
 	ended := state == "idle" && s.state != "idle"
+	resumed := state == "working" && s.state == "waiting"
 	if state != "idle" {
 		s.sentAt = time.Time{}
 	}
@@ -100,6 +103,9 @@ func (a *Activity) set(k Key, state string) {
 	a.mu.Unlock()
 	if ended && a.OnIdle != nil {
 		a.OnIdle(k)
+	}
+	if resumed && a.OnResumed != nil {
+		a.OnResumed(k)
 	}
 }
 
@@ -124,6 +130,14 @@ func (a *Activity) Working(k Key) bool {
 	defer a.mu.Unlock()
 	s := a.sessions[k]
 	return s != nil && s.state != "idle"
+}
+
+// InTurn reports whether the session works now, waiting for nobody.
+func (a *Activity) InTurn(k Key) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	s := a.sessions[k]
+	return s != nil && s.state == "working"
 }
 
 // Sent records that a message was just sent to a session.

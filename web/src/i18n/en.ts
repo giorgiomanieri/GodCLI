@@ -227,6 +227,7 @@ const base: BaseDict = {
   'perm.declined': 'The user chose not to answer.',
   'perm.question': 'Question',
   'perm.asks': '{agent} asks you to choose',
+  'perm.later': 'The session went on meanwhile: answer when you like, it gets the answer as a message.',
   'perm.sendAnswers': 'Send answers',
   'perm.pickHint': 'picks an option',
   'perm.planKicker': 'Proposed plan',

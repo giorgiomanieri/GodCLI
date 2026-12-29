@@ -50,7 +50,7 @@ export function QueueStrip(props: { items: Queued[]; error: string; onChange: ()
           <ExtrasIcon name="queue" size={14} />
           <span>{t('extras.queue.title')}</span>
           <span class="count">{props.items.length}</span>
-          <span class="xq-hint">{t('extras.queue.hint')}</span>
+          <span class="xq-hint">{t(props.items.every((q) => q.afterAnswer) ? 'extras.queue.hintAnswer' : 'extras.queue.hint')}</span>
         </header>
         <Show when={props.error}>
           <p class="xq-error" role="alert">

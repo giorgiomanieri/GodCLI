@@ -5,7 +5,7 @@ import { subscribe, useReconnect } from '@/events';
 import type { Provider } from '@/types';
 
 /** A message waiting for its session's turn to end. */
-export type Queued = { id: number; provider: Provider; sessionId: string; text: string; images: string[]; createdAt: string };
+export type Queued = { id: number; provider: Provider; sessionId: string; text: string; images: string[]; createdAt: string; afterAnswer?: boolean };
 /** A message to send at a time. */
 export type Scheduled = {
   id: number;

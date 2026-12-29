@@ -192,6 +192,20 @@ func answerPermission(ctx context.Context, svc *chat.Service, db *sql.DB, id str
 	if !ok {
 		return false
 	}
+	if req.Later {
+		text := body.Message
+		if body.Allow {
+			text = chat.LaterAnswer(req, body.UpdatedInput)
+		}
+		// Not cut by the page going away: a closed session takes a while to start.
+		if err := svc.AnswerLater(context.WithoutCancel(ctx), id, text); err != nil {
+			return false
+		}
+		if body.Allow {
+			saveAnswered(ctx, db, req, body.UpdatedInput)
+		}
+		return true
+	}
 	d := &chat.Decision{Behavior: "deny", Message: body.Message}
 	if body.Allow {
 		d = &chat.Decision{Behavior: "allow"}

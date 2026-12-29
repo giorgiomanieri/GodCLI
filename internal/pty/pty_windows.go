@@ -197,7 +197,7 @@ func (t *Terminal) Wait() (int, error) {
 	return t.exitCode, t.waitErr
 }
 
-// Kill terminates the program with exit code 1. Killing a program that has
+// Kill terminates the program with exit code 1, and those it left in its console. Killing a program that has
 // already exited is not an error.
 func (t *Terminal) Kill() error {
 	select {
@@ -205,13 +205,24 @@ func (t *Terminal) Kill() error {
 		return nil
 	default:
 	}
+	host := consoleHost(t.process)
+	var hostHandle windows.Handle
+	if host != 0 {
+		hostHandle, _ = windows.OpenProcess(windows.SYNCHRONIZE, false, host)
+	}
 	if err := windows.TerminateProcess(t.process, 1); err != nil {
+		if hostHandle != 0 {
+			windows.CloseHandle(hostHandle)
+		}
 		select {
 		case <-t.done: // exited meanwhile
 			return nil
 		default:
 		}
 		return fmt.Errorf("pty: kill: %w", err)
+	}
+	if hostHandle != 0 {
+		go endLeftovers(host, hostHandle)
 	}
 	return nil
 }

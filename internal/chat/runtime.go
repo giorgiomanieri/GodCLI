@@ -690,7 +690,9 @@ func (s *Service) holdPermission(ctx context.Context, k key, input map[string]an
 	}()
 	select {
 	case d := <-answer:
-		s.Bus.Broadcast(Event{"type": "permission_resolved", "id": req.ID, "provider": k.provider, "sessionId": k.session})
+		if s.Permissions.Close(req.ID) { // a postponed question stays on screen
+			s.Bus.Broadcast(Event{"type": "permission_resolved", "id": req.ID, "provider": k.provider, "sessionId": k.session})
+		}
 		if d == nil {
 			return nil
 		}
@@ -698,6 +700,9 @@ func (s *Service) holdPermission(ctx context.Context, k key, input map[string]an
 		return out
 	case <-ctx.Done():
 		// Answered in the terminal, or Claude gave up.
+		if !s.Permissions.Close(req.ID) {
+			return nil
+		}
 		s.Bus.Broadcast(Event{"type": "permission_resolved", "id": req.ID, "provider": k.provider, "sessionId": k.session})
 		return nil
 	}

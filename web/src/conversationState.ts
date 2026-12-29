@@ -234,7 +234,20 @@ export function useConversation(session: () => Session, active: () => boolean, t
   useEvent('permission', (e) => {
     if (!isMine(e.request.provider, e.request.sessionId)) return;
     permissionEvents++;
-    setPermissions((list) => [...list.filter((p) => p.id !== e.request.id), e.request]);
+    setPermissions((list) => {
+      // What holds the session comes before the questions it no longer waits on.
+      const rest = list.filter((p) => p.id !== e.request.id);
+      return [...rest.filter((p) => !p.later), e.request, ...rest.filter((p) => p.later)];
+    });
+  });
+  useEvent('permission_later', (e) => {
+    if (!isMine(e.provider, e.sessionId)) return;
+    permissionEvents++;
+    // Same objects: a new one would draw the card again and lose what is being typed in it.
+    setPermissions((list) => {
+      for (const p of list) if (p.toolName === 'AskUserQuestion') p.later = true;
+      return [...list];
+    });
   });
   useEvent('permission_resolved', (e) => {
     permissionEvents++;
