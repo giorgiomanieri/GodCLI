@@ -8,7 +8,7 @@ machine instead of this computer. Code: `internal/cloudrun` (engine), `internal/
 
 1. A session calls the tool `cloud_run` (or the user types a command in the project's "Cloud runs"
    window). GodCLI copies the approved files from the last commit, plus the uncommitted ones named
-   in the call, at that moment, and puts the run in the project's queue.
+   in the call and the `overlay` folders (a change kept apart, laid over the copy), at that moment, and puts the run in the project's queue.
 2. The copy is pushed to a **private** GitHub repository as the branch `godcli/run-<id>`, with
    `.godcli-cloud/run.sh`, which does all the work: setup, command, time limit, result.
 3. A message in the cloud session (`claude -p … --cloud <id>`) tells it to run that script. The model only
@@ -22,7 +22,7 @@ reached, when a result never comes, after 30 runs, or when the user asks.
 ## What leaves the computer
 
 Only files that match the patterns the user saved, from this computer (never from a phone, never by
-a session). `<project>/.godcli/cloud.json` (`{"repo","files","setup","model"}`) only fills the window in as a
+a session). An overlay's file goes only if its place in the project matches them. `<project>/.godcli/cloud.json` (`{"repo","files","setup","model"}`) only fills the window in as a
 proposal. Nothing is sent when a file seems to hold a key, an e-mail address or a user's folder, or when
 the repository is not private (checked before each run).
 

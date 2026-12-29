@@ -11,6 +11,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -68,22 +69,39 @@ func (s *Service) git(ctx context.Context, dir string, o gitcli.Opts, args ...st
 	return r.Stdout, nil
 }
 
-// snapshot reads the approved files of dir's HEAD, with the working copy of those in changed.
-func (s *Service) snapshot(ctx context.Context, dir string, files, changed []string) (map[string][]byte, string, error) {
+var noMatchRE = regexp.MustCompile(`pathspec '([^']*)' did not match`)
+
+// snapshot reads the approved files of dir's HEAD, with the working copy of those in changed and
+// the overlays on top; it also tells what the overlays brought.
+func (s *Service) snapshot(ctx context.Context, dir string, p Project, changed, overlays []string) (map[string][]byte, string, []string, error) {
+	files := p.Files
 	top, err := s.git(ctx, dir, gitcli.Opts{}, "rev-parse", "--show-toplevel")
 	if err != nil {
-		return nil, "", err
+		return nil, "", nil, err
 	}
 	root := filepath.FromSlash(strings.TrimSpace(string(top)))
 	sha, err := s.git(ctx, root, gitcli.Opts{}, "rev-parse", "HEAD")
 	if err != nil {
-		return nil, "", err
+		return nil, "", nil, err
 	}
 	commit := strings.TrimSpace(string(sha))
-	args := append([]string{"-c", "core.autocrlf=false", "-c", "core.eol=lf", "archive", "--format=tar", commit, "--"}, globs(files)...)
-	raw, err := s.git(ctx, root, gitcli.Opts{Globs: true, Limit: maxSnapshot}, args...)
+	// git archive refuses the whole list for one pattern that matches nothing: that one is left out.
+	var raw []byte
+	for use := globs(files); ; {
+		args := append([]string{"-c", "core.autocrlf=false", "-c", "core.eol=lf", "archive", "--format=tar", commit, "--"}, use...)
+		raw, err = s.git(ctx, root, gitcli.Opts{Globs: true, Limit: maxSnapshot}, args...)
+		m := noMatchRE.FindStringSubmatch(fmt.Sprint(err))
+		if err == nil || m == nil {
+			break
+		}
+		rest := slices.DeleteFunc(slices.Clone(use), func(g string) bool { return g == m[1] })
+		if len(rest) == len(use) || len(rest) == 0 {
+			break
+		}
+		use = rest
+	}
 	if err != nil {
-		return nil, "", err
+		return nil, "", nil, err
 	}
 	out := map[string][]byte{}
 	tr := tar.NewReader(bytes.NewReader(raw))
@@ -93,21 +111,21 @@ func (s *Service) snapshot(ctx context.Context, dir string, files, changed []str
 			break
 		}
 		if err != nil {
-			return nil, "", err
+			return nil, "", nil, err
 		}
 		if h.Typeflag != tar.TypeReg {
 			continue
 		}
 		b, err := io.ReadAll(tr)
 		if err != nil {
-			return nil, "", err
+			return nil, "", nil, err
 		}
 		out[h.Name] = b
 	}
 	if len(changed) > 0 {
 		list, err := s.git(ctx, root, gitcli.Opts{Globs: true}, append([]string{"ls-files", "-z", "-c", "-o", "--exclude-standard", "--"}, globs(files)...)...)
 		if err != nil {
-			return nil, "", err
+			return nil, "", nil, err
 		}
 		allowed := map[string]bool{}
 		for _, f := range strings.Split(string(list), "\x00") {
@@ -121,7 +139,7 @@ func (s *Service) snapshot(ctx context.Context, dir string, files, changed []str
 				}
 			}
 			if !allowed[rel] {
-				return nil, "", fmt.Errorf("%s is not among the files the user approved for the cloud", c)
+				return nil, "", nil, fmt.Errorf("%s is not among the files the user approved for the cloud", c)
 			}
 			full := filepath.Join(root, filepath.FromSlash(rel))
 			info, err := os.Lstat(full)
@@ -130,11 +148,11 @@ func (s *Service) snapshot(ctx context.Context, dir string, files, changed []str
 				continue
 			}
 			if err != nil || !info.Mode().IsRegular() {
-				return nil, "", fmt.Errorf("%s cannot be read", c)
+				return nil, "", nil, fmt.Errorf("%s cannot be read", c)
 			}
 			b, err := os.ReadFile(full)
 			if err != nil {
-				return nil, "", err
+				return nil, "", nil, err
 			}
 			if bytes.IndexByte(b, 0) < 0 {
 				b = bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n"))
@@ -142,13 +160,21 @@ func (s *Service) snapshot(ctx context.Context, dir string, files, changed []str
 			out[rel] = b
 		}
 	}
+	var laid []string
+	for _, o := range overlays {
+		note, err := overlay(out, []string{root, p.Path}, o, files)
+		if err != nil {
+			return nil, "", nil, err
+		}
+		laid = append(laid, note)
+	}
 	if len(out) == 0 {
-		return nil, "", errors.New("no file matches the approved list")
+		return nil, "", nil, errors.New("no file matches the approved list")
 	}
 	if bad := private(out); len(bad) > 0 {
-		return nil, "", fmt.Errorf("stopped, nothing was sent: possible keys or personal data in %s", strings.Join(bad, ", "))
+		return nil, "", nil, fmt.Errorf("stopped, nothing was sent: possible keys or personal data in %s", strings.Join(bad, ", "))
 	}
-	return out, commit, nil
+	return out, commit, laid, nil
 }
 
 // private names the files that seem to hold keys, addresses or the user's folders.

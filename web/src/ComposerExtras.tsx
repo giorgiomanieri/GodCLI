@@ -118,7 +118,7 @@ export function QueueStrip(props: { items: Queued[]; error: string; onChange: ()
 }
 
 /** What GodCLI puts before a message of another session: the row says it in the person's language. */
-const SESSION_HEADER = /^\[Message from another GodCLI session(?: \([^)\n]*\))?, not typed by the user\]\s*/;
+const SESSION_HEADER = /^\[Message from (?:another GodCLI session(?: \([^)\n]*\))?|GodCLI's cloud runs), not typed by the user\]\s*/;
 
 /** The session's scheduled messages, and the notice of those that went late or failed. */
 export function ScheduledStrip(props: { items: Scheduled[]; onChange: () => void; onError: (msg: string) => void }) {
