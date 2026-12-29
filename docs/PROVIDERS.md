@@ -126,7 +126,7 @@ Tools:
 - `list_projects {}` → `{ "projects": Project[] }` (not archived).
 - `list_sessions { project?, includeArchived?, limit? }` → `{ "sessions": Session[], "total": n }`,
   newest first. `limit` defaults to 100 and is capped at 200.
-- `open_session { provider, sessionId?, project?, message, afterTurn? }` → `{ provider, sessionId, new, wasOpen }`; a Claude or Codex session that is working reads it in its running turn → `midTurn: true`; a Claude session that asks the person a question goes on without the answer and reads it now → `midTurn: true` (the card stays, and the answer reaches it later as a message); one waiting for a permission → `{ provider, sessionId, queued: true }`, read as soon as they answer; with `afterTurn`, or for another agent that is working → `queued: true`, delivered when the turn ends.
+- `open_session { provider, sessionId?, project?, message, afterTurn? }` → `{ provider, sessionId, new, wasOpen }`; a Claude or Codex session that is working reads it in its running turn → `midTurn: true`; a Claude session that asks the person a question goes on without the answer and reads it now → `midTurn: true` (the card stays, and the answer reaches it later as a message); one waiting for a permission → `{ provider, sessionId, queued: true }`, read as soon as they answer; with `afterTurn` → `queued: true`, delivered when the turn ends, or into it after 2 minutes; for another agent that is working → `queued: true`, delivered when the turn ends.
   - It resumes the session in its own folder. Without `sessionId` it starts a session in
     `project`, which must be a known or added project.
   - The text is prefixed "[Message from another GodCLI session (p id), not typed by the user]".

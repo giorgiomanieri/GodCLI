@@ -53,6 +53,18 @@ const startingNote = "The agent is still starting: the message is delivered once
 // queuedNote explains a "queued" answer to the agent that called.
 const queuedNote = "The session is busy: the message waits in its queue and is delivered when its turn ends. Do not send it again."
 
+// queueWait is what a queued message waits for.
+type queueWait int
+
+const (
+	waitTurn    queueWait = iota // the end of the turn
+	waitLimited                  // the end of the turn, but no longer than extras.AfterTurnLimit
+	waitAnswer                   // what the person is asked
+)
+
+// limitedNote explains a "queued" answer to afterTurn.
+const limitedNote = "The session is working: it reads the message when its turn ends, or in 2 minutes at most if the turn goes on. Do not send it again."
+
 // answerNote explains a "queued" answer of a session that waits for the person.
 const answerNote = "The session waits for the person: it reads the message as soon as they answer. Do not send it again."
 
@@ -97,9 +109,8 @@ type mcpRoutes struct {
 	acfg *agentcfg.Service
 	// termDir is the folder a GodCLI terminal runs in ("" when unknown).
 	termDir func(terminalID string) string
-	// queue holds a message for a session until its turn ends or, with afterAnswer, until the person
-	// has answered what it asks (nil: a busy session is refused).
-	queue func(ctx context.Context, provider, sessionID, text string, afterAnswer bool) error
+	// queue holds a message for a session as wait says (nil: a busy session is refused).
+	queue func(ctx context.Context, provider, sessionID, text string, wait queueWait) error
 }
 
 // registerSessionsMCP registers POST /api/hooks/mcp/{tool}.
@@ -118,16 +129,19 @@ func registerSessionsMCP(mux *http.ServeMux, _ *authRoutes, d Deps) {
 		}
 	}
 	if ex := d.extras; ex != nil && ex.messages != nil && d.Chat != nil && d.Ctx != nil {
-		m.queue = func(ctx context.Context, provider, sessionID, text string, afterAnswer bool) error {
+		m.queue = func(ctx context.Context, provider, sessionID, text string, wait queueWait) error {
 			var user int64
 			if err := d.DB.QueryRowContext(ctx, "SELECT id FROM users ORDER BY id LIMIT 1").Scan(&user); err != nil {
 				return err
 			}
 			k := extras.Key{Provider: provider, Session: sessionID}
 			var err error
-			if afterAnswer {
+			switch wait {
+			case waitAnswer:
 				_, err = ex.messages.EnqueueAfterAnswer(ctx, user, k, text)
-			} else {
+			case waitLimited:
+				_, err = ex.messages.EnqueueLimited(ctx, user, k, text)
+			default:
 				_, err = ex.messages.Enqueue(ctx, user, k, text, nil)
 			}
 			return err
@@ -498,13 +512,15 @@ func (m *mcpRoutes) openSession(ctx context.Context, c mcpCaller, args json.RawM
 	}
 	if busyState(state) && !midTurn {
 		// One that waits for a permission of the person takes it as soon as they answer.
-		afterAnswer := !a.AfterTurn && state == "waiting" && takesMidTurn(a.Provider, "working")
-		if err := m.queue(ctx, a.Provider, a.SessionID, req.Text, afterAnswer); err != nil {
-			return nil, mcpErr(http.StatusConflict, "SESSION_QUEUE", "the message could not be queued: "+err.Error())
+		wait, note := waitTurn, queuedNote
+		if takesMidTurn(a.Provider, "working") {
+			wait, note = waitLimited, limitedNote
+			if !a.AfterTurn && state == "waiting" {
+				wait, note = waitAnswer, answerNote
+			}
 		}
-		note := queuedNote
-		if afterAnswer {
-			note = answerNote
+		if err := m.queue(ctx, a.Provider, a.SessionID, req.Text, wait); err != nil {
+			return nil, mcpErr(http.StatusConflict, "SESSION_QUEUE", "the message could not be queued: "+err.Error())
 		}
 		return map[string]any{"provider": a.Provider, "sessionId": a.SessionID, "queued": true, "note": note}, nil
 	}

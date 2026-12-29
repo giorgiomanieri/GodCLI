@@ -213,9 +213,9 @@ func TestSessionsMCPTools(t *testing.T) {
 	}
 	// With a queue a busy session takes the message for the end of its turn.
 	var queued []string
-	var after []bool
-	f.m.queue = func(_ context.Context, provider, id, text string, afterAnswer bool) error {
-		after = append(after, afterAnswer)
+	var after []queueWait
+	f.m.queue = func(_ context.Context, provider, id, text string, wait queueWait) error {
+		after = append(after, wait)
 		queued = append(queued, provider+"/"+id+" "+text)
 		return nil
 	}
@@ -228,8 +228,8 @@ func TestSessionsMCPTools(t *testing.T) {
 	if len(queued) != 2 || !strings.HasPrefix(queued[0], "claude/"+mcpSID2+" [Message from another GodCLI session") {
 		t.Fatalf("queued: %q", queued)
 	}
-	if after[0] || !after[1] {
-		t.Fatalf("after the answer: %v", after)
+	if after[0] != waitLimited || after[1] != waitAnswer {
+		t.Fatalf("waits: %v", after)
 	}
 	// One that asks the person a question goes on, and reads it now.
 	fc.states["claude/"+mcpSID2], fc.asking = "waiting", true

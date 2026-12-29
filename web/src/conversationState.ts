@@ -163,9 +163,23 @@ export function useConversation(session: () => Session, active: () => boolean, t
     }
   };
 
+  /**
+   * What the session does when the view opens: the events tell only the changes, and a Codex turn
+   * tells its start and its end alone, hours apart.
+   */
+  let activityEvents = 0;
+  const refreshActivity = async (sessionId: string) => {
+    const before = activityEvents;
+    const live = await api<{ sessions: { provider: string; sessionId: string; state: ActivityState }[] }>('/sidebar/live').catch(() => undefined);
+    const mine = live?.sessions?.find((s) => s.provider === provider() && s.sessionId === sessionId);
+    if (id() !== sessionId || before !== activityEvents || !mine) return;
+    if (activity().state === 'idle' && mine.state !== 'idle') setActivity({ state: mine.state });
+  };
+
   /** The newest page and the open permission requests, merged with what is already shown. */
   const refresh = async (sessionId: string) => {
     setLoading(true);
+    void refreshActivity(sessionId);
     try {
       const [page] = await Promise.all([
         loadPage(sessionId, 0).catch((e: unknown) => {
@@ -290,6 +304,7 @@ export function useConversation(session: () => Session, active: () => boolean, t
   });
   useEvent('activity', (e) => {
     if (!isMine(e.provider, e.sessionId)) return;
+    activityEvents++;
     setActivity({ state: e.state, tool: e.tool });
     // A turn ended: the newest page brings what the live updates may have missed (a sent message
     // that reached the transcript before this view watched it, an answer written while the server
