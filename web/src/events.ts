@@ -21,6 +21,8 @@ export type ServerEvent =
   | { type: 'messages'; provider: Provider; sessionId: string; messages: Message[]; total: number }
   | { type: 'permission'; request: PermissionRequest }
   | { type: 'permission_resolved'; id: string; sessionId: string }
+  /** The questions a session waited on no longer hold it; they stay open. */
+  | { type: 'permission_later'; provider: Provider; sessionId: string }
   | { type: 'activity'; provider: Provider; sessionId: string; state: ActivityState; tool?: string; error?: string }
   | { type: 'session_started'; provider: Provider; sessionId: string; terminalId: string; previousSessionId?: string; reason?: string }
   | { type: 'attention'; provider: Provider; sessionId: string; terminalId: string; reason: string; cwd?: string; question?: TerminalQuestion }
@@ -40,7 +42,7 @@ export type ServerEvent =
 export type EventType = ServerEvent['type'];
 export type EventOf<T extends EventType> = Extract<ServerEvent, { type: T }>;
 
-const KNOWN: ReadonlySet<string> = new Set<EventType>(['messages', 'permission', 'permission_resolved', 'activity', 'session_started', 'attention', 'open_session', 'extras', 'coda', 'effort', 'turn_plan', 'catalog_changed']);
+const KNOWN: ReadonlySet<string> = new Set<EventType>(['messages', 'permission', 'permission_resolved', 'permission_later', 'activity', 'session_started', 'attention', 'open_session', 'extras', 'coda', 'effort', 'turn_plan', 'catalog_changed']);
 
 function parse(data: unknown): ServerEvent | undefined {
   if (typeof data !== 'string') return undefined;

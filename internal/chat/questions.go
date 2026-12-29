@@ -167,7 +167,7 @@ func (s *Service) watchClaude(t *terminals.Terminal, fallback key, cwd string, r
 
 // hookAsks reports whether a card of Claude's hook waits for an answer in the session.
 func (s *Service) hookAsks(k key) bool {
-	return s.Permissions != nil && len(s.Permissions.ForSession(k.provider, publicID(k.session))) > 0
+	return s.Permissions != nil && len(s.Permissions.holding(k.provider, publicID(k.session))) > 0
 }
 
 // terminalState is the session a terminal runs now (it changes after /clear

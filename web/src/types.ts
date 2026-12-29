@@ -100,6 +100,8 @@ export type PermissionRequest = {
   input: Record<string, unknown>;
   suggestions?: unknown[];
   createdAt: string;
+  /** The session went on without the answer: it will reach it as a message. */
+  later?: boolean;
 };
 
 /** A question card the user answered (GET /sessions/{provider}/{id}/questions), shown again in the chat. */

@@ -71,7 +71,11 @@ type fakeMCPChat struct {
 	sendErr error
 	// startErr is returned after the send is recorded (as chat.ErrStarting is).
 	startErr error
+	// asking: the waiting sessions ask a question, not a permission.
+	asking bool
 }
+
+func (f *fakeMCPChat) PostponeQuestions(_, _ string) bool { return f.asking }
 
 func (f *fakeMCPChat) HookToken() string { return mcpTok }
 func (f *fakeMCPChat) State(p, id string) string {
@@ -209,7 +213,9 @@ func TestSessionsMCPTools(t *testing.T) {
 	}
 	// With a queue a busy session takes the message for the end of its turn.
 	var queued []string
-	f.m.queue = func(_ context.Context, provider, id, text string) error {
+	var after []bool
+	f.m.queue = func(_ context.Context, provider, id, text string, afterAnswer bool) error {
+		after = append(after, afterAnswer)
 		queued = append(queued, provider+"/"+id+" "+text)
 		return nil
 	}
@@ -222,6 +228,16 @@ func TestSessionsMCPTools(t *testing.T) {
 	if len(queued) != 2 || !strings.HasPrefix(queued[0], "claude/"+mcpSID2+" [Message from another GodCLI session") {
 		t.Fatalf("queued: %q", queued)
 	}
+	if after[0] || !after[1] {
+		t.Fatalf("after the answer: %v", after)
+	}
+	// One that asks the person a question goes on, and reads it now.
+	fc.states["claude/"+mcpSID2], fc.asking = "waiting", true
+	expect(t, mcpDo(mux, "open_session", "term-a", `{"provider":"claude","sessionId":"`+mcpSID2+`","message":"now"}`), 200, `"midTurn":true`)
+	if len(queued) != 2 || len(fc.sends) != 1 {
+		t.Fatalf("queued %q, sent %+v", queued, fc.sends)
+	}
+	fc.asking, fc.sends = false, nil
 	f.m.queue = nil
 
 	unknown, _ := json.Marshal(filepath.Join(t.TempDir()))

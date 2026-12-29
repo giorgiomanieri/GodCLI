@@ -36,6 +36,7 @@ func newExtras(db *sql.DB, sender extras.Sender, transcripts extras.Transcripts,
 	ex.activity = extras.NewActivity()
 	ex.messages = extras.NewMessages(db, ex.sessions, ex.activity, sender)
 	ex.activity.OnIdle = func(extras.Key) { ex.messages.Wake() }
+	ex.activity.OnResumed = func(extras.Key) { ex.messages.Wake() }
 	ex.activity.OnRenamed = ex.messages.Renamed
 	ex.side = &extras.Side{Sessions: ex.sessions}
 	ex.voice = extras.NewVoice(db)

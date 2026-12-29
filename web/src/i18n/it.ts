@@ -226,6 +226,7 @@ const base = {
   'perm.declined': 'L’utente non ha voluto rispondere.',
   'perm.question': 'Domanda',
   'perm.asks': '{agent} ti chiede di scegliere',
+  'perm.later': 'La sessione intanto è andata avanti: rispondi quando vuoi, la risposta le arriva come messaggio.',
   'perm.sendAnswers': 'Invia risposte',
   'perm.pickHint': 'sceglie un’opzione',
   'perm.planKicker': 'Piano proposto',

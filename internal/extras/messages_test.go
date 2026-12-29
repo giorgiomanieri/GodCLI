@@ -130,6 +130,43 @@ func TestQueueGoesOneMessagePerTurnInOrder(t *testing.T) {
 	}
 }
 
+// A message that came while the session asked something goes as soon as the person answers, in the
+// same turn; the others still wait for its end.
+func TestQueueAfterAnAnswer(t *testing.T) {
+	m, f, act := newMessages(t)
+	ctx := context.Background()
+	k := Key{"claude", "s1"}
+	woken := 0
+	act.OnResumed = func(Key) { woken++ }
+	act.Handle(event("activity", "claude", "s1", "working"))
+	act.Handle(event("activity", "claude", "s1", "waiting"))
+	m.Enqueue(ctx, 1, k, "a fine turno", nil)
+	m.EnqueueAfterAnswer(ctx, 1, k, "uno")
+	m.EnqueueAfterAnswer(ctx, 1, k, "due")
+	dispatchWait(t, m)
+	if len(f.texts()) != 0 {
+		t.Fatalf("sent while it asks: %v", f.texts())
+	}
+	if list, _ := m.Queue(ctx, 1, k); len(list) != 3 || list[0].AfterAnswer || !list[1].AfterAnswer {
+		t.Fatalf("list: %+v", list)
+	}
+	act.Handle(event("activity", "claude", "s1", "working"))
+	if woken != 1 {
+		t.Fatalf("woken %d", woken)
+	}
+	for range 3 {
+		dispatchWait(t, m)
+	}
+	if got := f.texts(); len(got) != 2 || got[0] != "uno" || got[1] != "due" {
+		t.Fatalf("after the answer: %v", got)
+	}
+	act.Handle(event("activity", "claude", "s1", "idle"))
+	dispatchWait(t, m)
+	if got := f.texts(); len(got) != 3 || got[2] != "a fine turno" {
+		t.Fatalf("at the end: %v", got)
+	}
+}
+
 func TestFailedQueuedSendGoesBack(t *testing.T) {
 	m, f, _ := newMessages(t)
 	ctx := context.Background()

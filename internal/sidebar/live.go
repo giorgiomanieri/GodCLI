@@ -21,6 +21,8 @@ type Live struct {
 type liveState struct {
 	state      string
 	background bool
+	// asks: a question it no longer waits on is still open for the person.
+	asks bool
 }
 
 // NewLive returns an empty tracker.
@@ -44,6 +46,7 @@ func (l *Live) Handle(data []byte) {
 		State             string `json:"state"`
 		Closed            bool   `json:"closed"`
 		Background        bool   `json:"background"`
+		Asks              bool   `json:"asks"`
 		PreviousSessionID string `json:"previousSessionId"`
 	}
 	if json.Unmarshal(data, &e) != nil {
@@ -61,7 +64,7 @@ func (l *Live) Handle(data []byte) {
 		case e.Closed:
 			delete(l.sessions, r)
 		case e.State == "working" || e.State == "waiting" || e.State == "idle":
-			l.sessions[r] = liveState{e.State, e.Background}
+			l.sessions[r] = liveState{e.State, e.Background, e.Asks}
 		}
 	case "session_started":
 		state := liveState{state: "idle"}
@@ -84,6 +87,8 @@ type LiveSession struct {
 	State string `json:"state"`
 	// Background: idle, with work it started still running.
 	Background bool `json:"background,omitempty"`
+	// Asks: a question it no longer waits on is still open for the person.
+	Asks bool `json:"asks,omitempty"`
 	// Cwd is the session's folder, from the catalog ("" while not indexed yet).
 	Cwd string `json:"cwd"`
 }
@@ -93,7 +98,7 @@ func (l *Live) Snapshot(ctx context.Context, db *sql.DB) []LiveSession {
 	l.mu.Lock()
 	out := make([]LiveSession, 0, len(l.sessions))
 	for r, s := range l.sessions {
-		out = append(out, LiveSession{Ref: r, State: s.state, Background: s.background})
+		out = append(out, LiveSession{Ref: r, State: s.state, Background: s.background, Asks: s.asks})
 	}
 	l.mu.Unlock()
 	sort.Slice(out, func(i, j int) bool {

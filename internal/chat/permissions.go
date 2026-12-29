@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -19,6 +20,8 @@ type PermissionRequest struct {
 	Input       json.RawMessage `json:"input"`
 	Suggestions json.RawMessage `json:"suggestions,omitempty"`
 	CreatedAt   time.Time       `json:"createdAt"`
+	// Later: the session went on without the answer, which will reach it as a message (later.go).
+	Later bool `json:"later,omitempty"`
 }
 
 // Decision is the user's answer, as Claude Code's PermissionRequest hook expects it.
@@ -66,15 +69,50 @@ func (p *Permissions) Answer(id string, d *Decision) (PermissionRequest, bool) {
 	if !ok {
 		return PermissionRequest{}, false
 	}
-	pe.answer <- d
+	if !pe.req.Later { // else the hook has its answer already
+		pe.answer <- d
+	}
 	return pe.req, true
 }
 
-// Close forgets a request the hook stopped waiting for.
-func (p *Permissions) Close(id string) {
+// Close forgets a request the hook stopped waiting for. It reports false for a question the
+// session no longer waits on, which stays open for the person.
+func (p *Permissions) Close(id string) bool {
 	p.mu.Lock()
+	defer p.mu.Unlock()
+	if pe := p.open[id]; pe != nil && pe.req.Later {
+		return false
+	}
 	delete(p.open, id)
+	return true
+}
+
+// postpone gives the questions a session waits on the decision d, and keeps them open for the
+// person. It returns how many there were.
+func (p *Permissions) postpone(provider, session string, d *Decision) int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	n := 0
+	for _, pe := range p.open {
+		if pe.req.Provider == provider && pe.req.SessionID == session && pe.req.ToolName == "AskUserQuestion" && !pe.req.Later {
+			pe.req.Later = true
+			pe.answer <- d
+			n++
+		}
+	}
+	return n
+}
+
+// restore puts back a question whose answer could not be delivered.
+func (p *Permissions) restore(req PermissionRequest) {
+	p.mu.Lock()
+	p.open[req.ID] = &pending{req: req, answer: make(chan *Decision, 1)}
 	p.mu.Unlock()
+}
+
+// holding lists the requests of a session that it waits on: not the postponed ones.
+func (p *Permissions) holding(provider, session string) []PermissionRequest {
+	return slices.DeleteFunc(p.ForSession(provider, session), func(r PermissionRequest) bool { return r.Later })
 }
 
 // Get returns an open request.
@@ -88,7 +126,7 @@ func (p *Permissions) Get(id string) (PermissionRequest, bool) {
 	return pe.req, true
 }
 
-// ForSession lists the open requests of a session, oldest first.
+// ForSession lists the open requests of a session, oldest first, the postponed questions last.
 func (p *Permissions) ForSession(provider, session string) []PermissionRequest {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -98,7 +136,12 @@ func (p *Permissions) ForSession(provider, session string) []PermissionRequest {
 			out = append(out, pe.req)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.Before(out[j].CreatedAt) })
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Later != out[j].Later {
+			return out[j].Later // what holds the session comes first
+		}
+		return out[i].CreatedAt.Before(out[j].CreatedAt)
+	})
 	return out
 }
 
