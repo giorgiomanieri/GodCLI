@@ -64,6 +64,7 @@ import {
   worktreesOf,
   type SidebarFilter,
   type TreeRow,
+  loadSidebarState,
 } from '@/sidebarState';
 import {
   canDropOn,
@@ -579,6 +580,11 @@ function HitRow(props: { hit: SearchHit }) {
 export function Sidebar() {
   onMount(() => onCleanup(watchSubagents()));
   useEvent('catalog_changed', refreshCatalog);
+  useEvent('session_replaced', () => {
+    refreshCatalog();
+    void loadSidebarState();
+    void reloadRowIcons();
+  });
   onMount(() => void loadRowIcons());
   useEvent('session_started', (e) => e.previousSessionId && void reloadRowIcons());
   const [query, setQuery] = createSignal('');

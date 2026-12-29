@@ -223,7 +223,9 @@ func (s *Service) Send(ctx context.Context, r SendRequest) (string, string, erro
 		s.mu.Lock()
 		delete(s.handoffs, r.HandoffID)
 		s.mu.Unlock()
-		s.link(ho.from, key{r.Provider, id}, "switch")
+		now := key{r.Provider, id}
+		s.link(ho.from, now, "switch")
+		s.takePlace(ho.from, now)
 	}
 	return id, term, err
 }

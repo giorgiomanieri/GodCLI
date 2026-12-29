@@ -8,7 +8,6 @@ import { errorText } from '@/format';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { liveSession } from '@/sessionActions';
-import { replaceOnSwitch } from '@/sidebarState';
 import { tabByKey, updateTab } from '@/tabs';
 import { providerLabel, type ModelChoice, type Provider, type SwitchMode, type SwitchResult } from '@/types';
 import { Modal } from '@/ui';
@@ -58,9 +57,9 @@ export function SwitchDialog(props: { tabKey: string; to: Provider; choice: Mode
       }
       // A restart for Code Mode: the new session starts with it.
       if (props.codeMode) setCodeModeForNewSession(true);
-      // The new session takes the old one's place: same name, same nesting; the old one goes to the trash.
+      // With its first message the new session takes the old one's place (the server does it: name,
+      // icon, pin, nesting; the old one goes to the trash).
       const old = liveSession(from);
-      replaceOnSwitch(props.tabKey, old);
       updateTab(props.tabKey, {
         session: { provider: props.to, id: '', title: old.customTitle || old.title || '', cwd: from.cwd, model: '', firstTimestamp: '', lastActivity: '' },
         view: 'chat',
