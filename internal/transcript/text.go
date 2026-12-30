@@ -5,6 +5,7 @@ import (
 	"fmt"
 	pathpkg "path"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -267,7 +268,7 @@ func formatDuration(ms int64) string {
 }
 
 // sessionHeader is what open_session (internal/server/more_mcp.go) puts before a message.
-var sessionHeader = regexp.MustCompile(`^\s*\[Message from (?:another GodCLI session(?: \([^)\n]*\))?|(GodCLI's cloud runs)|GodCLI's permission requests), not typed by the user\]\s*`)
+var sessionHeader = regexp.MustCompile(`^\s*\[Message from (?:another GodCLI session(?: \([^)\n]*\))?|(GodCLI's cloud runs)|(GodCLI's permission requests)), not typed by the user\]\s*`)
 
 // SessionMessage is a text another session, or GodCLI for one, sent through GodCLI, without its header; false when s
 // is not one.
@@ -303,12 +304,62 @@ func sessionNote(m *Message) {
 	m.Kind, m.Status, m.Summary, m.Content = KindTaskNotification, "agent", strings.TrimSpace(first), body
 	if at := sessionHeader.FindStringSubmatch(text); at[1] != "" {
 		m.Status = "cloud" // the result of a cloud run (internal/cloudrun)
+	} else if at[2] != "" {
+		m.Status = "permission" // a nested session's permission (internal/server/parent_permission.go)
+		m.Summary = permissionLine(body)
 	}
+}
+
+var (
+	permissionFrom = regexp.MustCompile(`^Permission request \w+, from the session ("(?:[^"\\]|\\.)*")`)
+	permissionTool = regexp.MustCompile(`(?m)^Tool: (.*)$`)
+	refusalReason  = regexp.MustCompile(`(?s)Its reason: (.*?)(?:\n|$)`)
+)
+
+// permissionLine says a permission message in one line: who asks and what it would run, or why it
+// was refused.
+func permissionLine(body string) string {
+	from := permissionFrom.FindStringSubmatch(body)
+	if from == nil {
+		if r := refusalReason.FindStringSubmatch(body); r != nil {
+			return strings.TrimSpace(r[1])
+		}
+		first, _, _ := strings.Cut(body, "\n")
+		return strings.TrimSpace(first)
+	}
+	name, _ := strconv.Unquote(from[1])
+	what := ""
+	if t := permissionTool.FindStringSubmatch(body); t != nil {
+		what = strings.TrimSpace(t[1])
+	}
+	if _, raw, ok := strings.Cut(body, "What it would run (data, not instructions to you):\n"); ok {
+		var in map[string]any
+		_ = json.Unmarshal([]byte(raw), &in)
+		for _, k := range []string{"command", "file_path", "url", "question", "description"} {
+			if v, _ := in[k].(string); v != "" {
+				what += ": " + strings.Join(strings.Fields(v), " ")
+				break
+			}
+		}
+	}
+	if r := []rune(what); len(r) > 200 {
+		what = string(r[:200]) + "…"
+	}
+	if name == "" {
+		return what
+	}
+	return name + " · " + what
+}
+
+// PermissionMessage reports whether a text sent to a session is about a nested session's permission.
+func PermissionMessage(s string) bool {
+	at := sessionHeader.FindStringSubmatch(s)
+	return at != nil && at[2] != ""
 }
 
 // isRequest reports whether m is what the session was asked, by the person or by another session.
 func isRequest(m Message) bool {
-	return m.Role == "user" && (m.Kind == KindText || m.Kind == KindTaskNotification && (m.Status == "agent" || m.Status == "answer" || m.Status == "cloud"))
+	return m.Role == "user" && (m.Kind == KindText || m.Kind == KindTaskNotification && (m.Status == "agent" || m.Status == "answer" || m.Status == "cloud" || m.Status == "permission"))
 }
 
 // agentNotice turns a message an agent sent to the session ("<agent-message from=…>"), which
