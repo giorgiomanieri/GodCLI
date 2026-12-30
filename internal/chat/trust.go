@@ -100,6 +100,11 @@ func (s *Service) askTrust(t *terminals.Terminal, k key, cwd string) {
 // askPrompt puts a question read from the screen in the chat, replacing the
 // terminal's previous one.
 func (s *Service) askPrompt(t *terminals.Terminal, k key, cwd string, p *screen.Prompt) {
+	s.showPrompt(k, s.keepPrompt(t, k, cwd, p))
+}
+
+// keepPrompt is askPrompt without telling anyone yet.
+func (s *Service) keepPrompt(t *terminals.Terminal, k key, cwd string, p *screen.Prompt) *termQuestion {
 	b := make([]byte, 9)
 	_, _ = rand.Read(b)
 	q := &termQuestion{id: hex.EncodeToString(b), terminalID: t.ID, provider: k.provider, folder: cwd, kind: "prompt", prompt: p}
@@ -111,8 +116,12 @@ func (s *Service) askPrompt(t *terminals.Terminal, k key, cwd string, p *screen.
 	}
 	s.questions[q.id] = q
 	s.mu.Unlock()
-	s.Bus.Broadcast(Event{"type": "attention", "provider": k.provider, "sessionId": publicID(k.session), "cwd": cwd, "terminalId": t.ID,
-		"reason": p.Title, "question": map[string]any{"id": q.id, "kind": "prompt", "folder": cwd, "prompt": p}})
+	return q
+}
+
+func (s *Service) showPrompt(k key, q *termQuestion) {
+	s.Bus.Broadcast(Event{"type": "attention", "provider": k.provider, "sessionId": publicID(k.session), "cwd": q.folder, "terminalId": q.terminalID,
+		"reason": q.prompt.Title, "question": map[string]any{"id": q.id, "kind": "prompt", "folder": q.folder, "prompt": q.prompt}})
 }
 
 // ShowQuestion sends a client the question its session has open: it was asked before this

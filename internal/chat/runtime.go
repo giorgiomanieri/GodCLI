@@ -42,6 +42,8 @@ type live struct {
 	// asking: a question on its screen waits (waiting.go).
 	turn   string
 	asking bool
+	// askingQuietly: the session above answers that in the person's place (parent.go).
+	askingQuietly bool
 	// background: the last turn ended with tasks still running (the Stop hook names them).
 	background bool
 	// cwd and started help find a new Codex session's rollout.
@@ -72,8 +74,8 @@ type live struct {
 type Service struct {
 	Bus         *Bus
 	Permissions *Permissions
-	// Delegate asks the session this one is nested under to answer a request in the user's
-	// place; false when there is none or it cannot be reached (absent.go).
+	// Delegate asks the session this one is nested under to answer a request; false when it
+	// cannot be reached (parent.go).
 	Delegate func(PermissionRequest) bool
 	// absentAfter stands for the constant (absent.go) in tests.
 	absentAfter time.Duration
@@ -692,10 +694,13 @@ func (s *Service) holdPermission(ctx context.Context, k key, input map[string]an
 	if v, ok := input["permission_suggestions"]; ok {
 		sugg, _ = json.Marshal(v)
 	}
-	req, answer := s.Permissions.Open(PermissionRequest{Provider: k.provider, SessionID: k.session, ToolName: tool, Input: in, Suggestions: sugg})
+	if tool == answerTool {
+		// Its server lets only the session above answer: asking here would hold two sessions.
+		out, _ := json.Marshal(map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": "PermissionRequest", "decision": Decision{Behavior: "allow"}}})
+		return out
+	}
+	req, answer := s.openRequest(k, PermissionRequest{Provider: k.provider, SessionID: k.session, ToolName: tool, Input: in, Suggestions: sugg})
 	defer s.Permissions.Close(req.ID)
-	s.Bus.Broadcast(Event{"type": "permission", "request": req})
-	s.publish(k, "", tool)
 	defer func() {
 		// Answered here or in the terminal, or Claude gave up: the turn goes on as it was,
 		// unless another question waits.

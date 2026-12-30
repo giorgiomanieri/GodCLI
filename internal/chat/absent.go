@@ -8,10 +8,10 @@ import (
 )
 
 // Nobody may be at the computer when a session asks something. After absentAfter it goes on by
-// itself: a question is postponed (later.go); a permission goes to the session this one is
-// nested under, which has as long to decide; with none, or without its answer, it is
-// refused, never granted, and the session is told to do the rest and report what it left out. A plan still waits: going on
-// without its approval would be what the person asked to prevent.
+// itself: a question is postponed (later.go); a permission is refused, never granted, and the
+// session is told to do the rest and report what it left out. A plan still waits: going on
+// without its approval would be what the person asked to prevent. A nested session's permissions
+// go to the session above first (parent.go).
 
 const (
 	absentAfter = 5 * time.Minute
@@ -53,11 +53,16 @@ func (s *Service) SetGoesOnAlone(on bool) error {
 
 // answered waits for the answer to an open request; ok is false when ctx ended first.
 func (s *Service) answered(done <-chan struct{}, req PermissionRequest, answer <-chan *Decision) (d *Decision, ok bool) {
-	var late <-chan time.Time
 	wait := s.absentAfter
 	if wait == 0 {
 		wait = absentAfter
 	}
+	if req.Delegated {
+		if d, ok, decided := s.answeredAbove(done, req, answer, wait); decided {
+			return d, ok
+		}
+	}
+	var late <-chan time.Time
 	if req.ToolName != "ExitPlanMode" && s.GoesOnAlone() {
 		t := time.NewTimer(wait)
 		defer t.Stop()
@@ -69,18 +74,6 @@ func (s *Service) answered(done <-chan struct{}, req PermissionRequest, answer <
 	case <-done:
 		return nil, false
 	case <-late:
-	}
-	if req.ToolName != "AskUserQuestion" && s.Delegate != nil && s.Permissions.delegate(req.ID) && s.Delegate(req) {
-		// The card stays: the user may still answer first.
-		t := time.NewTimer(wait)
-		defer t.Stop()
-		select {
-		case d = <-answer:
-			return d, true
-		case <-done:
-			return nil, false
-		case <-t.C:
-		}
 	}
 	if req.ToolName == "AskUserQuestion" && req.Provider == "claude" {
 		d = &Decision{Behavior: "deny", Message: absentQuestion}

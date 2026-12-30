@@ -208,9 +208,7 @@ func (s *Service) askTurnPermission(ctx context.Context, k key, req PermissionRe
 	if len(req.Input) == 0 {
 		req.Input = json.RawMessage("{}")
 	}
-	open, answer := s.Permissions.Open(req)
-	s.Bus.Broadcast(Event{"type": "permission", "request": open})
-	s.publish(k, "", req.ToolName)
+	open, answer := s.openRequest(k, req)
 	defer func() {
 		s.Permissions.Close(open.ID)
 		s.Bus.Broadcast(Event{"type": "permission_resolved", "id": open.ID, "provider": k.provider, "sessionId": k.session})
