@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/giorgiomanieri/godcli/internal/envpath"
+	"github.com/giorgiomanieri/godcli/internal/media"
 	"github.com/giorgiomanieri/godcli/internal/procutil"
 )
 
@@ -36,6 +37,7 @@ const (
 	pcmFrame           = 4 // 16 bits, two channels
 	pcmBytesPerSecond  = pcmRate * pcmFrame
 	silencePeak        = 8 // of 32767
+	minSeconds         = 1 // a shorter sound gets silence after it
 	codeModeForwarding = "In code mode hand it to yourself with audio(result.content[0]) and text(result.content[1]). "
 )
 
@@ -119,19 +121,28 @@ func listenFile(ctx context.Context, path string, start, seconds float64) ToolRe
 		if err != nil {
 			return failed("The file could not be read.")
 		}
+		if !media.PlayableAudio(data, mime) {
+			return failed("No sound could be read from this file.")
+		}
 		return heard(data, mime, "The whole file.")
 	}
 	ctx, cancel := context.WithTimeout(ctx, CallTimeout)
 	defer cancel()
-	in := []string{"-ss", number(start), "-t", number(seconds), "-protocol_whitelist", "file,pipe", "-i", path, "-map", "0:a:0"}
-	data, report, err := encode(ctx, ffmpeg, in, nil)
+	// ffmpeg may drop the first packet after a seek, which is all a very short file has: it seeks
+	// only to a point well before the start, and the cut is made on the decoded sound.
+	seek := max(0, start-5)
+	in := []string{"-protocol_whitelist", "file,pipe", "-i", path, "-map", "0:a:0"}
+	if seek > 0 {
+		in = append([]string{"-ss", number(seek)}, in...)
+	}
+	data, report, err := encode(ctx, ffmpeg, in, nil, fmt.Sprintf("atrim=start=%s:duration=%s,asetpts=PTS-STARTPTS,", number(start-seek), number(seconds)))
 	total := duration(report)
 	switch {
 	case total > 0 && start >= total:
 		return failed(fmt.Sprintf("The file is only %.1f s long.", total))
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
 		return failed("Reading the file took too long.")
-	case err != nil || len(data) == 0:
+	case err != nil || !media.PlayableAudio(data, "audio/mpeg"):
 		return failed("No sound could be read from this file.")
 	case len(data) > maxAudio:
 		return failed("That part is too long to hear at once: ask for fewer seconds.")
@@ -142,6 +153,9 @@ func listenFile(ctx context.Context, path string, start, seconds float64) ToolRe
 		note = fmt.Sprintf("Seconds %.1f to %.1f of %.1f.", start, end, total)
 		if total-end > 0.5 {
 			note += fmt.Sprintf(" The rest was not heard: go on with start=%s.", number(end))
+		}
+		if end-start < minSeconds {
+			note += " Silence was added after it, up to 1 s."
 		}
 	}
 	return heard(data, "audio/mpeg", note)
@@ -164,7 +178,7 @@ func listenPC(ctx context.Context, seconds float64) ToolResult {
 		ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		defer cancel()
 		in := []string{"-f", "s16le", "-ar", strconv.Itoa(pcmRate), "-ac", "2", "-i", "pipe:0"}
-		if data, _, err := encode(ctx, ffmpeg, in, pcm); err == nil && len(data) > 0 && len(data) <= maxAudio {
+		if data, _, err := encode(ctx, ffmpeg, in, pcm, ""); err == nil && media.PlayableAudio(data, "audio/mpeg") && len(data) <= maxAudio {
 			return heard(data, "audio/mpeg", note)
 		}
 	}
@@ -186,10 +200,11 @@ func findFFmpeg() string {
 	return path
 }
 
-// encode runs ffmpeg on in and returns an MP3, with what ffmpeg reported.
-func encode(ctx context.Context, ffmpeg string, in []string, stdin []byte) ([]byte, string, error) {
+// encode runs ffmpeg on in, through filters (each ended by a comma), and returns an MP3 of minSeconds
+// at least, with what ffmpeg reported. ffmpeg succeeds with no sound too: the caller checks.
+func encode(ctx context.Context, ffmpeg string, in []string, stdin []byte, filters string) ([]byte, string, error) {
 	args := append([]string{"-hide_banner", "-nostats"}, in...)
-	args = append(args, "-vn", "-sn", "-dn", "-map_metadata", "-1", "-ac", "2", "-ar", "44100", "-b:a", "96k", "-f", "mp3", "pipe:1")
+	args = append(args, "-af", fmt.Sprintf("%sapad=whole_dur=%d", filters, minSeconds), "-vn", "-sn", "-dn", "-map_metadata", "-1", "-ac", "2", "-ar", "44100", "-b:a", "96k", "-f", "mp3", "pipe:1")
 	cmd := procutil.Command(ctx, ffmpeg, args...)
 	var out, report bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &report

@@ -19,6 +19,8 @@ func codexIgnoredTool(name string) bool {
 type codexProbe struct {
 	typ, ptype, role, kind, name, callID, id, reason []byte
 	message, content, summary, action, item, info    []byte
+	// failed: the turn ended with an error.
+	failed bool
 }
 
 func probeCodex(line []byte) (p codexProbe, ok bool) {
@@ -63,6 +65,8 @@ func probeCodex(line []byte) (p codexProbe, ok bool) {
 			p.item = v
 		case "info":
 			p.info = v
+		case "error":
+			p.failed = !isNull(v)
 		}
 		return true
 	})
@@ -155,6 +159,8 @@ func (ix *Index) classifyCodex(line []byte, r *row) {
 			}
 		case "turn_aborted", "context_compacted":
 			count = 1
+		case "task_complete":
+			exact = !p.failed
 		}
 	case "response_item":
 		switch string(p.ptype) {

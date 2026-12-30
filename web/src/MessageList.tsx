@@ -302,6 +302,17 @@ function MessageView(props: { message: Message; ctx: ListContext; files?: string
           <div>{m().content}</div>
         </details>
       </Match>
+      <Match when={m().kind === 'task_notification' && (m() as Message & { status?: string }).status === 'error'}>
+        <div class="msg note">{t('cv.turnFailed', { reason: m().summary ?? '' })}</div>
+      </Match>
+      <Match when={m().kind === 'task_notification' && (m() as Message & { status?: string }).status === 'care'}>
+        <details class="msg agent-note">
+          <summary>
+            <b>GodCLI</b> <span>{m().summary}</span>
+          </summary>
+          <div>{m().content}</div>
+        </details>
+      </Match>
       <Match when={m().kind === 'task_notification' && (m() as Message & { status?: string }).status === 'cloud'}>
         <CloudNote text={m().content ?? ''} />
       </Match>

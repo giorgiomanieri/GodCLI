@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/giorgiomanieri/godcli/internal/terminals"
+	"github.com/giorgiomanieri/godcli/internal/transcript"
 )
 
 // pendingPrefix marks a new Codex session whose id is not known yet.
@@ -217,6 +218,11 @@ func (s *Service) scanCodexTurns(ctx context.Context) {
 			default:
 				s.publish(j.k, "idle", "")
 				s.endTurn(j.k, e.message)
+				if e.failed != "" {
+					s.turnFailed(j.k, e)
+				} else {
+					s.turnWorked(j.k)
+				}
 			}
 		}
 	}
@@ -235,6 +241,10 @@ type turnEvent struct {
 	// aborted: the turn was interrupted, so there is no answer to carry on from.
 	aborted bool
 	message string
+	// failed is the error a turn ended with ("" when it went well); refused: the API refused the
+	// conversation itself.
+	failed  string
+	refused bool
 }
 
 // readTurnEvents scans [from, to) of a rollout and returns where the last
@@ -265,6 +275,7 @@ func readTurnEvents(path string, from, to int64) (int64, []turnEvent) {
 			Payload struct {
 				Type    string `json:"type"`
 				Message string `json:"last_agent_message"`
+				Error   json.RawMessage `json:"error"`
 			} `json:"payload"`
 		}
 		if json.Unmarshal(line, &e) != nil || e.Type != "event_msg" {
@@ -274,7 +285,9 @@ func readTurnEvents(path string, from, to int64) (int64, []turnEvent) {
 		case "task_started":
 			out = append(out, turnEvent{started: true})
 		case "task_complete":
-			out = append(out, turnEvent{message: e.Payload.Message})
+			end := turnEvent{message: e.Payload.Message}
+			end.failed, end.refused = transcript.CodexFailure(e.Payload.Error)
+			out = append(out, end)
 		case "turn_aborted":
 			out = append(out, turnEvent{aborted: true})
 		}

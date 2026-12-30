@@ -267,7 +267,10 @@ func TestSessionsMCPTools(t *testing.T) {
 		t.Fatalf("send: %+v", s)
 	}
 	fc.nextID = "new-1"
-	expect(t, mcpDo(mux, "open_session", "", `{"provider":"codex","project":`+proj+`,"message":"go"}`), 200, `"sessionId":"new-1"`, `"new":true`)
+	expect(t, mcpDo(mux, "open_session", "", `{"provider":"codex","project":`+proj+`,"message":"go","title":" Suoni  e voce "}`), 200, `"sessionId":"new-1"`, `"new":true`)
+	if got := f.m.titleOf(context.Background(), "codex", "new-1"); got != "Suoni e voce" || fc.sends[1].Name != got {
+		t.Fatalf("title %q, sent %+v", got, fc.sends[1])
+	}
 	if s := fc.sends[1]; s.SessionID != "" || s.Provider != "codex" || s.Cwd != f.project {
 		t.Fatalf("new session: %+v", s)
 	}

@@ -268,7 +268,7 @@ func formatDuration(ms int64) string {
 }
 
 // sessionHeader is what open_session (internal/server/more_mcp.go) puts before a message.
-var sessionHeader = regexp.MustCompile(`^\s*\[Message from (?:another GodCLI session(?: \([^)\n]*\))?|(GodCLI's cloud runs)|(GodCLI's permission requests)), not typed by the user\]\s*`)
+var sessionHeader = regexp.MustCompile(`^\s*\[Message from (?:another GodCLI session(?: \([^)\n]*\))?|(GodCLI's cloud runs)|(GodCLI's permission requests)|(GodCLI's session care)), not typed by the user\]\s*`)
 
 // SessionMessage is a text another session, or GodCLI for one, sent through GodCLI, without its header; false when s
 // is not one.
@@ -307,6 +307,8 @@ func sessionNote(m *Message) {
 	} else if at[2] != "" {
 		m.Status = "permission" // a nested session's permission (internal/server/parent_permission.go)
 		m.Summary = permissionLine(body)
+	} else if at[3] != "" {
+		m.Status = "care" // a session stuck or repaired (internal/chat/codexfail.go)
 	}
 }
 
@@ -359,7 +361,7 @@ func PermissionMessage(s string) bool {
 
 // isRequest reports whether m is what the session was asked, by the person or by another session.
 func isRequest(m Message) bool {
-	return m.Role == "user" && (m.Kind == KindText || m.Kind == KindTaskNotification && (m.Status == "agent" || m.Status == "answer" || m.Status == "cloud" || m.Status == "permission"))
+	return m.Role == "user" && (m.Kind == KindText || m.Kind == KindTaskNotification && (m.Status == "agent" || m.Status == "answer" || m.Status == "cloud" || m.Status == "permission" || m.Status == "care"))
 }
 
 // agentNotice turns a message an agent sent to the session ("<agent-message from=…>"), which

@@ -9,6 +9,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -19,6 +20,7 @@ import (
 	"time"
 
 	"github.com/giorgiomanieri/godcli/internal/hookcli"
+	"github.com/giorgiomanieri/godcli/internal/media"
 )
 
 const (
@@ -289,6 +291,10 @@ func (s *Server) call(ctx context.Context, tool string, args json.RawMessage) To
 	}
 	var content []Content
 	if r.Image != nil && r.Image.Data != "" {
+		// One the model cannot read would stay in the conversation and fail its every turn.
+		if data, err := base64.StdEncoding.DecodeString(r.Image.Data); err != nil || !media.ReadablePicture(data, r.Image.MimeType) {
+			return failed("The picture came out empty: try again. " + r.Text)
+		}
 		content = append(content, Content{Type: "image", Data: r.Image.Data, MimeType: r.Image.MimeType})
 	}
 	if r.Text != "" || len(content) == 0 {

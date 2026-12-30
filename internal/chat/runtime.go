@@ -68,6 +68,11 @@ type live struct {
 	// settledAt: when the screen watcher last read a quiet screen.
 	question, copying bool
 	settledAt         time.Time
+	// failure and failures are the error of the last turns and how many ended with it; stuck is
+	// it once the session cannot go on; repairing: its rollout is being looked at (codexfail.go).
+	failure, stuck string
+	failures       int
+	repairing      bool
 }
 
 // Service is the chat runtime.
@@ -77,6 +82,8 @@ type Service struct {
 	// Delegate asks the session this one is nested under to answer a request; false when it
 	// cannot be reached (parent.go).
 	Delegate func(PermissionRequest) bool
+	// OnStuck hears of a session whose every turn fails, once (codexfail.go).
+	OnStuck func(provider, sessionID, reason string)
 	// absentAfter stands for the constant (absent.go) in tests.
 	absentAfter time.Duration
 
@@ -97,6 +104,7 @@ type Service struct {
 	mu         sync.Mutex
 	running    map[key]*live
 	byTerminal map[string]key
+	repairs    map[key]int
 	totals     map[key]int
 	// interruptSizes is each working Claude transcript's size at its last look (interrupt.go).
 	// autoEffort rates prompts for the automatic effort (effortauto.go); nil uses Haiku.
@@ -145,7 +153,7 @@ func New(cfg Config) *Service {
 		cat: cfg.Catalog, terms: cfg.Terminals,
 		hookURL: cfg.HookURL, hookToken: cfg.HookToken, settings: cfg.ClaudeSettings,
 		db: cfg.DB, codexHome: cfg.CodexHome, assetsDir: cfg.AssetsDir,
-		running: map[key]*live{}, byTerminal: map[string]key{}, totals: map[key]int{},
+		running: map[key]*live{}, byTerminal: map[string]key{}, repairs: map[key]int{}, totals: map[key]int{},
 		turnEnd: map[key][]chan string{}, handoffs: map[string]*handoff{}, questions: map[string]*termQuestion{}, replied: map[string]reply{},
 		turns: map[key]*turnProc{}, providers: map[string]TurnProvider{},
 	}
