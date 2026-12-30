@@ -4,7 +4,7 @@ import { isSpoken, KEEP_LAST } from '@/chatWindow';
 import { api, ApiError } from '@/api';
 import { unwatch, useEvent, useReconnect, watch } from '@/events';
 import { errorText } from '@/format';
-import { t } from '@/i18n';
+import { lang, t } from '@/i18n';
 import { sessionCreated } from '@/store';
 import { attentionFor, attentionForNew, clearAttention, clearAttentionForNew, rememberTerminal } from '@/terminals';
 import { providerLabel, type ActivityState, type Asset, type CacheInfo, type ContextInfo, type Message, type Page, type PermissionAnswer, type PermissionRequest, type SendResult, type Session, type AnsweredQuestion } from '@/types';
@@ -20,7 +20,7 @@ const FILL_PAGES = 10;
 export type PageMeta = { context?: ContextInfo; cache?: CacheInfo; serverNow?: number; at: number };
 
 /** What a send may add: model and effort for a CLI it starts, and a pending handoff. */
-export type SendExtras = { model?: string; effort?: string; effortAuto?: boolean; handoffId?: string; switchModel?: boolean };
+export type SendExtras = { model?: string; effort?: string; effortAuto?: boolean; handoffId?: string; switchModel?: boolean; switchEffort?: boolean };
 
 export type Activity = { state: ActivityState; tool?: string };
 
@@ -376,8 +376,10 @@ export function useConversation(session: () => Session, active: () => boolean, t
           model: extras.model || undefined,
           effort: extras.effort || undefined,
           effortAuto: extras.effortAuto || undefined,
+          lang: lang(),
           handoffId: extras.handoffId || undefined,
           switchModel: extras.switchModel || undefined,
+          switchEffort: extras.switchEffort || undefined,
           codeMode: provider() === 'claude' && !id() ? codeModeForNewSession() : undefined,
         },
       });

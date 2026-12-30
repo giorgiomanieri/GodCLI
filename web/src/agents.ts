@@ -39,7 +39,7 @@ export const agentFor = (p: Provider): AgentInfo | undefined => agents()?.find((
 export const modelInfo = (p: Provider, id: string): ModelInfo | undefined => agentFor(p)?.models.find((m) => m.id === id);
 export const modelLabel = (p: Provider, id: string): string => modelInfo(p, id)?.label || id;
 
-const EFFORTS: Record<string, Key> = { none: 'effort.none', minimal: 'effort.minimal', low: 'effort.low', medium: 'effort.medium', high: 'effort.high', xhigh: 'effort.xhigh', max: 'effort.max' };
+const EFFORTS: Record<string, Key> = { none: 'effort.none', minimal: 'effort.minimal', low: 'effort.low', medium: 'effort.medium', high: 'effort.high', xhigh: 'effort.xhigh', max: 'effort.max', ultra: 'effort.ultra', persistent: 'effort.persistent' };
 export const effortLabel = (e: string): string => (EFFORTS[e] ? t(EFFORTS[e]) : e);
 
 const CHOICE_KEY = 'godcli.model.';

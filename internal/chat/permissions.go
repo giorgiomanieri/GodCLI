@@ -22,6 +22,8 @@ type PermissionRequest struct {
 	CreatedAt   time.Time       `json:"createdAt"`
 	// Later: the session went on without the answer, which will reach it as a message (later.go).
 	Later bool `json:"later,omitempty"`
+	// Delegated: the user did not answer, and the session above was asked to (absent.go).
+	Delegated bool `json:"delegated,omitempty"`
 }
 
 // Decision is the user's answer, as Claude Code's PermissionRequest hook expects it.
@@ -101,6 +103,18 @@ func (p *Permissions) postpone(provider, session string, d *Decision) int {
 		}
 	}
 	return n
+}
+
+// delegate marks a request as one the session above may answer; false when it is no longer open.
+func (p *Permissions) delegate(id string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	pe := p.open[id]
+	if pe == nil {
+		return false
+	}
+	pe.req.Delegated = true
+	return true
 }
 
 // restore puts back a question whose answer could not be delivered.

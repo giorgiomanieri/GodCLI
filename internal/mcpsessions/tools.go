@@ -101,6 +101,16 @@ var Tools = []Tool{
 		}),
 	},
 	{
+		Name: "answer_permission",
+		Description: "Answers a permission request of a session nested under this one, in the user's place. It works only " +
+			"for a request GodCLI handed to it in a message because the user was away. Read the whole command first; when in doubt, refuse.",
+		InputSchema: obj(map[string]any{
+			"id":     str("The request's id, from GodCLI's message."),
+			"allow":  boolean("true lets it run, once; false refuses it."),
+			"reason": str("Why; for a refusal, what that session should do instead. It is told this."),
+		}, "id", "allow", "reason"),
+	},
+	{
 		Name: "create_nested_session",
 		Description: "Creates an autonomous GodCLI session nested under this one and starts it on message. It is a full, independent session the user can open and write to: " +
 			"NOT a subagent, and its result does not come back here. Use it when the user asks for a nested or separate session, or on your own initiative when work needs a session of its own and none that exists fits. " +

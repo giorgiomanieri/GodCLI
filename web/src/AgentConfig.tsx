@@ -1,6 +1,7 @@
 import { createEffect, createSignal, For, lazy, Match, on, onMount, Show, Switch, type Accessor } from 'solid-js';
 
 import { effortLabel } from '@/agents';
+import { api } from '@/api';
 import {
   agentCfg,
   APPROVAL_POLICIES,
@@ -411,11 +412,43 @@ function CodexPolicyCard(props: { approval: string; sandbox: string; path: strin
   );
 }
 
+/** Whether a session goes on by itself when nobody answers what it asks (internal/chat/absent.go). */
+function UnattendedCard() {
+  const l = loader(() => api<{ enabled: boolean }>('/agents/unattended'));
+  onMount(() => void l.reload());
+  const [on, setOn] = createSignal<boolean>();
+  const [error, setError] = createSignal('');
+  const value = () => on() ?? l.data()?.enabled ?? true;
+  const set = async (v: boolean) => {
+    setError('');
+    try {
+      setOn((await api<{ enabled: boolean }>('/agents/unattended', { method: 'PUT', json: { enabled: v } })).enabled);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+  return (
+    <section class="acfg-card">
+      <div class="acfg-row">
+        <div class="grow acfg-main">
+          <div class="acfg-name">{t('agentcfg.perm.alone')}</div>
+          <p class="field-hint">{t('agentcfg.perm.aloneHint')}</p>
+        </div>
+        <Toggle checked={value()} label={t('agentcfg.perm.alone')} disabled={!l.data()} onChange={(v) => void set(v)} />
+      </div>
+      <ErrorBanner text={error() || l.error()} />
+    </section>
+  );
+}
+
 function PermissionsTab(props: { provider: Provider; project: string }) {
   const l = loader(() => agentCfg.permissions(props.provider, props.project || undefined));
   createEffect(on(() => props.project, () => void l.reload()));
   return (
     <div class="acfg-pane">
+      <Show when={props.provider === 'claude'}>
+        <UnattendedCard />
+      </Show>
       <p class="field-hint">{t('agentcfg.backupHint')}</p>
       <ErrorBanner text={l.error()} />
       <Loading when={!l.data() && l.loading()} />

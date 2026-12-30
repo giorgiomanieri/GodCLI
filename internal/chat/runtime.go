@@ -72,6 +72,11 @@ type live struct {
 type Service struct {
 	Bus         *Bus
 	Permissions *Permissions
+	// Delegate asks the session this one is nested under to answer a request in the user's
+	// place; false when there is none or it cannot be reached (absent.go).
+	Delegate func(PermissionRequest) bool
+	// absentAfter stands for the constant (absent.go) in tests.
+	absentAfter time.Duration
 
 	cat   *catalog.Catalog
 	terms *terminals.Manager
@@ -161,6 +166,10 @@ type SendRequest struct {
 	EffortAuto bool
 	// SwitchModel moves a running Claude session to Model (the person picked it).
 	SwitchModel bool
+	// Lang is the interface's language ("it"), for what is written to be read there.
+	Lang string
+	// SwitchEffort does it for a running Codex session and Effort (effort.go).
+	SwitchEffort bool
 	// HandoffID puts a prepared handoff before the text and links the sessions.
 	HandoffID string
 	// Name is the display name of a session it starts (claude --name).
@@ -204,7 +213,7 @@ func (s *Service) Send(ctx context.Context, r SendRequest) (string, string, erro
 
 	var auto, why string
 	if r.EffortAuto && r.Provider == "claude" && tp == nil {
-		if auto, why = s.rateEffort(ctx, sanitize(r.Text), s.raterAccount(ctx, r)); auto != "" {
+		if auto, why = s.rateEffort(withWhyLang(ctx, r.Lang), sanitize(r.Text), s.raterAccount(ctx, r)); auto != "" {
 			r.Effort = auto
 		} else if r.SessionID != "" {
 			r.Effort = "" // an approval or a failed rating keeps the level in use
@@ -249,9 +258,10 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 		// Another model picked for an idle Claude session: its CLI ends and the start
 		// below resumes the conversation with --model. Typing /model would open a
 		// confirmation in the terminal and save the model as the default of new sessions.
-		if switchesModel(provider, l, r) {
+		// Another effort for an idle Codex session does the same.
+		if switchesModel(provider, l, r) || restartsForEffort(provider, l, r) {
 			if !s.endLocked(k, l) {
-				return "", "", errors.New("the session did not close: the model was not changed")
+				return "", "", errors.New("the session did not close: the model and effort were not changed")
 			}
 			s.mu.Lock()
 			l = nil
@@ -692,8 +702,8 @@ func (s *Service) holdPermission(ctx context.Context, k key, input map[string]an
 		s.Permissions.Close(req.ID)
 		s.publish(k, "", "")
 	}()
-	select {
-	case d := <-answer:
+	d, ok := s.answered(ctx.Done(), req, answer)
+	if ok {
 		if s.Permissions.Close(req.ID) { // a postponed question stays on screen
 			s.Bus.Broadcast(Event{"type": "permission_resolved", "id": req.ID, "provider": k.provider, "sessionId": k.session})
 		}
@@ -702,14 +712,12 @@ func (s *Service) holdPermission(ctx context.Context, k key, input map[string]an
 		}
 		out, _ := json.Marshal(map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": "PermissionRequest", "decision": d}})
 		return out
-	case <-ctx.Done():
-		// Answered in the terminal, or Claude gave up.
-		if !s.Permissions.Close(req.ID) {
-			return nil
-		}
-		s.Bus.Broadcast(Event{"type": "permission_resolved", "id": req.ID, "provider": k.provider, "sessionId": k.session})
-		return nil
 	}
+	// Answered in the terminal, or Claude gave up.
+	if s.Permissions.Close(req.ID) {
+		s.Bus.Broadcast(Event{"type": "permission_resolved", "id": req.ID, "provider": k.provider, "sessionId": k.session})
+	}
+	return nil
 }
 
 // Run sends new transcript messages to the clients showing a session, until ctx ends.

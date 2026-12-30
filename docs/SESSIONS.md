@@ -49,6 +49,15 @@ custom title when there is one):
   Only files inside `~/.claude/projects` or `~/.codex/sessions` are touched.
   A session open in GodCLI is closed first, also during a turn; 409 `SESSION_RUNNING` when it could not be. 404 `SESSION_NOT_FOUND`.
 
+## Requests nobody answers
+
+A permission or a question of a session waits 5 minutes (`internal/chat/absent.go`). Then a permission goes
+to the session this one is nested under. It gets the whole command in a message and decides with the tool
+`answer_permission` within 5 more minutes; the server checks that the asking session is nested under it and
+that the user had left the request unanswered. Each decision is in `godcli.log`. For a session not nested, or with no answer, the permission is refused, and the session is told to do the rest and report what it left out; a question
+is postponed and its answer arrives later as a message. A plan to approve always waits. The switch is in
+Settings, Claude, Permissions: `GET/PUT /api/agents/unattended` `{enabled}`.
+
 ## Search
 
 - `GET /api/search?q=...&limit=30` (q at least 2 characters, limit at most 100) →

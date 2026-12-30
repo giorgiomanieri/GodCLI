@@ -100,8 +100,8 @@ func (s *Service) carryOn(old, now key) {
 	}()
 }
 
-// keepTitle gives the session a conversation goes on in the icon of the old one and the name it
-// was listed under: the user's, else the transcript's. What the user already chose for the new
+// keepTitle gives the session a conversation goes on in the icon of the old one, its place among
+// the nested sessions (its parent, and those under it), and the name it was listed under: the user's, else the transcript's. What the user already chose for the new
 // one stays.
 func (s *Service) keepTitle(ctx context.Context, old, now key) {
 	if s.db == nil {
@@ -109,6 +109,11 @@ func (s *Service) keepTitle(ctx context.Context, old, now key) {
 	}
 	_, _ = s.db.ExecContext(ctx, `INSERT OR IGNORE INTO row_icons (key, icon)
 		SELECT 'session:' || ? || ':' || ?, icon FROM row_icons WHERE key = 'session:' || ? || ':' || ?`,
+		now.provider, now.session, old.provider, old.session)
+	_, _ = s.db.ExecContext(ctx, `INSERT OR IGNORE INTO more_nested_sessions (provider, session_id, parent_provider, parent_session_id, depth, created_at)
+		SELECT ?, ?, parent_provider, parent_session_id, depth, created_at FROM more_nested_sessions WHERE provider = ? AND session_id = ?`,
+		now.provider, now.session, old.provider, old.session)
+	_, _ = s.db.ExecContext(ctx, "UPDATE more_nested_sessions SET parent_provider = ?, parent_session_id = ? WHERE parent_provider = ? AND parent_session_id = ?",
 		now.provider, now.session, old.provider, old.session)
 	for _, from := range []string{
 		"session_prefs WHERE provider = ? AND session_id = ? AND title <> ''",

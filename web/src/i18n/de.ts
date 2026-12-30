@@ -176,6 +176,8 @@ const base: BaseDict = {
   'effort.high': 'Hoch',
   'effort.xhigh': 'Sehr hoch',
   'effort.max': 'Maximal',
+  'effort.ultra': 'Ultra',
+  'effort.persistent': 'Ausdauernd',
   'composer.label': 'Nachricht an {agent}',
   'composer.placeholder': 'Schreibe an {agent}… (Eingabe zum Senden)',
   'composer.drop': 'Bilder zum Anhängen hier ablegen',
