@@ -22,8 +22,10 @@ type PermissionRequest struct {
 	CreatedAt   time.Time       `json:"createdAt"`
 	// Later: the session went on without the answer, which will reach it as a message (later.go).
 	Later bool `json:"later,omitempty"`
-	// Delegated: the user did not answer, and the session above was asked to (absent.go).
+	// Delegated: the session above was asked too (parent.go).
 	Delegated bool `json:"delegated,omitempty"`
+	// Quiet: the session above answers in the person's place, who is not asked for now.
+	Quiet bool `json:"-"`
 }
 
 // Decision is the user's answer, as Claude Code's PermissionRequest hook expects it.
@@ -105,16 +107,17 @@ func (p *Permissions) postpone(provider, session string, d *Decision) int {
 	return n
 }
 
-// delegate marks a request as one the session above may answer; false when it is no longer open.
-func (p *Permissions) delegate(id string) bool {
+// reveal shows the person a request the session above has not answered, or could not be asked
+// (delegated false); ok is false when it is no longer open.
+func (p *Permissions) reveal(id string, delegated bool) (req PermissionRequest, ok bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	pe := p.open[id]
 	if pe == nil {
-		return false
+		return PermissionRequest{}, false
 	}
-	pe.req.Delegated = true
-	return true
+	pe.req.Quiet, pe.req.Delegated = false, delegated
+	return pe.req, true
 }
 
 // restore puts back a question whose answer could not be delivered.
@@ -126,7 +129,7 @@ func (p *Permissions) restore(req PermissionRequest) {
 
 // holding lists the requests of a session that it waits on: not the postponed ones.
 func (p *Permissions) holding(provider, session string) []PermissionRequest {
-	return slices.DeleteFunc(p.ForSession(provider, session), func(r PermissionRequest) bool { return r.Later })
+	return slices.DeleteFunc(p.list(provider, session), func(r PermissionRequest) bool { return r.Later })
 }
 
 // Get returns an open request.
@@ -140,8 +143,13 @@ func (p *Permissions) Get(id string) (PermissionRequest, bool) {
 	return pe.req, true
 }
 
-// ForSession lists the open requests of a session, oldest first, the postponed questions last.
+// ForSession lists the open requests of a session the person is asked, oldest first, the
+// postponed questions last.
 func (p *Permissions) ForSession(provider, session string) []PermissionRequest {
+	return slices.DeleteFunc(p.list(provider, session), func(r PermissionRequest) bool { return r.Quiet })
+}
+
+func (p *Permissions) list(provider, session string) []PermissionRequest {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	out := []PermissionRequest{}

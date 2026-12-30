@@ -87,6 +87,9 @@ func (t *Tracker) Note(e map[string]any) (Note, bool) {
 	var n Note
 	switch str("type") {
 	case "permission":
+		if again, _ := e["again"].(bool); again {
+			return n, false
+		}
 		req, _ := e["request"].(map[string]any)
 		provider, _ := req["provider"].(string)
 		session, _ := req["sessionId"].(string)

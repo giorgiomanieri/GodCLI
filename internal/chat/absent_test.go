@@ -48,24 +48,6 @@ func TestNobodyAnswers(t *testing.T) {
 	if err := s.SetGoesOnAlone(true); err != nil || !s.GoesOnAlone() {
 		t.Fatal("still off", err)
 	}
-	// Nested under another session, the request goes to it, and has as long again.
-	asked := make(chan PermissionRequest, 1)
-	s.Delegate = func(r PermissionRequest) bool { asked <- r; return true }
-	go func() {
-		r := <-asked
-		if now, ok := s.Permissions.Get(r.ID); ok && now.Delegated {
-			s.Permissions.Answer(r.ID, &Decision{Behavior: "allow"})
-		}
-	}()
-	if out := ask(context.Background(), "Bash"); !strings.Contains(out, "\"allow\"") {
-		t.Fatalf("delegated: %s", out)
-	}
-	start = time.Now()
-	if out := ask(context.Background(), "Bash"); !strings.Contains(out, "NOT approved") || time.Since(start) < 600*time.Millisecond {
-		t.Fatalf("no answer from the session above: %s", out)
-	}
-	<-asked
-	s.Delegate = nil
 	// An answer given in time counts.
 	s.absentAfter = 5 * time.Second
 	out := make(chan string, 1)

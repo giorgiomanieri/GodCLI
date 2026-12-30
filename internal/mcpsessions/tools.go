@@ -103,7 +103,7 @@ var Tools = []Tool{
 	{
 		Name: "answer_permission",
 		Description: "Answers a permission request of a session nested under this one, in the user's place. It works only " +
-			"for a request GodCLI handed to it in a message because the user was away. Read the whole command first; when in doubt, refuse.",
+			"for a request GodCLI handed to it in a message. Read the whole command first; when in doubt, refuse.",
 		InputSchema: obj(map[string]any{
 			"id":     str("The request's id, from GodCLI's message."),
 			"allow":  boolean("true lets it run, once; false refuses it."),

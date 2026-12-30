@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"slices"
 	"time"
 
 	"github.com/giorgiomanieri/godcli/internal/screen"
@@ -19,7 +20,7 @@ func (s *Service) publish(k key, turn, tool string) {
 	// One at a time, so the interfaces get the states in the order they were decided.
 	s.stateMu.Lock()
 	defer s.stateMu.Unlock()
-	open := s.Permissions.holding(k.provider, k.session)
+	open := slices.DeleteFunc(s.Permissions.holding(k.provider, k.session), func(r PermissionRequest) bool { return r.Quiet })
 	later := len(s.Permissions.ForSession(k.provider, k.session)) > len(open)
 	s.mu.Lock()
 	shown := turn
@@ -38,7 +39,7 @@ func (s *Service) publish(k key, turn, tool string) {
 			l.turn = turn
 		}
 		shown = l.turn
-		asking = asking || l.asking
+		asking = asking || l.asking && !l.askingQuietly
 		if asking {
 			shown = "waiting"
 		}
@@ -90,12 +91,22 @@ func (s *Service) setAsking(terminalID string, asking bool) {
 		s.mu.Unlock()
 		return
 	}
-	l.asking = asking
+	s.mu.Unlock()
+	quiet := false
+	if asking && k.provider == "codex" {
+		_, quiet = s.asksAbove(k, "")
+	}
+	s.mu.Lock()
+	if k, l = s.liveOf(terminalID); l == nil || l.asking == asking {
+		s.mu.Unlock()
+		return
+	}
+	l.asking, l.askingQuietly = asking, quiet
 	held := !asking && len(l.queue) > 0
 	terminalID, cwd := l.terminalID, l.cwd
 	s.mu.Unlock()
 	s.publish(k, "", "")
-	if asking && k.provider == "codex" {
+	if asking && k.provider == "codex" && !quiet {
 		// Codex has no hook to hold its approvals: without this they show only in its
 		// terminal. The banner goes when the turn works again; phones are told too.
 		s.Bus.Broadcast(Event{"type": "attention", "provider": k.provider, "sessionId": k.session, "cwd": cwd,
@@ -165,6 +176,10 @@ func (s *Service) watchCodex(t *terminals.Terminal) {
 				if pk := p.Key(); pk != lastAsked || (!s.hasQuestion(t.ID) && time.Since(askedAt) > 3*time.Second) {
 					lastAsked, askedAt = pk, time.Now()
 					p.Approval = true
+					if above, quiet := s.asksAbove(k, ""); above {
+						go s.promptAbove(t, k, s.keepPrompt(t, k, s.cwdOf(k), p), p, quiet)
+						continue
+					}
 					s.askPrompt(t, k, s.cwdOf(k), p)
 				}
 			}
