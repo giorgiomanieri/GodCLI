@@ -267,9 +267,9 @@ func formatDuration(ms int64) string {
 }
 
 // sessionHeader is what open_session (internal/server/more_mcp.go) puts before a message.
-var sessionHeader = regexp.MustCompile(`^\s*\[Message from (?:another GodCLI session(?: \([^)\n]*\))?|(GodCLI's cloud runs)), not typed by the user\]\s*`)
+var sessionHeader = regexp.MustCompile(`^\s*\[Message from (?:another GodCLI session(?: \([^)\n]*\))?|(GodCLI's cloud runs)|GodCLI's permission requests), not typed by the user\]\s*`)
 
-// SessionMessage is a text another session, or a cloud run, sent through GodCLI, without its header; false when s
+// SessionMessage is a text another session, or GodCLI for one, sent through GodCLI, without its header; false when s
 // is not one.
 func SessionMessage(s string) (string, bool) {
 	at := sessionHeader.FindStringIndex(s)

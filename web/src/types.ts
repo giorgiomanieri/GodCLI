@@ -102,6 +102,8 @@ export type PermissionRequest = {
   createdAt: string;
   /** The session went on without the answer: it will reach it as a message. */
   later?: boolean;
+  /** Unanswered for 5 minutes: the project's main session was asked too. */
+  delegated?: boolean;
 };
 
 /** A question card the user answered (GET /sessions/{provider}/{id}/questions), shown again in the chat. */

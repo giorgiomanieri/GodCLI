@@ -72,6 +72,11 @@ type live struct {
 type Service struct {
 	Bus         *Bus
 	Permissions *Permissions
+	// Delegate asks the project's main session, if the user chose one, to answer a request in
+	// their place; false when there is none or it cannot be reached (absent.go).
+	Delegate func(PermissionRequest) bool
+	// absentAfter stands for the constant (absent.go) in tests.
+	absentAfter time.Duration
 
 	cat   *catalog.Catalog
 	terms *terminals.Manager
@@ -692,8 +697,8 @@ func (s *Service) holdPermission(ctx context.Context, k key, input map[string]an
 		s.Permissions.Close(req.ID)
 		s.publish(k, "", "")
 	}()
-	select {
-	case d := <-answer:
+	d, ok := s.answered(ctx.Done(), req, answer)
+	if ok {
 		if s.Permissions.Close(req.ID) { // a postponed question stays on screen
 			s.Bus.Broadcast(Event{"type": "permission_resolved", "id": req.ID, "provider": k.provider, "sessionId": k.session})
 		}
@@ -702,14 +707,12 @@ func (s *Service) holdPermission(ctx context.Context, k key, input map[string]an
 		}
 		out, _ := json.Marshal(map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": "PermissionRequest", "decision": d}})
 		return out
-	case <-ctx.Done():
-		// Answered in the terminal, or Claude gave up.
-		if !s.Permissions.Close(req.ID) {
-			return nil
-		}
-		s.Bus.Broadcast(Event{"type": "permission_resolved", "id": req.ID, "provider": k.provider, "sessionId": k.session})
-		return nil
 	}
+	// Answered in the terminal, or Claude gave up.
+	if s.Permissions.Close(req.ID) {
+		s.Bus.Broadcast(Event{"type": "permission_resolved", "id": req.ID, "provider": k.provider, "sessionId": k.session})
+	}
+	return nil
 }
 
 // Run sends new transcript messages to the clients showing a session, until ctx ends.

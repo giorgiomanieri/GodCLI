@@ -53,6 +53,7 @@ func TestCodexConfig(t *testing.T) {
 		"mcp_servers.godcli_sessions.tools.create_nested_session.approval_mode=\"approve\"",
 		"mcp_servers.godcli_sessions.tools.cloud_run.approval_mode=\"approve\"",
 		"mcp_servers.godcli_sessions.tools.cloud_runs.approval_mode=\"approve\"",
+		"mcp_servers.godcli_sessions.tools.answer_permission.approval_mode=\"approve\"",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -164,7 +165,7 @@ func TestStdioServer(t *testing.T) {
 	}
 	c.send(`{"jsonrpc":"2.0","id":3,"method":"tools/list"}`)
 	res, _ = c.read()["result"].(map[string]any)
-	if list, _ := res["tools"].([]any); len(list) != len(Tools) || len(Tools) != 11 {
+	if list, _ := res["tools"].([]any); len(list) != len(Tools) || len(Tools) != 12 {
 		t.Fatalf("tools/list: %v", res)
 	}
 	c.send(`{"jsonrpc":"2.0","id":4,"method":"resources/list"}`)

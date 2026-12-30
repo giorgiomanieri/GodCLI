@@ -64,6 +64,24 @@ func registerAgentSaving(mux *http.ServeMux, a *authRoutes, d Deps) {
 			writeJSON(w, http.StatusOK, state())
 		})))
 	}
+	if d.Chat != nil {
+		svc := d.Chat
+		state := func() map[string]any { return map[string]any{"enabled": svc.GoesOnAlone()} }
+		mux.Handle("GET /api/agents/unattended", a.RequireUser(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, http.StatusOK, state())
+		})))
+		mux.Handle("PUT /api/agents/unattended", a.RequireUser(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var body struct{ Enabled bool }
+			if !readJSON(w, r, &body, 1<<10) {
+				return
+			}
+			if err := svc.SetGoesOnAlone(body.Enabled); err != nil {
+				writeError(w, http.StatusInternalServerError, "setting not saved")
+				return
+			}
+			writeJSON(w, http.StatusOK, state())
+		})))
+	}
 	if d.Catalog != nil {
 		cat := d.Catalog
 		mux.Handle("GET /api/sessions/breakdown", a.RequireUser(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

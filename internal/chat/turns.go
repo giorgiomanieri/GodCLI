@@ -216,12 +216,8 @@ func (s *Service) askTurnPermission(ctx context.Context, k key, req PermissionRe
 		s.Bus.Broadcast(Event{"type": "permission_resolved", "id": open.ID, "provider": k.provider, "sessionId": k.session})
 		s.publish(k, "", "")
 	}()
-	select {
-	case d := <-answer:
-		return d
-	case <-ctx.Done():
-		return nil
-	}
+	d, _ := s.answered(ctx.Done(), open, answer)
+	return d
 }
 
 // interruptTurn stops the running turn of a per-turn CLI; the queued messages are dropped.
