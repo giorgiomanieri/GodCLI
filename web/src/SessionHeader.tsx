@@ -23,13 +23,13 @@ import { gaugesShown, SystemGauges, toggleGauges } from '@/SystemGauges';
 import type { Pane } from '@/workspaceState';
 
 /** The live state shown in the header pill. */
-export type HeaderState = { kind: 'new' } | { kind: 'idle' } | { kind: 'working'; tool?: string } | { kind: 'waiting' };
+export type HeaderState = { kind: 'new' } | { kind: 'idle' } | { kind: 'working'; tool?: string } | { kind: 'waiting'; stuck?: boolean };
 
 export function StatePill(props: { state: HeaderState }) {
   const text = () => {
     const s = props.state;
     if (s.kind === 'new') return t('state.new');
-    if (s.kind === 'waiting') return t('state.waiting');
+    if (s.kind === 'waiting') return t(s.stuck ? 'cv.stuck' : 'state.waiting');
     if (s.kind === 'working') return s.tool ? t('state.workingTool', { tool: s.tool }) : t('state.working');
     return t('state.idle');
   };

@@ -53,6 +53,10 @@ func (s *Service) publish(k key, turn, tool string) {
 	}
 	background := false
 	if l := s.running[k]; l != nil {
+		// Shown as waiting for the person, but not kept so: it still takes messages.
+		if l.stuck != "" && orIdle(shown) == "idle" {
+			shown = "waiting"
+		}
 		background = l.background && orIdle(shown) == "idle"
 	}
 	s.mu.Unlock()

@@ -338,7 +338,7 @@ export function Conversation(props: {
   };
 
   const sessionKey = () => props.session.provider + ':' + (props.session.id || props.session.cwd + ':new');
-  const working = () => c.activity().state !== 'idle';
+  const working = () => c.activity().state !== 'idle' && !c.stuck();
 
   return (
     <div class="chat" classList={{ hidden: props.hidden }} onClick={(event) => {
@@ -433,7 +433,17 @@ export function Conversation(props: {
               />
             )}
           </Show>
-          <Show when={c.attention()?.question?.kind !== 'prompt' && c.attention()}>
+          <Show when={c.stuck()}>
+            {(reason) => (
+              <div class="banner attention" role="alert">
+                <div class="banner-text">
+                  <strong>{t('cv.stuck')}</strong>
+                  <span>{t('cv.stuckBody', { agent: providerLabel[props.session.provider], reason: reason() })}</span>
+                </div>
+              </div>
+            )}
+          </Show>
+          <Show when={!c.stuck() && c.attention()?.question?.kind !== 'prompt' && c.attention()}>
             {(a) => (
               <div class="banner attention" role="alert">
                 <Icon name="terminal" size={18} />

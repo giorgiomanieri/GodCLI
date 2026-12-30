@@ -41,6 +41,7 @@ type xPayload struct {
 	Stderr      json.RawMessage `json:"stderr"`
 	LocalImages []string        `json:"local_images"`
 	Images      []string        `json:"images"`
+	Error       json.RawMessage `json:"error"`
 }
 
 var (
@@ -190,6 +191,33 @@ func toolInputOf(r json.RawMessage) json.RawMessage {
 	return r
 }
 
+// CodexFailure reads the error of a task_complete event: what it says ("" for no error), and whether
+// the API refused the conversation itself, which it will do again.
+func CodexFailure(raw json.RawMessage) (message string, refused bool) {
+	var e struct {
+		Message string          `json:"message"`
+		Info    json.RawMessage `json:"codex_error_info"`
+	}
+	if len(raw) == 0 || isNull(raw) || json.Unmarshal(raw, &e) != nil {
+		return "", false
+	}
+	message, refused = strings.TrimSpace(e.Message), string(e.Info) == `"bad_request"`
+	// Codex passes some answers of the API on as they came.
+	var api struct {
+		Error struct {
+			Message string `json:"message"`
+			Type    string `json:"type"`
+		} `json:"error"`
+	}
+	if strings.HasPrefix(message, "{") && json.Unmarshal([]byte(message), &api) == nil && api.Error.Message != "" {
+		message, refused = strings.TrimSpace(api.Error.Message), refused || api.Error.Type == "invalid_request_error"
+	}
+	if message == "" {
+		message = "error"
+	}
+	return message, refused
+}
+
 // normalizeCodexLine turns one rollout line into chat messages.
 func normalizeCodexLine(line []byte, sessionID string, offset int64) ([]Message, error) {
 	var l xLine
@@ -300,6 +328,11 @@ func normalizeCodexLine(line []byte, sessionID string, offset int64) ([]Message,
 				s = "Turn aborted (unknown)"
 			}
 			add(Message{Kind: KindTaskNotification, Summary: s, Status: "info"})
+		case "task_complete":
+			// A turn that failed says so only here.
+			if why, _ := CodexFailure(p.Error); why != "" {
+				add(Message{Kind: KindTaskNotification, Summary: why, Status: "error"})
+			}
 		case "context_compacted":
 			add(Message{Kind: KindTaskNotification, Summary: "Context compacted", Status: "info"})
 		}

@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/giorgiomanieri/godcli/internal/transcript"
 )
 
 // Codex keeps the names of its threads (the title the user or Codex gave them) in
@@ -49,7 +51,12 @@ func (c *Catalog) codexThreadNames() map[string]string {
 			Name string `json:"thread_name"`
 		}
 		if json.Unmarshal(sc.Bytes(), &row) == nil && row.ID != "" {
-			if n := strings.Join(strings.Fields(row.Name), " "); n != "" {
+			// Codex names a thread after its first message: another session's comes with a header.
+			name, _ := transcript.SessionMessage(row.Name)
+			if strings.HasPrefix(name, "[Message from ") {
+				continue // cut within the header: the transcript has a better title
+			}
+			if n := strings.Join(strings.Fields(name), " "); n != "" {
 				byID[row.ID] = n
 			}
 		}

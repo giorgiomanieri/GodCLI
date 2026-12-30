@@ -29,8 +29,11 @@ func (s *Service) Activity() []SessionActivity {
 	out := []SessionActivity{}
 	for k, l := range s.running {
 		a := SessionActivity{Provider: k.provider, SessionID: k.session, Cwd: l.cwd, State: orIdle(l.state), Sent: slices.Clone(l.sent), SentAt: slices.Clone(l.sentAt)}
-		if l.asking || l.question {
+		if l.asking || l.question || l.stuck != "" {
 			a.Asks = []string{""}
+		}
+		if l.stuck != "" && a.State == "idle" {
+			a.State = "waiting"
 		}
 		out = append(out, a)
 	}

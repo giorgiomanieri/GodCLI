@@ -126,9 +126,9 @@ Tools:
 - `list_projects {}` → `{ "projects": Project[] }` (not archived).
 - `list_sessions { project?, includeArchived?, limit? }` → `{ "sessions": Session[], "total": n }`,
   newest first. `limit` defaults to 100 and is capped at 200.
-- `open_session { provider, sessionId?, project?, message, afterTurn? }` → `{ provider, sessionId, new, wasOpen }`; a Claude or Codex session that is working reads it in its running turn → `midTurn: true`; a Claude session that asks the person a question goes on without the answer and reads it now → `midTurn: true` (the card stays, and the answer reaches it later as a message); one waiting for a permission → `{ provider, sessionId, queued: true }`, read as soon as they answer; with `afterTurn` → `queued: true`, delivered when the turn ends, or into it after 2 minutes; for another agent that is working → `queued: true`, delivered when the turn ends.
+- `open_session { provider, sessionId?, project?, title?, message, afterTurn? }` → `{ provider, sessionId, new, wasOpen }`; a Claude or Codex session that is working reads it in its running turn → `midTurn: true`; a Claude session that asks the person a question goes on without the answer and reads it now → `midTurn: true` (the card stays, and the answer reaches it later as a message); one waiting for a permission → `{ provider, sessionId, queued: true }`, read as soon as they answer; with `afterTurn` → `queued: true`, delivered when the turn ends, or into it after 2 minutes; for another agent that is working → `queued: true`, delivered when the turn ends.
   - It resumes the session in its own folder. Without `sessionId` it starts a session in
-    `project`, which must be a known or added project.
+    `project`, which must be a known or added project; `title` names it in the sidebar.
   - The text is prefixed "[Message from another GodCLI session (p id), not typed by the user]".
   - Errors: 409 `SESSION_IS_CALLER`, `SESSION_BUSY` (working/waiting/starting),
     `SESSION_ARCHIVED`, `FOLDER_MISSING`; 404 `SESSION_NOT_FOUND`, `PROJECT_NOT_FOUND`;
@@ -145,7 +145,9 @@ Tools:
   left out). They run in the MCP process itself (`godcli mcp-sessions audio`), not in the server, and return an
   MCP `audio` block (MP3, 4 MB at most) and a line of text:
   - `listen_audio_file { path, start?, seconds? }`: a local audio or video file, at most 5 minutes a call. It
-    uses ffmpeg; without it, only an MP3 or WAV of up to 4 MB. No network paths and no playlists.
+    uses ffmpeg; without it, only an MP3 or WAV of up to 4 MB. No network paths and no playlists. A sound under
+    1 s gets silence after it. The result is checked for real audio frames: an MP3 with only its header is
+    refused by the API at every later turn of the session, since it stays in the conversation.
   - `listen_pc_audio { seconds? }`: records the default output (WASAPI loopback, Windows only; 15 s, 60 at most),
     every program together and never the microphone. Nothing is written to disk by GodCLI; Codex keeps the audio
     in its own transcript.
@@ -230,3 +232,15 @@ The environment of a terminal is GodCLI's own with the launch's variables applie
 variable set twice keeps its last value, and on Windows names are compared ignoring case.
 So an account profile's `CLAUDE_CONFIG_DIR` / `CODEX_HOME` replaces the one GodCLI was
 started with.
+
+## Codex sessions whose every turn fails
+
+A Codex turn that fails only writes `task_complete` with an `error` in the rollout. When the API refused the
+conversation itself (`bad_request`, or an `invalid_request_error` passed on), `internal/chat/codexfail.go`:
+
+- looks in the rollout for sounds and pictures no model can read (`internal/media`). If there are any it ends the
+  CLI, keeps the file as it was in `<rollout>.jsonl.before-repair`, replaces only those items with a line of text
+  (the compacted history too), resumes the session and tells it. At most 3 times a session while GodCLI runs;
+- otherwise, at the second turn in a row refused for the same reason, shows the session as stuck: a notification,
+  a banner in the chat, `stuck` in `list_sessions`, and a message to the session it is nested under, if open.
+  The next turn that works ends it.

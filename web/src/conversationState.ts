@@ -430,9 +430,19 @@ export function useConversation(session: () => Session, active: () => boolean, t
   /** The user has something to answer: a request, a question in the terminal, or the CLI says it waits. */
   const needsYou = () => permissions().length > 0 || !!attention() || activity().state === 'waiting';
 
+  /**
+   * The error every turn now ends with: the server shows such a session as waiting (codexfail.go),
+   * with nothing to answer. It still takes messages.
+   */
+  const stuck = () => {
+    if (activity().state !== 'waiting' || permissions().length) return undefined;
+    const last = messages().at(-1) as (Message & { status?: string }) | undefined;
+    return last?.kind === 'task_notification' && last.status === 'error' ? last.summary : undefined;
+  };
+
   const isHeld = (id: string) => !!holding()[id];
   const cancelSteer = (id: string) => holding()[id]?.();
-  return { answered, isHeld, cancelSteer, meta, messages, pending, permissions, activity, hasMore, loading, error, setError, attention, dismissAttention, needsYou, send, stop, answer, older };
+  return { answered, isHeld, cancelSteer, meta, messages, pending, permissions, activity, hasMore, loading, error, setError, attention, dismissAttention, needsYou, stuck, send, stop, answer, older };
 }
 
 export type ConversationState = ReturnType<typeof useConversation>;

@@ -154,6 +154,7 @@ func registerSessionsMCP(mux *http.ServeMux, a *authRoutes, d Deps) {
 	}
 	m.cloud = registerCloudRuns(mux, a, d, m)
 	m.permissions = d.Chat.Permissions
+	d.Chat.OnStuck = func(provider, id, reason string) { m.tellStuck(context.Background(), provider, id, reason) }
 	d.Chat.Delegate = func(req chat.PermissionRequest) bool { return m.delegate(context.Background(), req) }
 	m.register(mux)
 }
@@ -371,6 +372,8 @@ type mcpSession struct {
 	Archived     bool   `json:"archived"`
 	State        string `json:"state"`
 	Open         bool   `json:"open"`
+	// Stuck is the error every turn of it now ends with.
+	Stuck string `json:"stuck,omitempty"`
 }
 
 func (m *mcpRoutes) listSessions(ctx context.Context, _ mcpCaller, args json.RawMessage) (any, *mcpError) {
@@ -437,8 +440,14 @@ func (m *mcpRoutes) listSessions(ctx context.Context, _ mcpCaller, args json.Raw
 		if !open {
 			state = "closed"
 		}
+		stuck := ""
+		if c, ok := m.chat.(interface {
+			Stuck(provider, sessionID string) string
+		}); ok {
+			stuck = c.Stuck(s.Provider, s.ID)
+		}
 		out = append(out, mcpSession{Provider: s.Provider, ID: s.ID, Title: s.Title, Cwd: s.Cwd, LastActivity: s.LastActivity,
-			Pinned: s.Pinned, Archived: s.Archived, State: state, Open: open})
+			Pinned: s.Pinned, Archived: s.Archived, State: state, Open: open, Stuck: stuck})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].LastActivity > out[j].LastActivity })
 	total := len(out)
@@ -462,6 +471,8 @@ func (m *mcpRoutes) openSession(ctx context.Context, c mcpCaller, args json.RawM
 		Project   string `json:"project"`
 		Message   string `json:"message"`
 		Model     string `json:"model"`
+		// Title names a new session.
+		Title string `json:"title"`
 		// AfterTurn keeps the message for the end of a running turn.
 		AfterTurn bool `json:"afterTurn"`
 	}
@@ -479,6 +490,13 @@ func (m *mcpRoutes) openSession(ctx context.Context, c mcpCaller, args json.RawM
 		return nil, e
 	}
 	req := chat.SendRequest{Provider: a.Provider, SessionID: a.SessionID, Model: strings.TrimSpace(a.Model), StartBudget: mcpStartBudget}
+	title := ""
+	if a.SessionID == "" {
+		title = cutTitle(a.Title)
+		req.Name = title
+		// A start that outlives the call is named once the session has its id.
+		req.OnStarted = func(id string) { _ = m.nameSession(context.Background(), a.Provider, id, title) }
+	}
 	state, midTurn := "", false
 	if a.SessionID != "" {
 		if c.is(a.Provider, a.SessionID) {
@@ -546,7 +564,7 @@ func (m *mcpRoutes) openSession(ctx context.Context, c mcpCaller, args json.RawM
 	if a.SessionID == "" && c.known {
 		depth, nest = m.nestDepth(ctx, c)
 		if nest {
-			req.OnStarted = func(id string) { _ = m.recordNested(context.Background(), a.Provider, id, c, depth, "") }
+			req.OnStarted = func(id string) { _ = m.recordNested(context.Background(), a.Provider, id, c, depth, title) }
 		}
 	}
 	id, term, err := m.chat.Send(ctx, req)
@@ -561,7 +579,9 @@ func (m *mcpRoutes) openSession(ctx context.Context, c mcpCaller, args json.RawM
 		return map[string]any{"provider": a.Provider, "sessionId": id, "new": false, "wasOpen": true, "midTurn": true, "note": midTurnNote}, nil
 	}
 	if nest && id != "" {
-		_ = m.recordNested(ctx, a.Provider, id, c, depth, "")
+		_ = m.recordNested(ctx, a.Provider, id, c, depth, title)
+	} else if id != "" {
+		_ = m.nameSession(ctx, a.Provider, id, title)
 	}
 	return map[string]any{"provider": a.Provider, "sessionId": id, "new": a.SessionID == "", "wasOpen": state != "", "nested": nest}, nil
 }
@@ -626,10 +646,7 @@ func (m *mcpRoutes) createNested(ctx context.Context, c mcpCaller, args json.Raw
 			return nil, mcpErr(http.StatusConflict, "FOLDER_MISSING", "the folder does not exist")
 		}
 	}
-	title := strings.TrimSpace(a.Title)
-	if r := []rune(title); len(r) > 200 {
-		title = string(r[:200])
-	}
+	title := cutTitle(a.Title)
 	parent := map[string]string{"provider": c.provider, "sessionId": c.sessionID}
 	req := chat.SendRequest{Provider: a.Provider, Cwd: folder, Text: msg, Name: title, Model: strings.TrimSpace(a.Model), StartBudget: mcpStartBudget,
 		// A start that outlives the call is recorded once the session has its id.
@@ -677,14 +694,26 @@ func (m *mcpRoutes) recordNested(ctx context.Context, provider, id string, c mcp
 		ON CONFLICT DO NOTHING`, provider, id, c.provider, c.sessionID, depth, time.Now().UnixMilli()); err != nil {
 		return err
 	}
-	// The name the creator gave: kept as the user's own title (its transcript may not exist yet).
-	if title != "" {
-		if _, err := m.db.ExecContext(ctx, `INSERT INTO session_prefs (provider, session_id, title) VALUES (?, ?, ?)
-			ON CONFLICT(provider, session_id) DO UPDATE SET title = excluded.title`, provider, id, title); err != nil {
-			return err
-		}
+	return m.nameSession(ctx, provider, id, title)
+}
+
+// nameSession keeps the name a session's creator gave, as the user's own title (its transcript may
+// not exist yet); "" leaves it as it is.
+func (m *mcpRoutes) nameSession(ctx context.Context, provider, id, title string) error {
+	if title == "" {
+		return nil
 	}
-	return nil
+	_, err := m.db.ExecContext(ctx, `INSERT INTO session_prefs (provider, session_id, title) VALUES (?, ?, ?)
+		ON CONFLICT(provider, session_id) DO UPDATE SET title = excluded.title`, provider, id, title)
+	return err
+}
+
+func cutTitle(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if r := []rune(s); len(r) > 200 {
+		s = string(r[:200])
+	}
+	return s
 }
 
 func projectResult(p catalog.Project, err error) (any, *mcpError) {

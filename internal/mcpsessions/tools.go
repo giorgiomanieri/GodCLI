@@ -35,7 +35,7 @@ var Tools = []Tool{
 	{
 		Name: "list_sessions",
 		Description: "Lists the sessions of the GodCLI sidebar, newest first, with the provider, id, title, project folder and last activity of each, " +
-			"what it is doing now (state: working, waiting, starting, idle or closed) and whether it runs in GodCLI (open). total counts them all.",
+			"what it is doing now (state: working, waiting, starting, idle or closed) and whether it runs in GodCLI (open). stuck is there when every turn of a session fails, with the error: do not wait for it. total counts them all.",
 		InputSchema: obj(map[string]any{
 			"project":         str("Only this project: the path of its folder from list_projects."),
 			"includeArchived": boolean("true lists the archived sessions too."),
@@ -56,6 +56,7 @@ var Tools = []Tool{
 			"project":   str("The folder of a new session: a project path from list_projects. Needed without sessionId."),
 			"message":   str("What to tell it. It knows nothing of this conversation, so the message must stand alone."),
 			"model":     str(modelDesc),
+			"title":     str("The name of a new session in the GodCLI sidebar (for example the role it has). Give it: left out, the session is named after its first message."),
 			"afterTurn": boolean("true keeps the message until the session's running turn ends, 2 minutes at most. Default false: it reads it while it works."),
 		}, "provider", "message"),
 	},

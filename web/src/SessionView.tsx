@@ -130,7 +130,7 @@ export function SessionView(props: { tabKey: string; active: boolean }) {
 
   const state = (): HeaderState => {
     if (!session().id) return c.attention() ? { kind: 'waiting' } : { kind: 'new' };
-    if (c.needsYou()) return { kind: 'waiting' };
+    if (c.needsYou()) return { kind: 'waiting', stuck: !!c.stuck() };
     if (c.activity().state === 'working') return { kind: 'working', tool: c.activity().tool };
     return { kind: 'idle' };
   };

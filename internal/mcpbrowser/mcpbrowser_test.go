@@ -103,6 +103,9 @@ func TestProtocol(t *testing.T) {
 	}
 }
 
+// picture is a PNG of one pixel.
+const picture = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+
 func TestCallForwardsAndShowsTheImage(t *testing.T) {
 	var got struct {
 		path, token string
@@ -117,7 +120,7 @@ func TestCallForwardsAndShowsTheImage(t *testing.T) {
 			w.Write([]byte(`{"error":"no such browser session","code":"SESSION_NOT_FOUND"}`))
 			return
 		}
-		w.Write([]byte(`{"text":"{\"url\":\"https://x\"}","image":{"data":"AAAA","mimeType":"image/jpeg"}}`))
+		w.Write([]byte(`{"text":"{\"url\":\"https://x\"}","image":{"data":"` + picture + `","mimeType":"image/png"}}`))
 	}))
 	defer srv.Close()
 	s := mcpbrowser.FromEnv(func(k string) string {
@@ -130,7 +133,7 @@ func TestCallForwardsAndShowsTheImage(t *testing.T) {
 		t.Fatalf("forwarded: %+v %v", got, res)
 	}
 	content := res[0]["result"].(map[string]any)["content"].([]any)
-	if len(content) != 2 || content[0].(map[string]any)["type"] != "image" || content[0].(map[string]any)["data"] != "AAAA" || content[1].(map[string]any)["type"] != "text" {
+	if len(content) != 2 || content[0].(map[string]any)["type"] != "image" || content[0].(map[string]any)["data"] != picture || content[1].(map[string]any)["type"] != "text" {
 		t.Fatalf("content: %v", content)
 	}
 	res = run(t, s, 1, `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"browser_snapshot","arguments":{"sessionId":"b0123456789ab"}}}`)
