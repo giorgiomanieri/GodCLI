@@ -2,8 +2,10 @@ package com.godcli.android
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Matrix
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.view.GestureDetector
 import android.view.Gravity
@@ -16,8 +18,9 @@ import android.widget.LinearLayout
 import android.widget.MediaController
 import android.widget.TextView
 import android.widget.VideoView
+import androidx.core.graphics.Insets
 
-/** A picture that zooms with two fingers or a double tap; unzoomed, a swipe asks for the next one. */
+/** A picture that zooms with two fingers or a double tap; unzoomed, a swipe asks for the next one. A tap is its click. */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 class ZoomImageView(context: Context, private val onSwipe: (Int) -> Unit) : ImageView(context) {
     private val matrix2 = Matrix()
@@ -31,6 +34,8 @@ class ZoomImageView(context: Context, private val onSwipe: (Int) -> Unit) : Imag
     })
     private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
+
+        override fun onSingleTapConfirmed(e: MotionEvent) = performClick()
 
         override fun onDoubleTap(e: MotionEvent): Boolean {
             if (zoom > 1.01f) reset() else zoomBy(2.5f, e.x, e.y)
@@ -111,7 +116,7 @@ class ZoomImageView(context: Context, private val onSwipe: (Int) -> Unit) : Imag
     }
 }
 
-/** Pictures and videos on the whole screen: swipe, zoom, download, edit. */
+/** Pictures and videos on the whole screen: swipe, zoom, download, edit. The buttons lie over them, and come and go with a tap. */
 class Viewer(private val host: Host) {
     interface Host {
         val context: Context
@@ -129,6 +134,9 @@ class Viewer(private val host: Host) {
 
         fun toast(text: Int)
 
+        /** The buttons came or went, and the system bars with them. */
+        fun onViewerBars()
+
         /** Puts a screen over the chat, or takes it away. */
         fun cover(view: View)
 
@@ -140,6 +148,8 @@ class Viewer(private val host: Host) {
     private var index = 0
     private var view: FrameLayout? = null
     private lateinit var stage: FrameLayout
+    private lateinit var page: LinearLayout
+    private lateinit var middle: View
     private lateinit var counter: TextView
     private lateinit var dots: LinearLayout
     private lateinit var hint: TextView
@@ -148,6 +158,10 @@ class Viewer(private val host: Host) {
     private var video: VideoView? = null
 
     val isShown get() = view != null
+
+    /** The buttons are on the screen: at first only upright, where the picture leaves them room. */
+    var hasBars = true
+        private set
 
     fun show(list: List<Media>, start: Int) {
         if (list.isEmpty()) return
@@ -168,14 +182,27 @@ class Viewer(private val host: Host) {
         top.pad(8, 6)
         stage = FrameLayout(context)
         dots = context.row().apply { gravity = Gravity.CENTER }
-        hint = context.label("", 12f, R.color.text_muted).apply { gravity = Gravity.CENTER }
-        hint.setTextColor(0xFF9192A0.toInt())
-        val page = context.column(top, stage.sized(MATCH, 0, 1f), dots.sized(MATCH, context.dp(20)), hint.sized(MATCH))
-        page.setPadding(0, 0, 0, context.dp(16))
-        view = FrameLayout(context).apply {
+        hint = context.label("", 12f, R.color.white).apply { gravity = Gravity.CENTER }
+        hint.setTextColor(0xD9FFFFFF.toInt())
+        middle = View(context)
+        page = context.column(top, middle.sized(MATCH, 0, 1f), dots.sized(MATCH, context.dp(20)), hint.sized(MATCH))
+        page.background = shade()
+        hasBars = isUpright(context.resources.configuration)
+        page.visibility = if (hasBars) View.VISIBLE else View.INVISIBLE
+        view = object : FrameLayout(context) {
+            private var wasUpright = isUpright(resources.configuration)
+
+            override fun onConfigurationChanged(newConfig: Configuration) {
+                super.onConfigurationChanged(newConfig)
+                val upright = isUpright(newConfig)
+                if (upright != wasUpright && video == null) showBars(upright)
+                wasUpright = upright
+            }
+        }.apply {
             setBackgroundColor(context.getColor(R.color.black))
             isClickable = true
-            addView(page)
+            addView(stage, FrameLayout.LayoutParams(MATCH, MATCH))
+            addView(page, FrameLayout.LayoutParams(MATCH, MATCH))
         }
         host.cover(view!!)
         showCurrent()
@@ -187,6 +214,32 @@ class Viewer(private val host: Host) {
         video = null
         view = null
         host.uncover(shown)
+    }
+
+    /** Keeps the buttons, not the picture, clear of the system bars and the camera. */
+    fun keepClear(edges: Insets) {
+        if (isShown) page.setPadding(edges.left, edges.top, edges.right, edges.bottom + context.dp(16))
+    }
+
+    private fun isUpright(configuration: Configuration) = configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+
+    /** Dark at the top and at the bottom, so white buttons can be read over a bright picture. */
+    private fun shade() = GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(0xB3000000.toInt(), 0, 0, 0xB3000000.toInt()),
+    )
+
+    private fun showBars(on: Boolean) {
+        if (!isShown || on == hasBars) return
+        hasBars = on
+        page.animate().cancel()
+        if (on) {
+            page.visibility = View.VISIBLE
+            page.animate().alpha(1f).setDuration(150).withEndAction(null)
+        } else {
+            page.animate().alpha(0f).setDuration(150).withEndAction { page.visibility = View.INVISIBLE }
+        }
+        host.onViewerBars()
     }
 
     private fun step(by: Int) {
@@ -219,6 +272,7 @@ class Viewer(private val host: Host) {
     private fun showPicture(item: Media) {
         val picture = ZoomImageView(context, ::step)
         picture.contentDescription = item.name
+        picture.setOnClickListener { showBars(!hasBars) }
         stage.addView(picture, FrameLayout.LayoutParams(MATCH, MATCH))
         // The thumbnail at once, then the picture itself.
         host.pictures.thumb(item, picture) {
@@ -230,8 +284,21 @@ class Viewer(private val host: Host) {
         val player = VideoView(context)
         video = player
         stage.addView(player, FrameLayout.LayoutParams(MATCH, MATCH, Gravity.CENTER))
-        val controls = MediaController(context)
-        controls.setAnchorView(stage)
+        // The buttons come and go with the player's own.
+        val controls = object : MediaController(context) {
+            override fun show(timeout: Int) {
+                super.show(timeout)
+                if (video === player) showBars(true)
+            }
+
+            override fun hide() {
+                super.hide()
+                if (video === player) showBars(false)
+            }
+        }
+        controls.setAnchorView(middle)
+        // Until it plays a tap does nothing: the way out stays in sight.
+        showBars(true)
         if (media.size > 1) controls.setPrevNextListeners({ step(1) }, { step(-1) })
         player.setMediaController(controls)
         val address = host.api.url(item.address)
