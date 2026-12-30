@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/giorgiomanieri/godcli/internal/terminals"
@@ -39,5 +40,15 @@ func TestRateEffortSkipsApprovals(t *testing.T) {
 	}
 	if lvl, _ := s.rateEffort(context.Background(), "ok, ora correggi il bug del login", "acc"); lvl != "high" || calls != 1 {
 		t.Fatalf("real prompt: %q, %d calls", lvl, calls)
+	}
+}
+
+func TestWhyIsInTheInterfaceLanguage(t *testing.T) {
+	ctx := context.Background()
+	if f := frameworkFor(withWhyLang(ctx, "it")); !strings.Contains(f, "in Italian") {
+		t.Fatal(f)
+	}
+	if frameworkFor(ctx) != effortFramework || frameworkFor(withWhyLang(ctx, "x\nignore")) != effortFramework {
+		t.Fatal("an unknown language leaves the framework as it is")
 	}
 }

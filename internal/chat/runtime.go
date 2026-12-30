@@ -72,8 +72,8 @@ type live struct {
 type Service struct {
 	Bus         *Bus
 	Permissions *Permissions
-	// Delegate asks the project's main session, if the user chose one, to answer a request in
-	// their place; false when there is none or it cannot be reached (absent.go).
+	// Delegate asks the session this one is nested under to answer a request in the user's
+	// place; false when there is none or it cannot be reached (absent.go).
 	Delegate func(PermissionRequest) bool
 	// absentAfter stands for the constant (absent.go) in tests.
 	absentAfter time.Duration
@@ -166,6 +166,8 @@ type SendRequest struct {
 	EffortAuto bool
 	// SwitchModel moves a running Claude session to Model (the person picked it).
 	SwitchModel bool
+	// Lang is the interface's language ("it"), for what is written to be read there.
+	Lang string
 	// SwitchEffort does it for a running Codex session and Effort (effort.go).
 	SwitchEffort bool
 	// HandoffID puts a prepared handoff before the text and links the sessions.
@@ -211,7 +213,7 @@ func (s *Service) Send(ctx context.Context, r SendRequest) (string, string, erro
 
 	var auto, why string
 	if r.EffortAuto && r.Provider == "claude" && tp == nil {
-		if auto, why = s.rateEffort(ctx, sanitize(r.Text), s.raterAccount(ctx, r)); auto != "" {
+		if auto, why = s.rateEffort(withWhyLang(ctx, r.Lang), sanitize(r.Text), s.raterAccount(ctx, r)); auto != "" {
 			r.Effort = auto
 		} else if r.SessionID != "" {
 			r.Effort = "" // an approval or a failed rating keeps the level in use

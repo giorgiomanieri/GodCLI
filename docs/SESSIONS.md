@@ -52,11 +52,9 @@ custom title when there is one):
 ## Requests nobody answers
 
 A permission or a question of a session waits 5 minutes (`internal/chat/absent.go`). Then a permission goes
-to the project's main session, if the user chose one (a session's menu, only on this computer:
-`POST /api/main-session/set` `{provider, sessionId, on}`, `GET /api/main-session`). It gets the whole command
-in a message and decides with the tool `answer_permission` within 5 more minutes; the server checks that it
-is the main session, that the request is of another session of its project, and that the user had left it
-unanswered. Each decision is in `godcli.log`. With no main session, or no answer, the permission is refused, and the session is told to do the rest and report what it left out; a question
+to the session this one is nested under. It gets the whole command in a message and decides with the tool
+`answer_permission` within 5 more minutes; the server checks that the asking session is nested under it and
+that the user had left the request unanswered. Each decision is in `godcli.log`. For a session not nested, or with no answer, the permission is refused, and the session is told to do the rest and report what it left out; a question
 is postponed and its answer arrives later as a message. A plan to approve always waits. The switch is in
 Settings, Claude, Permissions: `GET/PUT /api/agents/unattended` `{enabled}`.
 

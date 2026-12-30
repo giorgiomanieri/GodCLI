@@ -52,13 +52,14 @@ func (c *chatRoutes) send(w http.ResponseWriter, r *http.Request) {
 		CodeMode     *bool    `json:"codeMode"`
 		SwitchModel  bool     `json:"switchModel"`
 		SwitchEffort bool     `json:"switchEffort"`
+		Lang         string   `json:"lang"`
 	}
 	if !readJSON(w, r, &body, 2<<20) {
 		return
 	}
 	id, term, err := c.svc.Send(r.Context(), chat.SendRequest{Provider: body.Provider, SessionID: body.SessionID, Cwd: body.Cwd,
 		Text: body.Text, Images: body.Images, Model: body.Model, Effort: body.Effort, EffortAuto: body.EffortAuto, HandoffID: body.HandoffID, CodeMode: body.CodeMode,
-		SwitchModel: body.SwitchModel, SwitchEffort: body.SwitchEffort})
+		SwitchModel: body.SwitchModel, SwitchEffort: body.SwitchEffort, Lang: body.Lang})
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return

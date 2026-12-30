@@ -8,8 +8,8 @@ import (
 )
 
 // Nobody may be at the computer when a session asks something. After absentAfter it goes on by
-// itself: a question is postponed (later.go); a permission goes to the project's main session, if
-// the user chose one, which has as long to decide; with none, or without its answer, it is
+// itself: a question is postponed (later.go); a permission goes to the session this one is
+// nested under, which has as long to decide; with none, or without its answer, it is
 // refused, never granted, and the session is told to do the rest and report what it left out. A plan still waits: going on
 // without its approval would be what the person asked to prevent.
 

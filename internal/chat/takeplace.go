@@ -31,11 +31,6 @@ func (s *Service) takePlace(old, now key) {
 		SELECT ?, ?, pinned_at FROM session_prefs WHERE provider = ? AND session_id = ? AND pinned_at IS NOT NULL
 		ON CONFLICT (provider, session_id) DO UPDATE SET pinned_at = COALESCE(session_prefs.pinned_at, excluded.pinned_at)`,
 		now.provider, now.session, old.provider, old.session)
-	exec(`INSERT OR IGNORE INTO more_nested_sessions (provider, session_id, parent_provider, parent_session_id, depth, created_at)
-		SELECT ?, ?, parent_provider, parent_session_id, depth, created_at FROM more_nested_sessions WHERE provider = ? AND session_id = ?`,
-		now.provider, now.session, old.provider, old.session)
-	exec(`UPDATE more_nested_sessions SET parent_provider = ?, parent_session_id = ? WHERE parent_provider = ? AND parent_session_id = ?`,
-		now.provider, now.session, old.provider, old.session)
 	changed := func() {
 		s.Bus.Broadcast(Event{"type": "session_replaced", "provider": now.provider, "sessionId": now.session,
 			"previousProvider": old.provider, "previousSessionId": old.session})

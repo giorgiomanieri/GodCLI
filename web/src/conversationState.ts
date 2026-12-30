@@ -4,7 +4,7 @@ import { isSpoken, KEEP_LAST } from '@/chatWindow';
 import { api, ApiError } from '@/api';
 import { unwatch, useEvent, useReconnect, watch } from '@/events';
 import { errorText } from '@/format';
-import { t } from '@/i18n';
+import { lang, t } from '@/i18n';
 import { sessionCreated } from '@/store';
 import { attentionFor, attentionForNew, clearAttention, clearAttentionForNew, rememberTerminal } from '@/terminals';
 import { providerLabel, type ActivityState, type Asset, type CacheInfo, type ContextInfo, type Message, type Page, type PermissionAnswer, type PermissionRequest, type SendResult, type Session, type AnsweredQuestion } from '@/types';
@@ -376,6 +376,7 @@ export function useConversation(session: () => Session, active: () => boolean, t
           model: extras.model || undefined,
           effort: extras.effort || undefined,
           effortAuto: extras.effortAuto || undefined,
+          lang: lang(),
           handoffId: extras.handoffId || undefined,
           switchModel: extras.switchModel || undefined,
           switchEffort: extras.switchEffort || undefined,

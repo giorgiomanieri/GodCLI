@@ -114,7 +114,7 @@ type mcpRoutes struct {
 	queue func(ctx context.Context, provider, sessionID, text string, wait queueWait) error
 	// cloud runs commands in the project's cloud session (nil: not available).
 	cloud *cloudrun.Service
-	// permissions are the open requests, for the main session (main_session.go).
+	// permissions are the open requests, for the session above (parent_permission.go).
 	permissions permissionBook
 }
 
@@ -154,7 +154,7 @@ func registerSessionsMCP(mux *http.ServeMux, a *authRoutes, d Deps) {
 	}
 	m.cloud = registerCloudRuns(mux, a, d, m)
 	m.permissions = d.Chat.Permissions
-	registerMainSession(mux, a, d, m)
+	d.Chat.Delegate = func(req chat.PermissionRequest) bool { return m.delegate(context.Background(), req) }
 	m.register(mux)
 }
 

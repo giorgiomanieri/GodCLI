@@ -28,6 +28,24 @@ Ask these four questions in this order and stop at the first yes:
 A task being long does not make it high. A prompt that has Claude change code, files or data, or run a job of many steps, is never low.
 Reply with JSON only: {"level": "low|medium|high|xhigh|max", "why": "under 12 words"}`
 
+// whyLanguages are the interface's languages: the why is shown in the one the person uses.
+var whyLanguages = map[string]string{"it": "Italian", "en": "English", "fr": "French", "es": "Spanish", "de": "German"}
+
+type whyLangKey struct{}
+
+// frameworkFor is the framework, asking for the why in the language ctx carries (withWhyLang).
+func frameworkFor(ctx context.Context) string {
+	code, _ := ctx.Value(whyLangKey{}).(string)
+	if name := whyLanguages[code]; name != "" {
+		return effortFramework + "\nWrite the value of \"why\" in " + name + ", whatever the language of the prompt. Keep the level in English."
+	}
+	return effortFramework
+}
+
+func withWhyLang(ctx context.Context, code string) context.Context {
+	return context.WithValue(ctx, whyLangKey{}, code)
+}
+
 // ackRE matches a reply that only approves or goes on: it keeps the level in use.
 var ackRE = regexp.MustCompile(`(?i)^\s*(ok(ay)?|s[iì]|yes|vai|go|procedi|continua|prosegui|fallo|fai pure|va bene|perfetto|grazie|thanks|esatto|giusto|d'accordo|certo|confermo|\d)\s*[.!]*\s*$`)
 
@@ -86,7 +104,7 @@ func haikuEffort(ctx context.Context, prompt, account string) (string, string) {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path, "-p", "--model", "haiku", "--no-session-persistence",
-		"--system-prompt", effortFramework, "--tools", "", "--strict-mcp-config", "--disable-slash-commands",
+		"--system-prompt", frameworkFor(ctx), "--tools", "", "--strict-mcp-config", "--disable-slash-commands",
 		"--setting-sources", "project")
 	hideWindow(cmd)
 	cmd.Dir = os.TempDir()

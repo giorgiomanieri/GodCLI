@@ -14,7 +14,6 @@ import { createRowMenu, InlineEdit, RowMenuList, type MenuEntry } from '@/RowMen
 import { sessionOfHit, useSearch } from '@/search';
 import { archiveProject, archiveSession, copyProjectPath, copySessionId, pinProject, pinSession, renameProject, renameSession, showNotice } from '@/sessionActions';
 import { errorText } from '@/format';
-import { isMainSession, setMainSession, useMainSessions } from '@/mainSession';
 import { isShared, loadShare, outsideCloud, setProjectShared } from '@/share';
 import { Snippet } from '@/Snippet';
 import { expandProject, goHome, isExpanded, openPalette, selectSession, session, setView, startChoosing, toggleSidebar } from '@/store';
@@ -121,16 +120,6 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
     return !!cur && cur.id === s().id && cur.provider === s().provider;
   };
   const claude = () => s().provider === 'claude';
-  const isMain = () => isMainSession(s().provider, s().id);
-  const toggleMain = async () => {
-    const on = !isMain();
-    try {
-      await setMainSession(s().provider, s().id, on);
-      showNotice(on ? t('main.done', { name: name() }) : t('main.undone'));
-    } catch (e) {
-      showNotice(t('sessions.failed', { message: errorText(e) }), 'error');
-    }
-  };
   // A row among several chosen: its menu acts on the whole selection.
   const entries = (): MenuEntry[] => (isSelected(s()) && selectionCount() > 1 ? selectionEntries() : rowEntries());
   const rowEntries = (): MenuEntry[] => [
@@ -139,7 +128,6 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
     { icon: 'file', label: t('ctx.menu'), run: () => openContext(s().cwd, s().customTitle || s().title) },
     { icon: 'pin', label: s().pinned ? t('tabs.unpin') : t('tabs.pin'), run: () => void pinSession(s(), !s().pinned) },
     { icon: 'edit', label: t('rowIcon.menu'), run: () => pickRowIcon(sessionIconKey(s().provider, s().id), name()) },
-    { icon: 'shield', label: isMain() ? t('main.unset') : t('main.set'), run: () => void toggleMain() },
     // As in CodeCLI, for Claude only: the session opens on its terminal.
     ...(claude()
       ? ([
@@ -260,11 +248,6 @@ function SessionRow(props: { row: TreeRow; project: string; candidates: () => Se
               </Show>
             </span>
             <span class="ts-title">{name()}</span>
-            <Show when={isMain()}>
-              <span class="ts-subagent" role="img" aria-label={t('main.badge')} title={t('main.badge')}>
-                <Icon name="shield" size={13} />
-              </span>
-            </Show>
             <Show when={hasSubagentAtWork(key())}>
               <span class="ts-subagent" role="img" aria-label={t('sidebar.subagentAtWork')} title={t('sidebar.subagentAtWork')}>
                 <Icon name="bot" size={13} />
@@ -685,7 +668,6 @@ export function Sidebar() {
   const nothing = () => !rows().length && !search.results().length && !search.loading() && !search.indexing();
   const running = () => runningSessions().length;
   const filtered = () => !query().trim() && sidebarFilter() !== 'all';
-  useMainSessions();
   const sortMenu = createRowMenu();
   const sortEntries = (): MenuEntry[] => [
     { icon: 'clock', label: t('sidebar.sort.date'), checked: projectSort() === 'date', run: () => setProjectSort('date') },

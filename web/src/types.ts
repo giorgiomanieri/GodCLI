@@ -102,7 +102,7 @@ export type PermissionRequest = {
   createdAt: string;
   /** The session went on without the answer: it will reach it as a message. */
   later?: boolean;
-  /** Unanswered for 5 minutes: the project's main session was asked too. */
+  /** Unanswered for 5 minutes: the session this one is nested under was asked too. */
   delegated?: boolean;
 };
 

@@ -22,7 +22,7 @@ type PermissionRequest struct {
 	CreatedAt   time.Time       `json:"createdAt"`
 	// Later: the session went on without the answer, which will reach it as a message (later.go).
 	Later bool `json:"later,omitempty"`
-	// Delegated: the user did not answer, and the project's main session was asked to (absent.go).
+	// Delegated: the user did not answer, and the session above was asked to (absent.go).
 	Delegated bool `json:"delegated,omitempty"`
 }
 
@@ -105,7 +105,7 @@ func (p *Permissions) postpone(provider, session string, d *Decision) int {
 	return n
 }
 
-// delegate marks a request as one the main session may answer; false when it is no longer open.
+// delegate marks a request as one the session above may answer; false when it is no longer open.
 func (p *Permissions) delegate(id string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
