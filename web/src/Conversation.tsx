@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 
-import { agentFor, modelLabel, choiceText, autoEffort, validChoice, sessionEffort } from '@/agents';
+import { agentFor, modelLabel, choiceText, autoEffort, validChoice, sessionEffort, setSessionEffort } from '@/agents';
 import { api } from '@/api';
 import { BackgroundButton, BackgroundStrip, FindBar, QuoteButton } from '@/ChatToolsUI';
 import { backgroundTasks, canBackground, chatToolRequest, exportTranscript, findQuoteSource, flash, quoteAtPoint, quoteBlock, quoteInto, sendToBackground } from '@/chatTools';
@@ -187,16 +187,19 @@ export function Conversation(props: {
     const model = runningModel();
     const launch = tab()?.launch;
     if (!model) return undefined;
-    // The effort belongs to the model it was chosen for.
-    return launch?.model === model ? choiceText(props.session.provider, launch) : modelLabel(props.session.provider, model);
+    // The effort belongs to the model it was chosen for, unless one was picked in this session.
+    const effort = pickedEffort() || (launch?.model === model ? launch.effort : '');
+    return effort ? choiceText(props.session.provider, { model, effort }) : modelLabel(props.session.provider, model);
   };
+  /** The level picked in this session ("" with none, or with Auto). */
+  const pickedEffort = () => sessionEffort(props.session.id).replace(/^auto$/, '');
   /** A conversation whose CLI is stopped keeps its own model, not the one last picked elsewhere. */
   const ownModel = () => !running() && !!props.session.id && (claude() || props.session.provider === 'codex') && !!runningModel();
   /** A model with its effort, the wanted one when it has it; an unlisted model goes as it is. */
   const sessionChoice = (model: string, effort: string): ModelChoice => {
     const p = props.session.provider;
     const launch = tab()?.launch;
-    const wanted = launch?.model === model && launch.effort ? launch.effort : effort;
+    const wanted = pickedEffort() || (launch?.model === model && launch.effort ? launch.effort : effort);
     return agentFor(p)?.models.some((m) => m.id === model) ? validChoice(p, { model, effort: wanted }) : { model, effort: wanted };
   };
   /** Whether a running Claude session can be restarted with another model now. */
@@ -226,18 +229,19 @@ export function Conversation(props: {
 
   const send = async (text: string, images: Asset[], choice: ModelChoice | undefined) => {
     const handoff = tab()?.handoff;
-    // A running Claude session takes the effort last picked for it: the server types /effort when it changed.
+    // A running session takes the effort last picked for it: the server types /effort in Claude, and
+    // restarts an idle Codex on the same conversation, when it changed.
     const pick = tab()?.pick;
     // A picked model goes with the next message, which restarts the session with it.
     const swap = running() && pick && pick.after === undefined && canSwitchModel() ? pick.model : undefined;
     const own = ownModel() ? runningModel() : undefined;
-    const picked = sessionEffort(props.session.id).replace(/^auto$/, '');
-    if (own) choice = sessionChoice(own, picked || (choice?.effort ?? ''));
+    const picked = pickedEffort();
+    if (own) choice = sessionChoice(own, choice?.effort ?? '');
     const next = swap ? sessionChoice(swap, tab()?.launch?.effort ?? '') : undefined;
     const after = lastAnswer(c.messages())?.id ?? '';
-    const effort = next?.effort || (choice?.effort ?? (running() && claude() ? tab()?.launch?.effort || picked || undefined : undefined));
+    const effort = next?.effort || (choice?.effort ?? (!running() ? undefined : claude() ? tab()?.launch?.effort || picked || undefined : props.session.provider === 'codex' ? picked || undefined : undefined));
     const effortAuto = autoEffort(props.session.provider, props.session.id);
-    const ok = await c.send(text, images, { model: swap ?? choice?.model, effort, effortAuto, handoffId: handoff?.id, switchModel: !!swap });
+    const ok = await c.send(text, images, { model: swap ?? choice?.model, effort, effortAuto, handoffId: handoff?.id, switchModel: !!swap, switchEffort: !!picked && effort === picked });
     if (ok) updateTab(props.tabKey, { handoff: undefined, ...(choice ? { launch: choice } : {}), ...(next ? { launch: next, pick: { model: next.model, after } } : {}) });
     return ok;
   };
@@ -527,15 +531,18 @@ export function Conversation(props: {
             exists={!!props.session.id}
             running={running()}
             fixedModel={fixedModel()}
-            runningEffort={props.session.provider === 'claude' ? tab()?.launch?.effort : undefined}
+            runningEffort={claude() ? tab()?.launch?.effort : pickedEffort() || tab()?.launch?.effort}
             runningModel={runningModel()}
             // A busy Claude session takes the pick too: it goes with the first message once idle.
             onRunningModel={(running() ? claude() : ownModel()) ? pickModel : undefined}
             modelLater={running() && !canSwitchModel()}
             ownModel={ownModel()}
             onRunningEffort={
-              props.session.provider === 'claude'
-                ? (effort) => updateTab(props.tabKey, { launch: { model: runningModel() || '', effort } })
+              claude() || props.session.provider === 'codex'
+                ? (effort) => {
+                    if (props.session.id) setSessionEffort(props.session.id, effort);
+                    updateTab(props.tabKey, { launch: { model: runningModel() || '', effort } });
+                  }
                 : undefined
             }
             canClear={canClear(props.tabKey)}

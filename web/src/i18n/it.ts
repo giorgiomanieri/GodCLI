@@ -175,6 +175,8 @@ const base = {
   'effort.high': 'Alto',
   'effort.xhigh': 'Molto alto',
   'effort.max': 'Massimo',
+  'effort.ultra': 'Ultra',
+  'effort.persistent': 'Persistente',
   'composer.label': 'Messaggio per {agent}',
   'composer.placeholder': 'Scrivi a {agent}… (Invio per inviare)',
   'composer.drop': 'Rilascia le immagini per allegarle',

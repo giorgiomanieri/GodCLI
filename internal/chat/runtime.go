@@ -166,6 +166,8 @@ type SendRequest struct {
 	EffortAuto bool
 	// SwitchModel moves a running Claude session to Model (the person picked it).
 	SwitchModel bool
+	// SwitchEffort does it for a running Codex session and Effort (effort.go).
+	SwitchEffort bool
 	// HandoffID puts a prepared handoff before the text and links the sessions.
 	HandoffID string
 	// Name is the display name of a session it starts (claude --name).
@@ -254,9 +256,10 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 		// Another model picked for an idle Claude session: its CLI ends and the start
 		// below resumes the conversation with --model. Typing /model would open a
 		// confirmation in the terminal and save the model as the default of new sessions.
-		if switchesModel(provider, l, r) {
+		// Another effort for an idle Codex session does the same.
+		if switchesModel(provider, l, r) || restartsForEffort(provider, l, r) {
 			if !s.endLocked(k, l) {
-				return "", "", errors.New("the session did not close: the model was not changed")
+				return "", "", errors.New("the session did not close: the model and effort were not changed")
 			}
 			s.mu.Lock()
 			l = nil

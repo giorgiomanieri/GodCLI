@@ -593,8 +593,8 @@ export function Composer(props: {
 
 /**
  * The reasoning effort, beside the model: for a new CLI it is the chosen
- * model's effort; in a running Claude session it changes from the next prompt
- * on (the server types /effort). Hidden where there is nothing to choose.
+ * model's effort; in a running Claude or Codex session it changes from the next
+ * prompt on (the server types /effort, or resumes Codex with it). Hidden where there is nothing to choose.
  */
 function EffortSelect(props: {
   provider: Provider;
@@ -609,7 +609,8 @@ function EffortSelect(props: {
   const model = () => {
     const agent = agentFor(props.provider);
     const models = agent?.models ?? [];
-    const id = live() ? props.runningModel : modelChoice(props.provider).model;
+    // A conversation offers the levels of its own model, also with its CLI stopped.
+    const id = (props.sessionId && props.runningModel) || modelChoice(props.provider).model;
     // With the default model, its levels are those of the model the agent names as default.
     return (
       models.find((m) => m.id === id) ??
@@ -620,8 +621,13 @@ function EffortSelect(props: {
   };
   const efforts = () => (props.running && !live() ? [] : (model()?.efforts ?? []));
   const canAuto = () => props.provider === 'claude' && (!props.running || live());
+  /** What the next start uses when nothing was picked in the session. */
+  const started = () => {
+    const wanted = props.runningEffort || modelChoice(props.provider).effort;
+    return !wanted || efforts().includes(wanted) ? wanted : (model()?.defaultEffort ?? '');
+  };
   const own = () => sessionEffort(props.sessionId).replace(/^auto$/, '');
-  const value = () => (canAuto() && autoEffort(props.provider, props.sessionId) ? 'auto' : live() ? props.runningEffort || own() : own() || modelChoice(props.provider).effort);
+  const value = () => (canAuto() && autoEffort(props.provider, props.sessionId) ? 'auto' : live() ? props.runningEffort || own() : own() || started());
   // A session that has just got its id keeps what was chosen to start it.
   createEffect(
     on(

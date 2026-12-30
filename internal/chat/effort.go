@@ -23,6 +23,14 @@ func effortSwitch(provider string, l *live, effort string) string {
 	return "/effort " + effort
 }
 
+// restartsForEffort: the message asks a running Codex session for another effort, which Codex only
+// takes at its start, and the session can be closed for it now. A busy one keeps its effort: the
+// next message to it once idle asks again. s.mu held.
+func restartsForEffort(provider string, l *live, r SendRequest) bool {
+	return provider == "codex" && l != nil && r.SwitchEffort && r.Effort != "" && r.Effort != l.effort &&
+		l.ready && !l.asking && len(l.queue) == 0 && l.state != "working" && l.state != "waiting"
+}
+
 // claudeSettingsPath is the settings.json of the Claude account a session runs with.
 func claudeSettingsPath(accountDir string) string {
 	if accountDir != "" {

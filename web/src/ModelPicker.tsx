@@ -22,7 +22,7 @@ export function ModelPicker(props: {
   /** The conversation exists: another agent means a switch, else it just changes the new conversation's agent. */
   exists: boolean;
   onOtherAgent: (to: Provider, choice: ModelChoice) => void;
-  /** A running Claude session: its effort, which a pick changes from the next prompt on (/effort). */
+  /** A running Claude or Codex session: its effort, which a pick changes from the next prompt on (/effort). */
   runningEffort?: string;
   runningModel?: string;
   onRunningEffort?: (effort: string) => void;
