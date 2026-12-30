@@ -149,7 +149,7 @@ class ChatActivity : LookActivity(), ChatController.Host, SidebarController.Host
         pairing = saved
         removeWebData()
         setContentView(R.layout.activity_chat)
-        keepClearOfSystem(findViewById(R.id.root))
+        keepClearOfSystem(findViewById(R.id.root)) { edges -> viewerFills().also { if (it) viewer.keepClear(edges) } }
         colorBars(window, findViewById(R.id.root), getColor(R.color.background))
         build()
         attachments.restore(savedInstanceState?.getString(PHOTO_STATE))
@@ -652,10 +652,16 @@ class ChatActivity : LookActivity(), ChatController.Host, SidebarController.Host
         paintBars()
     }
 
-    /** The system bars take the colour of the screen on top. */
+    override fun onViewerBars() = paintBars()
+
+    private fun viewerFills() = isBuilt && viewer.isShown && !editor.isShown
+
+    /** The system bars take the colour of the screen on top; a picture has the whole screen. */
     private fun paintBars() {
         val isDark = viewer.isShown || editor.isShown
-        colorBars(window, findViewById(R.id.root), getColor(if (isDark) R.color.black else R.color.background))
+        val root = findViewById<View>(R.id.root)
+        colorBars(window, root, getColor(if (isDark) R.color.black else R.color.background))
+        fillScreen(window, root, viewerFills(), viewerFills() && !viewer.hasBars)
     }
 
     private fun closeScreens() {
