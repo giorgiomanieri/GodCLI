@@ -294,6 +294,14 @@ function MessageView(props: { message: Message; ctx: ListContext; files?: string
           <div>{m().content}</div>
         </details>
       </Match>
+      <Match when={m().kind === 'task_notification' && (m() as Message & { status?: string }).status === 'permission'}>
+        <details class="msg agent-note">
+          <summary>
+            <b>{t('cv.permission')}</b> <span>{m().summary}</span>
+          </summary>
+          <div>{m().content}</div>
+        </details>
+      </Match>
       <Match when={m().kind === 'task_notification' && (m() as Message & { status?: string }).status === 'cloud'}>
         <CloudNote text={m().content ?? ''} />
       </Match>
