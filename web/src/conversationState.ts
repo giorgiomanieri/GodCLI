@@ -145,6 +145,12 @@ export function useConversation(session: () => Session, active: () => boolean, t
     }
   };
 
+  /** A request read again keeps the object shown: a new one would draw its card again and lose what is filled in. */
+  const keepShown = (list: PermissionRequest[], p: PermissionRequest) => {
+    const shown = list.find((x) => x.id === p.id);
+    return shown ? Object.assign(shown, { later: p.later, delegated: p.delegated }) : p;
+  };
+
   /** Goes up with every live permission event: an answer read before one of them is old. */
   let permissionEvents = 0;
   /**
@@ -157,7 +163,7 @@ export function useConversation(session: () => Session, active: () => boolean, t
       const open = await api<PermissionRequest[]>('/chat/permissions?provider=' + provider() + '&sessionId=' + encodeURIComponent(sessionId));
       if (id() !== sessionId) return;
       if (before === permissionEvents) {
-        setPermissions(open ?? []);
+        setPermissions((list) => (open ?? []).map((p) => keepShown(list, p)));
         return;
       }
     }
@@ -251,7 +257,7 @@ export function useConversation(session: () => Session, active: () => boolean, t
     setPermissions((list) => {
       // What holds the session comes before the questions it no longer waits on.
       const rest = list.filter((p) => p.id !== e.request.id);
-      return [...rest.filter((p) => !p.later), e.request, ...rest.filter((p) => p.later)];
+      return [...rest.filter((p) => !p.later), keepShown(list, e.request), ...rest.filter((p) => p.later)];
     });
   });
   useEvent('permission_later', (e) => {
