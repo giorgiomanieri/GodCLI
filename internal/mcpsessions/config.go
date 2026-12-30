@@ -60,7 +60,7 @@ func CodexConfig(exe string) []string {
 	env := tomlArray([]string{hookcli.EnvURL, hookcli.EnvToken, hookcli.EnvTerminalID})
 	out := []string{
 		p + "command=" + tomlString(exe),
-		p + "args=" + tomlArray([]string{Subcommand}),
+		p + "args=" + tomlArray([]string{Subcommand, audioArg}),
 		p + "env_vars=" + env,
 		// open_session may wait up to a minute for the other session to start.
 		p + "tool_timeout_sec=90",
@@ -68,8 +68,8 @@ func CodexConfig(exe string) []string {
 	// A permission mode of GodCLI's runs Codex with approval_policy=never, which refuses a
 	// tool that would ask: these, to reach another session or
 	// the cloud machine the user turned on, or to answer for a nested session (the server
-	// checks it is), are approved beforehand.
-	for _, tool := range []string{"list_sessions", "open_session", "create_nested_session", "cloud_run", "cloud_runs", "answer_permission"} {
+	// checks it is), or to listen, are approved beforehand.
+	for _, tool := range []string{"list_sessions", "open_session", "create_nested_session", "cloud_run", "cloud_runs", "answer_permission", "listen_audio_file", "listen_pc_audio"} {
 		out = append(out, p+"tools."+tool+".approval_mode="+tomlString("approve"))
 	}
 	if browserOn.Load() {

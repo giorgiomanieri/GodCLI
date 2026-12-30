@@ -45,7 +45,7 @@ func TestCodexConfig(t *testing.T) {
 	got := CodexConfig("C:\\Go \"x\"\\godcli.exe")
 	want := []string{
 		"mcp_servers.godcli_sessions.command=\"C:\\\\Go \\\"x\\\"\\\\godcli.exe\"",
-		"mcp_servers.godcli_sessions.args=[\"mcp-sessions\"]",
+		"mcp_servers.godcli_sessions.args=[\"mcp-sessions\", \"audio\"]",
 		"mcp_servers.godcli_sessions.env_vars=[\"GODCLI_HOOK_URL\", \"GODCLI_HOOK_TOKEN\", \"GODCLI_TERMINAL_ID\"]",
 		"mcp_servers.godcli_sessions.tool_timeout_sec=90",
 		"mcp_servers.godcli_sessions.tools.list_sessions.approval_mode=\"approve\"",
@@ -54,6 +54,8 @@ func TestCodexConfig(t *testing.T) {
 		"mcp_servers.godcli_sessions.tools.cloud_run.approval_mode=\"approve\"",
 		"mcp_servers.godcli_sessions.tools.cloud_runs.approval_mode=\"approve\"",
 		"mcp_servers.godcli_sessions.tools.answer_permission.approval_mode=\"approve\"",
+		"mcp_servers.godcli_sessions.tools.listen_audio_file.approval_mode=\"approve\"",
+		"mcp_servers.godcli_sessions.tools.listen_pc_audio.approval_mode=\"approve\"",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))

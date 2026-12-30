@@ -141,6 +141,14 @@ Tools:
   - `depth` is the parent's depth + 1, where a top-level session has depth 0. It is at most
     2 (409 `NESTING_TOO_DEEP`), with at most 20 children per parent (409 `TOO_MANY_NESTED`).
   - The child is recorded in `more_nested_sessions`.
+- Only for Codex, which hands audio to its model (gpt-6.3-astra takes it; for the others Codex says the audio was
+  left out). They run in the MCP process itself (`godcli mcp-sessions audio`), not in the server, and return an
+  MCP `audio` block (MP3, 4 MB at most) and a line of text:
+  - `listen_audio_file { path, start?, seconds? }`: a local audio or video file, at most 5 minutes a call. It
+    uses ffmpeg; without it, only an MP3 or WAV of up to 4 MB. No network paths and no playlists.
+  - `listen_pc_audio { seconds? }`: records the default output (WASAPI loopback, Windows only; 15 s, 60 at most),
+    every program together and never the microphone. Nothing is written to disk by GodCLI; Codex keeps the audio
+    in its own transcript.
 - `rename_project { path, name }`, `archive_project { path, archived? = true }` and
   `add_project { path }` → `{ "project": Project }`; 404 `PROJECT_NOT_FOUND`.
 - `archive_sessions { sessions: [{provider, sessionId}] (1–50), archived? = true }` →
