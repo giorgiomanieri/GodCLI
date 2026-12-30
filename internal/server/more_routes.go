@@ -47,7 +47,7 @@ func registerMore(mux *http.ServeMux, a *authRoutes, d Deps) {
 		if strings.EqualFold(filepath.Dir(filepath.Clean(cwd)), creator) {
 			return ""
 		}
-		return withCodexSessions(coda.CodexRules(cwd, sessionID, name))
+		return withCodexSessions(coda.CodexRules(cwd, sessionID, name)) + codexAudioRules
 	})
 	if exe, err := os.Executable(); err == nil {
 		if path, err := mcpsessions.WriteClaudeConfig(d.DataDir, exe); err == nil {
@@ -76,3 +76,9 @@ func startProviders(d Deps) {
 		go oc.Run(d.Ctx, 20*time.Second)
 	}
 }
+
+// codexAudioRules tell Codex it can listen: it loads MCP tools only when it looks for them, and
+// without this it tries the shell first.
+const codexAudioRules = "\n\n# Audio\nTo hear an audio or video file, attachments included, or what this computer is playing (a program you run, for example), " +
+	"use the tools listen_audio_file and listen_pc_audio of the MCP server godcli_sessions at once: do not read the bytes or look for libraries. " +
+	"If your model takes no audio, say so instead of guessing."
