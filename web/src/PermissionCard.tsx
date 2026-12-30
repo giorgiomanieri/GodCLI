@@ -195,11 +195,21 @@ function QuestionBlock(props: {
   );
 }
 
+/** What is picked and typed in a question not sent yet, by request: its card can go and come back (another request first, another tab). */
+const drafts = new Map<string, ReturnType<typeof newDraft>>();
+const newDraft = () => ({ chosen: createSignal<Record<number, string[]>>({}), others: createSignal<Record<number, string | undefined>>({}) });
+function draftOf(id: string) {
+  const draft = drafts.get(id) ?? newDraft();
+  drafts.set(id, draft);
+  return draft;
+}
+
 function QuestionPermission(props: { request: PermissionRequest; busy: boolean; respond: Respond }) {
   const questions = () => parseQuestions(props.request.input);
   const images = createMemo(() => questions().map((_, i, qs) => selectQuestionImages(qs, i)));
-  const [chosen, setChosen] = createSignal<Record<number, string[]>>({});
-  const [others, setOthers] = createSignal<Record<number, string | undefined>>({});
+  const draft = draftOf(props.request.id);
+  const [chosen, setChosen] = draft.chosen;
+  const [others, setOthers] = draft.others;
 
   const answerOf = (i: number): string => {
     const q = questions()[i];
@@ -340,7 +350,9 @@ export function PermissionCard(props: { request: PermissionRequest; onRespond: (
     setBusy(true);
     setError('');
     try {
+      const id = props.request.id;
       await props.onRespond(answer);
+      drafts.delete(id);
     } catch (e) {
       setError(e instanceof Error ? e.message : t('perm.notSent'));
     } finally {
