@@ -174,7 +174,7 @@
     "message": "Retirer $1"
   },
   "fileTooBig": {
-    "message": "$1 dépasse 10 Mo."
+    "message": "$1 dépasse 500 Mo."
   },
   "tooManyFiles": {
     "message": "Au plus $1 fichiers par message."

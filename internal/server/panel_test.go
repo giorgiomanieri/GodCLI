@@ -198,7 +198,41 @@ func TestPanelTakesAttachments(t *testing.T) {
 	if n := put("incollata", []byte("\x89PNG\r\n\x1a\n0000")); !assetName.MatchString(n) {
 		t.Fatal(n)
 	}
-	put("grande.bin", make([]byte, MaxAssetBytes))
+	put("grande.bin", make([]byte, 10<<20))
+
+	// A larger one arrives in parts.
+	part := func(c *panelConn, upload, data string, more bool) (id, name, e string) {
+		b, _ := json.Marshal(map[string]any{"name": "video.mp4", "data": []byte(data), "upload": upload, "more": more})
+		out, e := c.call("attach", string(b))
+		var r struct{ Upload, Name string }
+		json.Unmarshal([]byte(out), &r)
+		return r.Upload, r.Name, e
+	}
+	id, _, e := part(c, "", "uno ", true)
+	if e != "" || id == "" {
+		t.Fatalf("first part: %q %q", id, e)
+	}
+	if _, _, e := part(c, id, "due ", true); e != "" {
+		t.Fatal(e)
+	}
+	_, name, e := part(c, id, "tre", false)
+	if got, _ := os.ReadFile(filepath.Join(p.assets, name)); e != "" || string(got) != "uno due tre" {
+		t.Fatalf("parts: %q %q", got, e)
+	}
+	if _, _, e := part(c, id, "x", false); e != "unknown upload" {
+		t.Fatalf("a finished upload went on: %q", e)
+	}
+	files := func() int { l, _ := os.ReadDir(p.assets); return len(l) }
+	before := files()
+	defer func(n int64) { maxAssetBytes = n }(maxAssetBytes)
+	maxAssetBytes = 1000
+	id, _, _ = part(c, "", strings.Repeat("x", 900), true)
+	if _, _, e := part(c, id, strings.Repeat("x", 900), false); !strings.Contains(e, "larger than") {
+		t.Fatalf("too large: %q", e)
+	}
+	if n := files(); n != before {
+		t.Fatalf("%d files left behind", n-before)
+	}
 	for _, f := range []string{"../godcli.db", "x.png", ""} {
 		b, _ := json.Marshal(f)
 		if _, e := c.call("send", `{"provider":"claude","text":"x","files":[`+string(b)+`]}`); e != "unknown attachment" {

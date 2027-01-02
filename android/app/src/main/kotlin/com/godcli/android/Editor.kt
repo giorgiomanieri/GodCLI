@@ -415,7 +415,7 @@ class Editor(private val host: Viewer.Host) {
             var type = if (isPng) "image/png" else "image/jpeg"
             bitmap.compress(if (isPng) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 92, out)
             // Over the server's limit as PNG: as JPEG it fits.
-            if (out.size() > MAX_UPLOAD_BYTES) {
+            if (out.size() > MAX_IMAGE_BYTES) {
                 out.reset()
                 type = "image/jpeg"
                 bitmap.compress(Bitmap.CompressFormat.JPEG, 88, out)

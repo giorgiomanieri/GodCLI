@@ -37,6 +37,8 @@ func getAsset(a *assetRoutes, name string) *httptest.ResponseRecorder {
 }
 
 func TestAssetUpload(t *testing.T) {
+	defer func(n int64) { maxAssetBytes = n }(maxAssetBytes)
+	maxAssetBytes = 1 << 20
 	png := append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 64)...)
 	cases := []struct {
 		name, file string
@@ -53,7 +55,7 @@ func TestAssetUpload(t *testing.T) {
 		{"unsafe name", `..\..\evil<>.html`, []byte("<html>"), 200, "text/html", `^\d{13}-[0-9a-f]{16}-evil_\.html$`},
 		{"no name left", "???", []byte("x"), 200, "text/plain; charset=utf-8", `^\d{13}-[0-9a-f]{16}-file$`},
 		{"long name keeps extension", strings.Repeat("a", 300) + ".csv", []byte("a,b"), 200, "text/csv", `^\d{13}-[0-9a-f]{16}-a{96}\.csv$`},
-		{"too big", "big.bin", make([]byte, MaxAssetBytes+1), http.StatusRequestEntityTooLarge, "", ""},
+		{"too big", "big.bin", make([]byte, 1<<20+1), http.StatusRequestEntityTooLarge, "", ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

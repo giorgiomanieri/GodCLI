@@ -3,6 +3,7 @@ package agentcfg
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -201,8 +202,9 @@ func (s *Service) DeleteContextFile(ctx context.Context, dir, path string) error
 }
 
 // AttachContextFile copies a file into <dir>/.godcli/context/ and points the folder's CLAUDE.md
-// (an @ import) and AGENTS.md (a line asking to read it) at it.
-func (s *Service) AttachContextFile(ctx context.Context, dir, name string, data []byte) (string, error) {
+// (an @ import) and AGENTS.md (a line asking to read it) at it. A large file is not imported: it
+// would fill every session's context, so both are told to read only the parts they need.
+func (s *Service) AttachContextFile(ctx context.Context, dir, name string, data io.Reader) (string, error) {
 	if _, err := s.FolderContext(ctx, dir); err != nil {
 		return "", err
 	}
@@ -211,13 +213,38 @@ func (s *Service) AttachContextFile(ctx context.Context, dir, name string, data 
 		return "", ErrBadName
 	}
 	path := uniquePath(filepath.Join(dir, filepath.FromSlash(AttachDir), name))
-	if err := writeAtomic(path, data); err != nil {
+	size, err := writeNew(path, data)
+	if err != nil {
 		return "", err
 	}
 	ref := AttachDir + "/" + filepath.Base(path)
-	appendLine(filepath.Join(dir, "CLAUDE.md"), "@"+ref)
-	appendLine(filepath.Join(dir, "AGENTS.md"), "- Read also "+ref)
+	claude, codex := "@"+ref, "- Read also "+ref
+	if size > maxContextText {
+		claude = "- Large file, read only the parts you need: " + ref
+		codex = claude
+	}
+	appendLine(filepath.Join(dir, "CLAUDE.md"), claude)
+	appendLine(filepath.Join(dir, "AGENTS.md"), codex)
 	return path, nil
+}
+
+// writeNew writes a file that is not there yet; nothing stays of one that fails.
+func writeNew(path string, data io.Reader) (int64, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return 0, err
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return 0, err
+	}
+	size, err := io.Copy(f, data)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		os.Remove(path)
+	}
+	return size, err
 }
 
 func appendLine(path, line string) {

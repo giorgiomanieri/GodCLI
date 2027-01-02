@@ -18,7 +18,9 @@ export function fileSize(n: number): string {
 
 export type FileViewApi = { dirty: () => boolean; save: () => Promise<boolean> };
 
-const RAW_LIMIT = 50 * 1024 * 1024;
+/** The largest file the server gives, and the largest PDF opened here (it is held in memory). */
+const RAW_LIMIT = 500 * 1024 * 1024;
+const PDF_LIMIT = 200 * 1024 * 1024;
 const isMarkdown = (p: string) => /\.(md|markdown|mdx)$/i.test(p);
 const isPdf = (p: string) => /\.pdf$/i.test(p);
 /** PDFs and pictures open in the annotator, loaded with pdf.js the first time. */
@@ -213,10 +215,10 @@ export function FileView(props: {
         <Show when={file()?.kind === 'image' && file()} keyed>
           {(f) => <Annotator kind="image" src={wsApi.rawUrl(props.root, props.path, f.mtime)} label={absolutePath(props.root, props.path)} noteKey={noteKey()} tabKey={props.tabKey} />}
         </Show>
-        <Show when={(file()?.kind === 'binary' || file()?.kind === 'large') && isPdf(props.path) && (file()?.size ?? 0) <= RAW_LIMIT && file()} keyed>
+        <Show when={(file()?.kind === 'binary' || file()?.kind === 'large') && isPdf(props.path) && (file()?.size ?? 0) <= PDF_LIMIT && file()} keyed>
           {(f) => <Annotator kind="pdf" src={wsApi.rawUrl(props.root, props.path, f.mtime)} label={absolutePath(props.root, props.path)} noteKey={noteKey()} tabKey={props.tabKey} />}
         </Show>
-        <Show when={(file()?.kind === 'binary' || file()?.kind === 'large') && !(isPdf(props.path) && (file()?.size ?? 0) <= RAW_LIMIT) && file()} keyed>
+        <Show when={(file()?.kind === 'binary' || file()?.kind === 'large') && !(isPdf(props.path) && (file()?.size ?? 0) <= PDF_LIMIT) && file()} keyed>
           {(f) => (
             <div class="ws-placeholder">
               <Icon name="file" size={28} />

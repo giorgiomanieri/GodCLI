@@ -13,6 +13,10 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
 import androidx.fragment.app.FragmentActivity
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import okio.BufferedSink
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -22,8 +26,11 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executor
 
-/** As the server's MaxAssetBytes and MaxAttachments. */
-const val MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+/** As the server's maxAssetBytes and MaxAttachments. */
+const val MAX_UPLOAD_BYTES = 500L * 1024 * 1024
+
+/** An image over this is made smaller: the models take no larger one. */
+const val MAX_IMAGE_BYTES = 10 * 1024 * 1024
 const val MAX_ATTACHMENTS = 10
 
 /** The images the server keeps as images (assets_routes.go). */
@@ -127,6 +134,23 @@ class Attachments(
         null
     } ?: uri.lastPathSegment ?: "file"
 
+    /** The size the other app gives, or -1. */
+    private fun sizeOf(uri: Uri): Long = try {
+        activity.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null }
+    } catch (_: RuntimeException) {
+        null
+    } ?: -1L
+
+    /** A file read while it is sent: a large one never waits in memory. */
+    private fun streamed(uri: Uri, type: String) = object : RequestBody() {
+        override fun contentType() = type.toMediaTypeOrNull()
+
+        override fun writeTo(sink: BufferedSink) {
+            val input = activity.contentResolver.openInputStream(uri) ?: throw IOException("no content")
+            input.use { it.copyTo(sink.outputStream()) }
+        }
+    }
+
     private fun newItem(name: String): Attachment? {
         if (items.size >= MAX_ATTACHMENTS) {
             toast(R.string.too_many)
@@ -145,23 +169,25 @@ class Attachments(
             try {
                 name = nameOf(uri)
                 var type = activity.contentResolver.getType(uri) ?: "application/octet-stream"
-                var bytes = activity.contentResolver.openInputStream(uri)?.use { readUpTo(it, if (type in IMAGE_TYPES) 4 * MAX_UPLOAD_BYTES else MAX_UPLOAD_BYTES) }
+                var bytes = if (type.startsWith("image/")) activity.contentResolver.openInputStream(uri)?.use { readUpTo(it, 4 * MAX_IMAGE_BYTES) } else null
                 // An image over the limit is made smaller on this device, not refused.
-                if (bytes != null && bytes.size > MAX_UPLOAD_BYTES && type in IMAGE_TYPES) {
+                if (bytes != null && bytes.size > MAX_IMAGE_BYTES && type in IMAGE_TYPES) {
                     bytes = shrink(bytes)
                     type = "image/jpeg"
                     name = name.substringBeforeLast('.') + ".jpg"
                 }
-                if (bytes == null) {
+                val size = bytes?.size?.toLong() ?: sizeOf(uri)
+                if (size > MAX_UPLOAD_BYTES) {
                     problem = activity.getString(R.string.too_big, name)
+                } else if (bytes != null) {
+                    upload(item, target, name, type, bytes, decodePicture(bytes, 300))
                 } else {
-                    val preview = when {
-                        type.startsWith("image/") -> decodePicture(bytes, 300)
-                        type.startsWith("video/") -> frame(uri)
-                        else -> null
-                    }
-                    upload(item, target, name, type, bytes, preview)
+                    val preview = if (type.startsWith("video/")) frame(uri) else null
+                    upload(item, target, name, type, size, streamed(uri, type), null, preview)
                 }
+            } catch (e: ApiException) {
+                // Away from home Cloudflare's tunnel refuses a request over 100 MB before GodCLI sees it.
+                problem = activity.getString(if (e.status == 413) R.string.tunnel_limit else R.string.upload_failed, name)
             } catch (_: IOException) {
                 problem = activity.getString(R.string.upload_failed, name)
             } catch (_: SecurityException) {
@@ -187,17 +213,20 @@ class Attachments(
         }
     }
 
-    private fun upload(item: Attachment, target: Api?, name: String, type: String, bytes: ByteArray, preview: Bitmap?) {
+    private fun upload(item: Attachment, target: Api?, name: String, type: String, bytes: ByteArray, preview: Bitmap?) =
+        upload(item, target, name, type, bytes.size.toLong(), bytes.toRequestBody(type.toMediaTypeOrNull()), bytes, preview)
+
+    private fun upload(item: Attachment, target: Api?, name: String, type: String, size: Long, content: RequestBody, bytes: ByteArray?, preview: Bitmap?) {
         activity.runOnUiThread {
             item.name = name
             item.type = type
-            item.size = bytes.size.toLong()
+            item.size = size.coerceAtLeast(0)
             item.preview = preview
             if (type in IMAGE_TYPES) item.bytes = bytes
             changed()
         }
         if (target == null) throw IOException("not paired")
-        val asset = target.upload(name, type, bytes)
+        val asset = target.upload(name, content)
         activity.runOnUiThread {
             item.asset = asset
             changed()
@@ -213,7 +242,7 @@ class Attachments(
         val bitmap = decodePicture(bytes, 4096) ?: return null
         val out = ByteArrayOutputStream()
         bitmap.compress(Bitmap.CompressFormat.JPEG, 85, out)
-        return out.toByteArray().takeIf { it.size <= MAX_UPLOAD_BYTES }
+        return out.toByteArray().takeIf { it.size <= MAX_IMAGE_BYTES }
     }
 
     private fun frame(uri: Uri): Bitmap? {

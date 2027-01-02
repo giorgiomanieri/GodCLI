@@ -174,7 +174,7 @@
     "message": "$1 entfernen"
   },
   "fileTooBig": {
-    "message": "$1 ist größer als 10 MB."
+    "message": "$1 ist größer als 500 MB."
   },
   "tooManyFiles": {
     "message": "Höchstens $1 Dateien pro Nachricht."

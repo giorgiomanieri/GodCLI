@@ -20,10 +20,10 @@ import (
 
 // Limits.
 const (
-	MaxText    = 2 << 20   // text opened in the editor
+	MaxText    = 20 << 20  // text opened in the editor
 	MaxEntries = 5000      // entries listed in one folder
-	MaxRaw     = 50 << 20  // a file served as it is (pictures)
-	MaxUpload  = 200 << 20 // one uploaded file
+	MaxRaw     = 500 << 20 // a file served as it is (pictures)
+	MaxUpload  = 500 << 20 // one uploaded file
 )
 
 // Entry is one file or folder in a listing.

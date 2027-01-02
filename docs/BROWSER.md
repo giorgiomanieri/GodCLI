@@ -98,7 +98,7 @@ The settings (this tab for the agents, sites) are behind the button at its top r
   for `<all_urls>`), and sent only when it changed since the last one given to that session. It is saved as an
   attachment marked as data, not instructions (text cut at 200,000 bytes, selection at 20,000). A page Chrome closes to
   extensions is left out.
-- **Files**: the paperclip, a paste or a drop gives up to 9 files of 10 MB each (images too) with a message. `attach`
+- **Files**: the paperclip, a paste or a drop gives up to 9 files of 500 MB each (images too) with a message. `attach`
   stores each as an attachment like the chat's own, and `send` names them.
 - Permission requests, the agent's questions, plans, and the extension's site requests are answered there too. A
   question of the terminal that was already open when the panel connects does not show.

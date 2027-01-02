@@ -115,7 +115,8 @@
     <string name="photos_videos">Photos and videos</string>
     <string name="file">File</string>
     <string name="remove">Remove</string>
-    <string name="too_big">%1$s is larger than 10 MB.</string>
+    <string name="too_big">%1$s is larger than 500 MB.</string>
+    <string name="tunnel_limit">%1$s: away from home a file can be at most 100 MB.</string>
     <string name="too_many">At most 10 attachments per message.</string>
     <string name="upload_failed">%1$s was not uploaded.</string>
     <string name="share_failed">A photo could not be read.</string>

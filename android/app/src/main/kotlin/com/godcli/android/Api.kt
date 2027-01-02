@@ -90,12 +90,10 @@ class Api(val origin: String, private val key: String, cacheFolder: File? = null
         postObject("/api/chat/questions/${encode(id)}", body)
     }
 
-    fun upload(name: String, mediaType: String, content: RequestBody): Asset {
+    fun upload(name: String, content: RequestBody): Asset {
         val body = MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("file", name, content).build()
         return Json.asset(JSONObject(execute(Request.Builder().url(url("/api/assets")).post(body).build())))
     }
-
-    fun upload(name: String, mediaType: String, bytes: ByteArray): Asset = upload(name, mediaType, bytes.toRequestBody(mediaType.toMediaTypeOrNull()))
 
     fun stat(paths: List<String>): List<FileEntry> = Json.entries(postObject("/api/fs/stat", JSONObject().put("paths", JSONArray(paths))))
 
