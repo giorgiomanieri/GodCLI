@@ -59,6 +59,12 @@
   "once": {
     "message": "Solo ora"
   },
+  "share": {
+    "message": "Condividi le schede con gli agenti"
+  },
+  "shareHint": {
+    "message": "Gli agenti vedono le schede aperte e lavorano in quella che serve. Con «Riprendi questa scheda» ne escludi una."
+  },
   "all": {
     "message": "Permetti tutti i siti"
   },

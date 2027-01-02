@@ -46,9 +46,9 @@ func (b *browserRoutes) installExtension(w http.ResponseWriter, _ *http.Request)
 	writeJSON(w, http.StatusOK, b.extension())
 }
 
-// refreshExtension updates the files of an extension already written (GodCLI's update).
+// refreshExtension writes the extension at each start: ready to load on a new computer, up to date after an update.
 func (b *browserRoutes) refreshExtension() {
-	if b.port == 0 || !chromeext.Installed(b.dataDir) {
+	if b.port == 0 {
 		return
 	}
 	if err := chromeext.Install(b.dataDir, b.port); err != nil {

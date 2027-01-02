@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -123,7 +124,7 @@ func TestBrowserNeedsUser(t *testing.T) {
 func TestBrowserSettings(t *testing.T) {
 	e := newBrowserEnv(t)
 	st := decode[browserStatus](t, e.req("GET", "/api/browser/settings", "", nil))
-	if st.Enabled || st.Visible || st.IdleMinutes != 30 || !st.Local || st.Browser != "" || st.InstallURL == "" || st.Max != browser.MaxSessions {
+	if !st.Enabled || st.Visible || st.IdleMinutes != 30 || !st.Local || st.Browser != "" || st.InstallURL == "" || st.Max != browser.MaxSessions {
 		t.Fatalf("defaults: %+v", st)
 	}
 	rec := e.req("PUT", "/api/browser/settings", `{"enabled":true,"visible":true,"idleMinutes":15}`, nil)
@@ -133,7 +134,10 @@ func TestBrowserSettings(t *testing.T) {
 	if st = decode[browserStatus](t, rec); !st.Enabled || !st.Visible || st.IdleMinutes != 15 {
 		t.Fatalf("saved: %+v", st)
 	}
-	if len(e.applied) != 1 || !e.applied[0] {
+	if rec := e.req("PUT", "/api/browser/settings", `{"enabled":false}`, nil); rec.Code != 200 || e.b.settings().Enabled {
+		t.Fatalf("turn off: %d %s", rec.Code, rec.Body)
+	}
+	if st = decode[browserStatus](t, e.req("PUT", "/api/browser/settings", `{"enabled":true}`, nil)); !slices.Equal(e.applied, []bool{false, true}) {
 		t.Fatalf("MCP config not updated: %v", e.applied)
 	}
 	// Read back from the database.
@@ -151,7 +155,7 @@ func TestBrowserSettings(t *testing.T) {
 		t.Fatalf("text/plain: %d", rec.Code)
 	}
 	e.req("PUT", "/api/browser/settings", `{"enabled":false}`, nil)
-	if len(e.applied) != 2 || e.applied[1] {
+	if len(e.applied) != 3 || e.applied[2] {
 		t.Fatalf("MCP config not updated on turning off: %v", e.applied)
 	}
 }
@@ -187,8 +191,8 @@ func TestBrowserFromTheTunnel(t *testing.T) {
 			t.Fatalf("phone %s %s: %d %s", r[0], r[1], rec.Code, rec.Body)
 		}
 	}
-	if e.b.settings().Enabled {
-		t.Fatal("a phone turned the browser on")
+	if !e.b.settings().Enabled {
+		t.Fatal("a phone turned the browser off")
 	}
 }
 
@@ -236,6 +240,7 @@ func TestBrowserMCPBridgeRefusals(t *testing.T) {
 	if rec.Code != 403 {
 		t.Fatalf("through the tunnel: %d", rec.Code)
 	}
+	e.req("PUT", "/api/browser/settings", `{"enabled":false}`, nil)
 	if rec := e.tool("browser_list_sessions", "{}", nil); rec.Code != 403 || browserCode(rec) != "BROWSER_DISABLED" {
 		t.Fatalf("turned off: %d %s", rec.Code, rec.Body)
 	}

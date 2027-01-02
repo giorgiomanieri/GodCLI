@@ -59,6 +59,12 @@
   "once": {
     "message": "Nur jetzt"
   },
+  "share": {
+    "message": "Tabs mit den Agenten teilen"
+  },
+  "shareHint": {
+    "message": "Die Agenten sehen die offenen Tabs und arbeiten in dem, den sie brauchen. Du kannst einen Tab zurücknehmen, um ihn auszuschließen."
+  },
   "all": {
     "message": "Alle Seiten erlauben"
   },

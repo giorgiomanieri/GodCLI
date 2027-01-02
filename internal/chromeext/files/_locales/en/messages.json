@@ -59,6 +59,12 @@
   "once": {
     "message": "Just now"
   },
+  "share": {
+    "message": "Share the tabs with the agents"
+  },
+  "shareHint": {
+    "message": "The agents see the open tabs and work in the one they need. “Take this tab back” leaves one out."
+  },
   "all": {
     "message": "Allow all sites"
   },

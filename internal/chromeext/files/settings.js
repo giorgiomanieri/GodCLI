@@ -1,5 +1,5 @@
 // The panel's settings: this tab for the agents, the sites they may use. $ and t are panel.js's.
-const VERSION = '1.10.0';
+const VERSION = '1.11.0';
 {
   const ask = (m) => chrome.runtime.sendMessage(m);
 
@@ -13,12 +13,13 @@ const VERSION = '1.10.0';
     }
     $('status').textContent = !s.connected ? t('off') : s.sessions ? t('working', String(s.sessions)) : t('on');
     const web = /^https?:/.test(tab?.url || '');
-    $('give').hidden = !s.connected || (!web && !s.shared) || (s.given && !s.shared);
+    $('give').hidden = !s.connected || !web || (s.given && !s.shared);
     $('give').textContent = s.shared ? t('take') : t('give');
     $('give').onclick = () => ask({ type: s.shared ? 'take' : 'give', tabId: tab.id }).then(show);
     $('stop').hidden = !s.sessions;
     $('stop').textContent = t('stop');
     $('stop').onclick = () => ask({ type: 'stop' }).then(show);
+    $('share').checked = s.share;
     $('all').checked = s.all;
     $('sitesTitle').hidden = !s.sites.length;
     rows('sites', s.sites, 'forget');
@@ -52,6 +53,9 @@ const VERSION = '1.10.0';
     if (pane('settings')) void show();
   };
   $('sitesTitle').textContent = t('sites');
+  $('shareLabel').textContent = t('share');
+  $('shareHint').textContent = t('shareHint');
+  $('share').onchange = () => ask({ type: 'share', on: $('share').checked }).then(show);
   $('allLabel').textContent = t('all');
   $('allHint').textContent = t('allHint');
   $('askTitle').textContent = t('askFor');

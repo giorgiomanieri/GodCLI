@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -37,6 +38,7 @@ import (
 	"github.com/giorgiomanieri/godcli/internal/remote"
 	"github.com/giorgiomanieri/godcli/internal/server"
 	"github.com/giorgiomanieri/godcli/internal/settings"
+	"github.com/giorgiomanieri/godcli/internal/setup"
 	"github.com/giorgiomanieri/godcli/internal/store"
 	"github.com/giorgiomanieri/godcli/internal/terminals"
 	"github.com/giorgiomanieri/godcli/internal/update"
@@ -82,6 +84,7 @@ func main() {
 	serverOnly := flag.Bool("server", false, "run the server without opening the window")
 	hidden := flag.Bool("hidden", false, "start in the tray without showing the window (Windows)")
 	install := flag.Bool("install", false, "install GodCLI for this Windows user and start the installed copy")
+	portable := flag.Bool("portable", false, "run from this folder without installing (Windows)")
 	uninstall := flag.Bool("uninstall", false, "remove the installed GodCLI (what Windows' installed apps run)")
 	flag.Parse()
 
@@ -91,6 +94,7 @@ func main() {
 		err = installCmd()
 	case *uninstall:
 		err = uninstallCmd()
+	case !*serverOnly && !*hidden && !*portable && flag.NArg() == 0 && installFirst():
 	default:
 		err = run(*serverOnly, *hidden)
 		if afterRun != nil {
@@ -125,6 +129,34 @@ func installCmd() error {
 	}
 	slog.Info("GodCLI installed", "exe", exe)
 	return startExe(exe, nil)
+}
+
+// installFirst makes the downloaded program its own installer: started from anywhere but the
+// install folder, a release installs itself (or takes the place of an older installed copy) and the
+// installed copy starts. False when it has to run from here: a build of a developer's, a trial with
+// its own data folder, the start after an update, --portable, or an install that failed.
+func installFirst() bool {
+	trial := (os.Getenv("GODCLI_HOME") != "" || os.Getenv("GODCLI_PORT") != "") && os.Getenv("GODCLI_INSTALL_DIR") == ""
+	desk := desktop.New(version, true)
+	if version == "dev" || trial || justUpdated || !desk.Available() || desk.Installed() {
+		return false
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		return false
+	}
+	openLog(cfg.DataDir)
+	if old := desktop.InstalledVersion(); old != "" && !update.Newer(version, old) {
+		// The same or a newer one is installed: that one opens, or comes to the front.
+		err = exec.Command(filepath.Join(desktop.InstallDir(), desktop.ExeName)).Start()
+	} else {
+		err = installCmd()
+	}
+	if err != nil {
+		slog.Error("not installed: running from here", "error", err)
+		return false
+	}
+	return true
 }
 
 // uninstallCmd is --uninstall, what Windows' installed apps run.
@@ -283,7 +315,13 @@ func run(serverOnly, hidden bool) error {
 	events, leave := chatSvc.Bus.Connect()
 	defer leave()
 	go notifier.Run(events.Out)
-	handler := server.New(server.Deps{Web: web.Files(), Auth: authSvc, Terminals: terms, Catalog: cat, Chat: chatSvc, Agents: agentSvc, AssetsDir: assetsDir,
+	// A new computer gets what the agents need by itself; GODCLI_SETUP=1 does it in a build of a
+	// developer's too, GODCLI_SETUP=0 never.
+	var prepare *setup.Service
+	if on := os.Getenv("GODCLI_SETUP"); runtime.GOOS == "windows" && on != "0" && (on == "1" || window && version != "dev") {
+		prepare = setup.New(cfg.DataDir, agentcfg.GitBashFound)
+	}
+	handler := server.New(server.Deps{Setup: prepare, Web: web.Files(), Auth: authSvc, Terminals: terms, Catalog: cat, Chat: chatSvc, Agents: agentSvc, AssetsDir: assetsDir,
 		Remote: &server.Remote{Tunnel: tunnel, Phones: phoneSvc, Notifier: notifier, VAPID: vapid},
 		Update: updater, Restart: func() { restarting.Store(true); stop() },
 		Settings: settingsStore, Desktop: desk, DB: db, DataDir: cfg.DataDir, Ctx: ctx})

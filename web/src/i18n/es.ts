@@ -9,6 +9,7 @@ import * as taskmaster from './ext/taskmaster';
 import * as tailscale from './ext/tailscale';
 import * as importer from './ext/importer';
 import * as usage from './ext/usage';
+import * as setup from './ext/setup';
 import * as worktrees from './ext/worktrees';
 import * as chatview from './ext/chatview';
 import * as chattools from './ext/chattools';
@@ -568,5 +569,5 @@ const base: BaseDict = {
   'about.license': 'Licencia AGPL-3.0',
 };
 
-export const es: Dict = { ...base, ...workspace.es, ...agentcfg.es, ...skills.es, ...extras.es, ...more.es, ...browser.es, ...annotate.es, ...images.es, ...taskmaster.es, ...tailscale.es, ...importer.es, ...usage.es, ...coda.es, ...sidebar.es, ...worktrees.es, ...chatview.es, ...chattools.es, ...cloud.es,
+export const es: Dict = { ...base, ...workspace.es, ...agentcfg.es, ...skills.es, ...extras.es, ...more.es, ...browser.es, ...annotate.es, ...images.es, ...taskmaster.es, ...tailscale.es, ...importer.es, ...usage.es, ...coda.es, ...sidebar.es, ...setup.es, ...worktrees.es, ...chatview.es, ...chattools.es, ...cloud.es,
   ...localagent.es, ...cloudruns.es };

@@ -59,6 +59,12 @@
   "once": {
     "message": "Solo ahora"
   },
+  "share": {
+    "message": "Compartir las pestañas con los agentes"
+  },
+  "shareHint": {
+    "message": "Los agentes ven las pestañas abiertas y trabajan en la que necesitan. Puedes recuperar una para excluirla."
+  },
   "all": {
     "message": "Permitir todos los sitios"
   },

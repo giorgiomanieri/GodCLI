@@ -56,6 +56,37 @@ const runValue = "GodCLI"
 
 func shortcutPath() string { return filepath.Join(startMenuDir(), "GodCLI.lnk") }
 
+// desktopShortcut is the one on the desktop, wherever Windows keeps that folder (OneDrive);
+// GODCLI_DESKTOP_DIR moves it. "" when unknown, and in a trial install that did not say where.
+func desktopShortcut() string {
+	dir := os.Getenv("GODCLI_DESKTOP_DIR")
+	if dir == "" && os.Getenv("GODCLI_INSTALL_DIR") == "" {
+		dir, _ = windows.KnownFolderPath(windows.FOLDERID_Desktop, 0)
+	}
+	if dir == "" {
+		return ""
+	}
+	return filepath.Join(dir, "GodCLI.lnk")
+}
+
+// InstalledVersion is the version of the installed copy, "" when there is none.
+func InstalledVersion() string {
+	dir := InstallDir()
+	if dir == "" {
+		return ""
+	}
+	if _, err := os.Stat(filepath.Join(dir, ExeName)); err != nil {
+		return ""
+	}
+	k, err := registry.OpenKey(registry.CURRENT_USER, uninstallKey(), registry.QUERY_VALUE)
+	if err != nil {
+		return ""
+	}
+	defer k.Close()
+	v, _, _ := k.GetStringValue("DisplayVersion")
+	return v
+}
+
 // StartWithWindows reports what the registry says now.
 func (s *Service) StartWithWindows() bool {
 	k, err := registry.OpenKey(registry.CURRENT_USER, runKey(), registry.QUERY_VALUE)
@@ -99,8 +130,8 @@ func deleteRunValue() error {
 	return nil
 }
 
-// Install copies the running program to the install folder, adds the Start
-// menu shortcut and the entry in Windows' installed apps, for the current
+// Install copies the running program to the install folder, adds the shortcuts
+// (Start menu and desktop) and the entry in Windows' installed apps, for the current
 // user. It returns the installed executable; the caller starts it.
 func (s *Service) Install() (string, error) {
 	if !s.available {
@@ -123,6 +154,11 @@ func (s *Service) Install() (string, error) {
 	if err := os.MkdirAll(startMenuDir(), 0o755); err == nil {
 		if err := createShortcut(shortcutPath(), target, dir); err != nil {
 			slog.Warn("Start menu shortcut not created", "error", err)
+		}
+	}
+	if lnk := desktopShortcut(); lnk != "" {
+		if err := createShortcut(lnk, target, dir); err != nil {
+			slog.Warn("desktop shortcut not created", "error", err)
 		}
 	}
 	if err := writeUninstallEntry(target, dir, s.version); err != nil {
@@ -215,13 +251,16 @@ var (
 	procMessageBoxW = user32.NewProc("MessageBoxW")
 )
 
-// Uninstall removes the program, its shortcut, the Run value and the
+// Uninstall removes the program, its shortcuts, the Run value and the
 // installed apps entry, and asks whether to delete the data in dataDir too
 // (default: keep). The running GodCLI must be closed first. The executable
 // is deleted by a hidden command once this process has exited.
 func Uninstall(dataDir string) error {
 	dir := InstallDir()
 	_ = os.Remove(shortcutPath())
+	if lnk := desktopShortcut(); lnk != "" {
+		_ = os.Remove(lnk)
+	}
 	_ = deleteRunValue()
 	if err := registry.DeleteKey(registry.CURRENT_USER, uninstallKey()); err != nil && !errors.Is(err, registry.ErrNotExist) {
 		slog.Warn("installed apps entry not removed", "error", err)

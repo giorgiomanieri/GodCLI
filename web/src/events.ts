@@ -36,6 +36,8 @@ export type ServerEvent =
   | { type: 'session_replaced'; provider: Provider; sessionId: string; previousProvider: Provider; previousSessionId: string }
   /** The work queue of a project (<project>/.godcli/coda) changed. */
   | { type: 'coda'; project: string }
+  /** What GodCLI installs by itself on a new computer moved on. */
+  | { type: 'setup' }
   /** The cloud runs of a project, or its cloud session, changed. */
   | { type: 'cloud_runs'; project: string }
   /** A turn ended: its plan (<project>/.godcli/turno) is gone; left are the steps it did not finish. */
@@ -46,7 +48,7 @@ export type ServerEvent =
 export type EventType = ServerEvent['type'];
 export type EventOf<T extends EventType> = Extract<ServerEvent, { type: T }>;
 
-const KNOWN: ReadonlySet<string> = new Set<EventType>(['messages', 'permission', 'permission_resolved', 'permission_later', 'activity', 'session_started', 'attention', 'open_session', 'extras', 'coda', 'cloud_runs', 'effort', 'turn_plan', 'catalog_changed', 'session_replaced']);
+const KNOWN: ReadonlySet<string> = new Set<EventType>(['messages', 'permission', 'permission_resolved', 'permission_later', 'activity', 'session_started', 'attention', 'open_session', 'extras', 'coda', 'setup', 'cloud_runs', 'effort', 'turn_plan', 'catalog_changed', 'session_replaced']);
 
 function parse(data: unknown): ServerEvent | undefined {
   if (typeof data !== 'string') return undefined;

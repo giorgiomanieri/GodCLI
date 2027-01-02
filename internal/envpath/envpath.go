@@ -93,6 +93,8 @@ func knownDirs() []string {
 	j(os.Getenv("APPDATA"), "npm")
 	j(os.Getenv("LOCALAPPDATA"), "pnpm")
 	j(os.Getenv("LOCALAPPDATA"), "cursor-agent")
+	j(os.Getenv("LOCALAPPDATA"), "Programs", "OpenAI", "Codex", "bin")
+	j(os.Getenv("LOCALAPPDATA"), "Programs", "Git", "cmd")
 	j(os.Getenv("LOCALAPPDATA"), "Microsoft", "WinGet", "Links")
 	j(os.Getenv("ProgramFiles"), "nodejs")
 	j(os.Getenv("ProgramFiles"), "Git", "cmd")

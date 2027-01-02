@@ -11,6 +11,9 @@ var errUnsupported = errors.New("only on Windows")
 // InstallDir is where GodCLI installs itself; none outside Windows.
 func InstallDir() string { return "" }
 
+// InstalledVersion is "" outside Windows.
+func InstalledVersion() string { return "" }
+
 // StartWithWindows is false outside Windows.
 func (s *Service) StartWithWindows() bool { return false }
 

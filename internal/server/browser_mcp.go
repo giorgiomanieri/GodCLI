@@ -132,7 +132,7 @@ func (b *browserRoutes) toolCreate(ctx context.Context, owner string, args json.
 		}
 		in := s.Info()
 		return textReply(map[string]any{"sessionId": s.ID, "chrome": true, "tabs": in.Tabs, "url": in.URL, "title": in.Title,
-			"next": "Open a page with browser_navigate, then read it with browser_snapshot. The user is asked once for each site: if they do not allow one, do not insist."})
+			"next": "Open a page with browser_navigate, then read it with browser_snapshot. To work in a tab the user has open, find it with browser_tabs (list) and select it. The user may be asked about a site: if they do not allow it, do not insist."})
 	}
 	s, err := b.mgr.Create(ctx, a.ProfileName, owner)
 	if err != nil {
