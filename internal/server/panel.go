@@ -7,12 +7,14 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -35,7 +37,7 @@ const (
 	panelMessages  = 60
 	panelRead      = 500 // the most the catalog gives at once
 	panelReadLimit = 4 << 20 // before the extension proved who it is
-	panelFileLimit = MaxAssetBytes/3*4 + 64<<10 // an attachment, as base64
+	panelFileLimit = 14 << 20 // a part of an attachment, as base64 (whole, from an older extension)
 	panelPageText  = 200_000
 	panelPast      = 100 // the past chats listed
 )
@@ -48,6 +50,18 @@ type panelRoutes struct {
 	dataDir string
 	assets  string
 	chats   *panelChats
+
+	mu      sync.Mutex
+	uploads map[string]*panelUpload // attachments arriving in parts
+}
+
+// panelUpload is an attachment the panel sends in parts: each call gives the next one.
+type panelUpload struct {
+	client *chat.Client
+	w      *io.PipeWriter
+	done   chan struct{}
+	name   string
+	err    error
 }
 
 func registerPanel(mux *http.ServeMux, d Deps, bridge *browser.Bridge) {
@@ -91,6 +105,7 @@ func (p *panelRoutes) serve(w http.ResponseWriter, r *http.Request) {
 	conn.SetReadLimit(panelFileLimit)
 	client, disconnect := p.chat.Bus.Connect()
 	defer disconnect()
+	defer p.dropUploads(client)
 	client.SetLocal()
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
@@ -323,10 +338,13 @@ func (p *panelRoutes) send(ctx context.Context, _ *chat.Client, raw json.RawMess
 }
 
 // attach keeps a file the person gives for the next message, and returns its stored name.
-func (p *panelRoutes) attach(_ context.Context, _ *chat.Client, raw json.RawMessage) (any, error) {
+// A large one comes in parts: every call but the last says "more", and gives back the id it got.
+func (p *panelRoutes) attach(ctx context.Context, client *chat.Client, raw json.RawMessage) (any, error) {
 	var a struct {
-		Name string `json:"name"`
-		Data []byte `json:"data"` // base64
+		Name   string `json:"name"`
+		Data   []byte `json:"data"` // base64
+		Upload string `json:"upload"`
+		More   bool   `json:"more"`
 	}
 	if err := panelParams(raw, &a); err != nil {
 		return nil, err
@@ -337,14 +355,60 @@ func (p *panelRoutes) attach(_ context.Context, _ *chat.Client, raw json.RawMess
 	if len(a.Data) == 0 {
 		return nil, errors.New("the file is empty")
 	}
-	if len(a.Data) > MaxAssetBytes {
-		return nil, errors.New("the file is larger than 10 MB")
+	p.mu.Lock()
+	u := p.uploads[a.Upload]
+	p.mu.Unlock()
+	if a.Upload != "" && (u == nil || u.client != client) {
+		return nil, errors.New("unknown upload")
 	}
-	name, _ := newAssetName(a.Name, a.Data[:min(512, len(a.Data))])
-	if os.MkdirAll(p.assets, 0o700) != nil || os.WriteFile(filepath.Join(p.assets, name), a.Data, 0o600) != nil {
+	id := a.Upload
+	if u == nil {
+		id = rand.Text()
+		pr, pw := io.Pipe()
+		u = &panelUpload{client: client, w: pw, done: make(chan struct{})}
+		p.mu.Lock()
+		if p.uploads == nil {
+			p.uploads = map[string]*panelUpload{}
+		}
+		p.uploads[id] = u
+		p.mu.Unlock()
+		go func() {
+			defer close(u.done)
+			u.name, _, _, u.err = storeAsset(p.assets, a.Name, pr)
+			_ = pr.CloseWithError(errors.New("could not save the file"))
+		}()
+		if ctx.Err() != nil { // the panel closed meanwhile
+			p.dropUploads(client)
+		}
+	}
+	_, err := u.w.Write(a.Data)
+	if err == nil && a.More {
+		return map[string]string{"upload": id}, nil
+	}
+	_ = u.w.Close()
+	<-u.done
+	p.mu.Lock()
+	delete(p.uploads, id)
+	p.mu.Unlock()
+	if errors.Is(u.err, errTooBig) {
+		return nil, u.err
+	}
+	if err != nil || u.err != nil {
 		return nil, errors.New("could not save the file")
 	}
-	return map[string]string{"name": name}, nil
+	return map[string]string{"name": u.name}, nil
+}
+
+// dropUploads ends the attachments a closed panel left half sent: their files go.
+func (p *panelRoutes) dropUploads(client *chat.Client) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for id, u := range p.uploads {
+		if u.client == client {
+			_ = u.w.CloseWithError(errors.New("the panel closed"))
+			delete(p.uploads, id)
+		}
+	}
 }
 
 func (p *panelRoutes) hasModel(ctx context.Context, provider, model string) bool {

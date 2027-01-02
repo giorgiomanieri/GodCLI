@@ -30,7 +30,9 @@ let sites = [];
 let files = [];
 /** The pictures sent from here, by the name GodCLI gave them: the chat shows them. */
 const pictures = new Map();
-const MAX_FILE = 10 * 1024 * 1024;
+const MAX_FILE = 500 * 1024 * 1024;
+const MAX_IMAGE = 10 * 1024 * 1024; // a larger one is made smaller: the models take no larger one
+const PART = 6 * 1024 * 1024; // what goes in one message of the connection
 const MAX_FILES = 9; // ten a message, and one is the page
 /** The page last given, and to which session: the same one is not sent again. */
 let given = { id: '', page: '' };
@@ -175,6 +177,38 @@ function base64(file) {
   });
 }
 
+/** An image over the limit, as a smaller JPEG. */
+async function smaller(file) {
+  const bitmap = await createImageBitmap(file);
+  let scale = Math.min(1, 4096 / Math.max(bitmap.width, bitmap.height));
+  for (;;) {
+    const c = new OffscreenCanvas(Math.max(1, Math.round(bitmap.width * scale)), Math.max(1, Math.round(bitmap.height * scale)));
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(bitmap, 0, 0, c.width, c.height);
+    const jpg = await c.convertToBlob({ type: 'image/jpeg', quality: 0.85 });
+    if (jpg.size <= MAX_IMAGE) {
+      bitmap.close();
+      return new File([jpg], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+    }
+    scale *= 0.7;
+  }
+}
+
+/** Gives a file to GodCLI, a part at a time; stops when it was taken away meanwhile. */
+async function give(f) {
+  const file = f.url && f.file.size > MAX_IMAGE ? await smaller(f.file) : f.file;
+  let upload = '';
+  for (let at = 0; ; at += PART) {
+    const more = at + PART < file.size;
+    const r = await call('attach', { name: file.name, data: await base64(file.slice(at, at + PART)), upload, more });
+    if (!more) return r;
+    if (!files.includes(f)) throw new Error('removed');
+    upload = r.upload;
+  }
+}
+
 function addFiles(list) {
   error = '';
   for (const file of list) {
@@ -188,8 +222,7 @@ function addFiles(list) {
     }
     const f = { file, url: /^image\/(png|jpeg|webp|gif)$/.test(file.type) ? URL.createObjectURL(file) : '' };
     files.push(f);
-    f.done = base64(file)
-      .then((data) => call('attach', { name: file.name, data }))
+    f.done = give(f)
       .then((r) => {
         f.name = r.name;
         if (f.url) pictures.set(r.name, f.url);

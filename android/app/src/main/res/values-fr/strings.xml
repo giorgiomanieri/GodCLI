@@ -114,7 +114,8 @@
     <string name="photos_videos">Photos et vidéos</string>
     <string name="file">Fichier</string>
     <string name="remove">Retirer</string>
-    <string name="too_big">%1$s dépasse 10 Mo.</string>
+    <string name="too_big">%1$s dépasse 500 Mo.</string>
+    <string name="tunnel_limit">%1$s : hors de chez vous, un fichier peut faire au plus 100 Mo.</string>
     <string name="too_many">10 pièces jointes au maximum par message.</string>
     <string name="upload_failed">%1$s n’a pas été envoyé.</string>
     <string name="share_failed">Une photo n’a pas pu être lue.</string>

@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 
-import { MAX_BYTES } from '@/attachments';
+import { MAX_IMAGE_BYTES } from '@/attachments';
 import { errorText } from '@/format';
 import { t, type Key } from '@/i18n';
 import { Icon } from '@/icons';
@@ -359,7 +359,7 @@ export function ImageEditor(props: { src: string; name: string; saveUnchanged?: 
     setSaving(true);
     setFailure('');
     try {
-      const { blob, type } = await exportImage(view, MAX_BYTES);
+      const { blob, type } = await exportImage(view, MAX_IMAGE_BYTES);
       props.onSave(new File([blob], editedName(props.name, type === 'image/png' ? 'png' : 'jpg'), { type }));
     } catch (e) {
       setFailure(e instanceof Error && e.message === 'TOO_BIG' ? t('images.tooBig') : t('images.saveFailed', { error: errorText(e) }));

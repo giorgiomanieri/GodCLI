@@ -1,10 +1,12 @@
 package server
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -14,8 +16,8 @@ import (
 	"time"
 )
 
-// MaxAssetBytes is the largest attachment the chat takes (an image or any other file).
-const MaxAssetBytes = 10 << 20
+// maxAssetBytes is the largest attachment the chat takes (a variable for the tests).
+var maxAssetBytes int64 = 500 << 20
 
 var assetTypes = map[string]string{"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif"}
 
@@ -73,56 +75,89 @@ func newAssetName(original string, head []byte) (name, mediaType string) {
 // type; any other file is taken as data, as CodeCLI does: the agent reads it with its file
 // tools, and the chat only offers it for download.
 func (a *assetRoutes) upload(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, MaxAssetBytes+64<<10)
-	file, header, err := r.FormFile("file")
+	part, err := filePart(w, r)
 	if err != nil {
-		var tooBig *http.MaxBytesError
-		if errors.As(err, &tooBig) {
-			writeError(w, http.StatusRequestEntityTooLarge, "the file is larger than 10 MB")
-			return
-		}
 		writeError(w, http.StatusBadRequest, "send the file in the field \"file\"")
 		return
 	}
-	defer file.Close()
-	if header.Size > MaxAssetBytes {
-		writeError(w, http.StatusRequestEntityTooLarge, "the file is larger than 10 MB")
+	defer part.Close()
+	original := part.FileName()
+	name, mediaType, size, err := storeAsset(a.dir, original, part)
+	if errors.Is(err, errTooBig) {
+		writeError(w, http.StatusRequestEntityTooLarge, err.Error())
 		return
 	}
-	head := make([]byte, 512)
-	n, _ := io.ReadFull(file, head)
-	original := header.Filename
-	name, mediaType := newAssetName(original, head[:n])
-	if err := os.MkdirAll(a.dir, 0o700); err != nil {
+	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save the file")
 		return
 	}
 	path := filepath.Join(a.dir, name)
-	out, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not save the file")
-		return
-	}
-	size, err := io.Copy(out, io.MultiReader(bytesReader(head[:n]), io.LimitReader(file, MaxAssetBytes)))
-	if cerr := out.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil && size > MaxAssetBytes {
-		err = errTooBig
-	}
-	if err != nil {
-		os.Remove(path)
-		if errors.Is(err, errTooBig) {
-			writeError(w, http.StatusRequestEntityTooLarge, "the file is larger than 10 MB")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, "could not save the file")
-		return
-	}
 	writeJSON(w, http.StatusOK, map[string]any{"name": name, "path": filepath.ToSlash(path), "url": "/api/assets/" + name, "mediaType": mediaType, "size": size, "originalName": original})
 }
 
-var errTooBig = errors.New("too big")
+var errTooBig = errors.New("the file is larger than 500 MB")
+
+// filePart is the file of a form, read as it arrives: a large one never waits in memory.
+func filePart(w http.ResponseWriter, r *http.Request) (*multipart.Part, error) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxAssetBytes+64<<10)
+	mr, err := r.MultipartReader()
+	if err != nil {
+		return nil, err
+	}
+	for {
+		part, err := mr.NextPart()
+		if err != nil {
+			return nil, err
+		}
+		if part.FormName() == "file" {
+			return part, nil
+		}
+	}
+}
+
+// limitAsset reads at most the largest attachment, then fails with errTooBig.
+type limitAsset struct {
+	r    io.Reader
+	read int64
+}
+
+func (l *limitAsset) Read(p []byte) (int, error) {
+	n, err := l.r.Read(p)
+	l.read += int64(n)
+	var tooBig *http.MaxBytesError
+	if l.read > maxAssetBytes || errors.As(err, &tooBig) {
+		return 0, errTooBig
+	}
+	return n, err
+}
+
+// storeAsset writes an attachment under a new name; nothing stays of one that fails.
+func storeAsset(dir, original string, r io.Reader) (name, mediaType string, size int64, err error) {
+	r = &limitAsset{r: r}
+	head := make([]byte, 512)
+	n, err := io.ReadFull(r, head)
+	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
+		return "", "", 0, err
+	}
+	name, mediaType = newAssetName(original, head[:n])
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", "", 0, err
+	}
+	path := filepath.Join(dir, name)
+	out, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return "", "", 0, err
+	}
+	size, err = io.Copy(out, io.MultiReader(bytes.NewReader(head[:n]), r))
+	if cerr := out.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		os.Remove(path)
+		return "", "", 0, err
+	}
+	return name, mediaType, size, nil
+}
 
 // fileTypes are the types of common files, by extension (the system's table differs between machines).
 var fileTypes = map[string]string{
@@ -173,18 +208,3 @@ func (a *assetRoutes) get(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Disposition", `attachment; filename="`+m[1]+`"`)
 	http.ServeContent(w, r, "", st.ModTime(), f)
 }
-
-type byteReader struct {
-	b []byte
-}
-
-func (r *byteReader) Read(p []byte) (int, error) {
-	if len(r.b) == 0 {
-		return 0, io.EOF
-	}
-	n := copy(p, r.b)
-	r.b = r.b[n:]
-	return n, nil
-}
-
-func bytesReader(b []byte) io.Reader { return &byteReader{b} }

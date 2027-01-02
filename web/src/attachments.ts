@@ -1,6 +1,6 @@
 import { createSignal, onCleanup } from 'solid-js';
 
-import { upload } from '@/api';
+import { ApiError, upload } from '@/api';
 import { errorText } from '@/format';
 import { t } from '@/i18n';
 import { compressImage } from '@/imageOps';
@@ -9,8 +9,10 @@ import type { Asset } from '@/types';
 
 /** The images the chat shows and the editor opens; any other file is attached as data. */
 export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
-/** The largest attachment, image or file (as the server's MaxAssetBytes). */
-export const MAX_BYTES = 10 * 1024 * 1024;
+/** The largest attachment (as the server's maxAssetBytes). */
+export const MAX_BYTES = 500 * 1024 * 1024;
+/** An image over this is made smaller: the models take no larger one. */
+export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 /** How many attachments one message takes (as the chat service's MaxAttachments). */
 export const MAX_ATTACHMENTS = 10;
 
@@ -46,7 +48,7 @@ export function useAttachments(cwd?: () => string | undefined) {
     setNotice('');
     for (const f of files) {
       // An image over the limit is made smaller on this device, not refused.
-      const shrink = f.size > MAX_BYTES && isImageType(f.type);
+      const shrink = f.size > MAX_IMAGE_BYTES && isImageType(f.type);
       if (f.size > MAX_BYTES && !shrink) {
         setNotice(t('att.tooBig', { name: f.name }));
         continue;
@@ -79,16 +81,17 @@ export function useAttachments(cwd?: () => string | undefined) {
         patch(id, { asset });
         askShareAsset(cwd?.() ?? '', asset.name, f.name);
       })
-      .catch((e: unknown) => patch(id, { error: errorText(e) }));
+      // Away from home Cloudflare's tunnel refuses a request over 100 MB before GodCLI sees it.
+      .catch((e: unknown) => patch(id, { error: e instanceof ApiError && e.status === 413 ? t('att.tunnelLimit', { name: f.name }) : errorText(e) }));
   };
   const shrinkAndSend = async (id: number, f: File) => {
     try {
-      const small = await compressImage(f, MAX_BYTES);
+      const small = await compressImage(f, MAX_IMAGE_BYTES);
       patch(id, { name: small.name, type: small.type, size: small.size });
       setNotice(t('att.compressed', { name: f.name, from: formatSize(f.size), to: formatSize(small.size) }));
       send(id, small);
     } catch {
-      patch(id, { error: t('att.tooBig', { name: f.name }) });
+      patch(id, { error: t('images.tooBig') });
     }
   };
   const revoke = (a: Attachment) => a.preview && URL.revokeObjectURL(a.preview);

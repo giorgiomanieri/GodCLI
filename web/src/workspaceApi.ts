@@ -45,7 +45,7 @@ export type CommitDetail = Commit & { body: string; diff: string; truncated: boo
 export type Branch = { name: string; remote: boolean; current: boolean; head: string; upstream?: string; track?: string; time: number; subject: string; merged: boolean };
 
 /** Upload limit of one file (the server refuses more). */
-export const MAX_UPLOAD = 200 * 1024 * 1024;
+export const MAX_UPLOAD = 500 * 1024 * 1024;
 
 const qs = (root: string, extra: Record<string, string | number | boolean | undefined> = {}) => {
   const p = new URLSearchParams({ root });

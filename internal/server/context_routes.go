@@ -1,7 +1,6 @@
 package server
 
 import (
-	"encoding/base64"
 	"errors"
 	"net/http"
 
@@ -10,8 +9,6 @@ import (
 
 // The Contesto dialog of a project or a session: the instructions and memories its folder's
 // agents read (internal/agentcfg/context.go).
-
-const maxAttach = 10 << 20
 
 func (r *agentCfgRoutes) contextError(w http.ResponseWriter, err error) {
 	switch {
@@ -59,24 +56,24 @@ func (r *agentCfgRoutes) addMemoryNote(w http.ResponseWriter, req *http.Request)
 	r.folderContext(w, withDir(req, body.Dir))
 }
 
+// attachContext takes the file as a form, with the folder in ?dir=.
 func (r *agentCfgRoutes) attachContext(w http.ResponseWriter, req *http.Request) {
-	var body struct {
-		Dir, Name string
-		Data      string `json:"data"` // base64
-	}
-	if !readJSON(w, req, &body, maxAttach*4/3+4096) {
+	part, err := filePart(w, req)
+	if err != nil {
+		writeCoded(w, http.StatusBadRequest, "BAD_FILE", "The file could not be read.")
 		return
 	}
-	data, err := base64.StdEncoding.DecodeString(body.Data)
-	if err != nil || len(data) > maxAttach {
-		writeCoded(w, http.StatusBadRequest, "BAD_FILE", "The file could not be read or is larger than 10 MB.")
+	defer part.Close()
+	_, err = r.svc.AttachContextFile(req.Context(), req.URL.Query().Get("dir"), part.FileName(), &limitAsset{r: part})
+	if errors.Is(err, errTooBig) {
+		writeCoded(w, http.StatusRequestEntityTooLarge, "BAD_FILE", err.Error())
 		return
 	}
-	if _, err := r.svc.AttachContextFile(req.Context(), body.Dir, body.Name, data); err != nil {
+	if err != nil {
 		r.contextError(w, err)
 		return
 	}
-	r.folderContext(w, withDir(req, body.Dir))
+	r.folderContext(w, req)
 }
 
 func (r *agentCfgRoutes) deleteContext(w http.ResponseWriter, req *http.Request) {

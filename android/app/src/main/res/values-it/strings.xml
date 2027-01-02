@@ -114,7 +114,8 @@
     <string name="photos_videos">Foto e filmati</string>
     <string name="file">File</string>
     <string name="remove">Rimuovi</string>
-    <string name="too_big">%1$s supera i 10 MB.</string>
+    <string name="too_big">%1$s supera i 500 MB.</string>
+    <string name="tunnel_limit">%1$s: fuori casa si possono inviare al massimo 100 MB per file.</string>
     <string name="too_many">Al massimo 10 allegati per messaggio.</string>
     <string name="upload_failed">%1$s non è stato caricato.</string>
     <string name="share_failed">Non è stato possibile leggere una foto.</string>

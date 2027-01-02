@@ -1,6 +1,6 @@
 import { createSignal, For, onMount, Show } from 'solid-js';
 
-import { api } from '@/api';
+import { api, upload } from '@/api';
 import { closeDialog } from '@/dialogs';
 import { errorText } from '@/format';
 import { t, type Key } from '@/i18n';
@@ -52,10 +52,7 @@ export function ContextDialog(props: { dir: string; title: string }) {
   };
   const remove = () => void call(api<Ctx>('/context?dir=' + encodeURIComponent(props.dir) + '&path=' + encodeURIComponent(sel()), { method: 'DELETE' }), '');
   const attach = async (file: File) => {
-    const buf = new Uint8Array(await file.arrayBuffer());
-    let bin = '';
-    for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
-    await call(api<Ctx>('/context/attach', { method: 'POST', json: { dir: props.dir, name: file.name, data: btoa(bin) } }));
+    await call(upload<Ctx>('/context/attach?dir=' + encodeURIComponent(props.dir), file));
   };
   const dirty = () => !!current() && draft() !== current()!.text;
 

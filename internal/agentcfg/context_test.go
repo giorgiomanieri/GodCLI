@@ -38,7 +38,7 @@ func TestFolderContext(t *testing.T) {
 	if idx, _ := os.ReadFile(filepath.Join(c.MemoryDir, "MEMORY.md")); !strings.Contains(string(idx), "(stack.md)") {
 		t.Fatalf("index %q", idx)
 	}
-	att, err := f.s.AttachContextFile(ctx, f.project, "spec.pdf", []byte("%PDF"))
+	att, err := f.s.AttachContextFile(ctx, f.project, "spec.pdf", strings.NewReader("%PDF"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,6 +51,20 @@ func TestFolderContext(t *testing.T) {
 	}
 	cm, _ = os.ReadFile(filepath.Join(f.project, "CLAUDE.md"))
 	if strings.Contains(string(cm), "spec.pdf") || !strings.HasPrefix(string(cm), "project") {
+		t.Fatalf("after delete %q", cm)
+	}
+	big, err := f.s.AttachContextFile(ctx, f.project, "log.txt", strings.NewReader(strings.Repeat("x", maxContextText+1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cm, _ = os.ReadFile(filepath.Join(f.project, "CLAUDE.md"))
+	if strings.Contains(string(cm), "@.godcli") || !strings.Contains(string(cm), ".godcli/context/log.txt") {
+		t.Fatalf("a large file was imported whole: %q", cm)
+	}
+	if err := f.s.DeleteContextFile(ctx, f.project, big); err != nil {
+		t.Fatal(err)
+	}
+	if cm, _ = os.ReadFile(filepath.Join(f.project, "CLAUDE.md")); strings.Contains(string(cm), "log.txt") {
 		t.Fatalf("after delete %q", cm)
 	}
 	if err := f.s.DeleteContextFile(ctx, f.project, filepath.Join(f.project, "CLAUDE.md")); err != ErrNotContext {
