@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js';
 
-import { isSpoken, KEEP_LAST } from '@/chatWindow';
+import { isSpoken, KEEP_LAST, readOlder } from '@/chatWindow';
 import { api, ApiError } from '@/api';
 import { unwatch, useEvent, useReconnect, watch } from '@/events';
 import { errorText } from '@/format';
@@ -324,12 +324,14 @@ export function useConversation(session: () => Session, active: () => boolean, t
   });
   useReconnect(() => id() && void refresh(id()));
 
-  /** The page before the loaded ones; `all` reads every older message at once (find in chat, a quote's source). */
+  /** The next older messages (readOlder); `all` reads every older message at once (find in chat, a quote's source). */
   const older = async (all = false) => {
     if (all && !hasMore()) return;
     setLoading(true);
     try {
-      const page = await loadPage(id(), messages().length, all ? -1 : PAGE);
+      const sid = id();
+      const page = all ? await loadPage(sid, messages().length, -1) : await readOlder((limit, offset) => loadPage(sid, offset, limit), messages().length);
+      if (id() !== sid) return;
       receive(page.messages, 'prepend');
       setHasMore(page.hasMore);
     } catch (e) {

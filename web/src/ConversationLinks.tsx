@@ -1,6 +1,7 @@
 import { createResource, createSignal, For, Show } from 'solid-js';
 
 import { api } from '@/api';
+import { readOlder } from '@/chatWindow';
 import { t } from '@/i18n';
 import { MessageList } from '@/MessageList';
 import { Icon } from '@/icons';
@@ -21,8 +22,6 @@ async function open(link: SessionLink, cwd: string) {
   });
 }
 
-const HISTORY_PAGE = 50;
-
 /**
  * The conversation this one continues (another agent, or the context cleared), read-only above it:
  * the tab reads as one conversation, though each agent keeps its own session.
@@ -34,7 +33,8 @@ function PreviousHistory(props: { link: SessionLink; cwd: string }) {
   const load = async () => {
     setBusy(true);
     try {
-      const page = await api<Page>('/sessions/' + props.link.provider + '/' + props.link.sessionId + '/messages?limit=' + HISTORY_PAGE + '&offset=' + messages().length);
+      const base = '/sessions/' + props.link.provider + '/' + props.link.sessionId + '/messages';
+      const page = await readOlder((limit, offset) => api<Page>(base + '?limit=' + limit + '&offset=' + offset), messages().length);
       setMessages((cur) => [...page.messages.filter((m) => !cur.some((c) => c.id === m.id)), ...cur]);
       setMore(page.hasMore);
     } finally {
