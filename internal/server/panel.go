@@ -243,6 +243,8 @@ func (p *panelRoutes) open(ctx context.Context, c *chat.Client, raw json.RawMess
 		return map[string]any{}, nil
 	}
 	p.chats.adopt(ctx, t.Provider, t.SessionID, t.Window)
+	// What the CLI asked while it was starting, before this panel knew the session.
+	p.chat.ShowQuestion(c, t.Provider, t.SessionID)
 	out := map[string]any{"state": p.chat.State(t.Provider, t.SessionID), "permissions": p.chat.Permissions.ForSession(t.Provider, t.SessionID), "messages": []any{}}
 	// A session just started may have no transcript yet. The panel shows no tool call, and those
 	// fill most of a transcript: read more and keep the last of what was said.

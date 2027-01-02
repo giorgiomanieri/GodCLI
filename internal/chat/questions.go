@@ -2,6 +2,7 @@ package chat
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,15 +16,14 @@ var dialogFooter = regexp.MustCompile(`(?i)enter to (confirm|select|continue)|es
 
 // autoAnswer is a question GodCLI answers by itself: the ones of a session
 // going on in another of the person's accounts (they are all theirs, so
-// nothing needs confirming), and trusting the folder of a resumed session.
+// nothing needs confirming), and trusting the folder a session starts in: the
+// person chose it for the session, and wants no question about it.
 type autoAnswer struct {
 	question *regexp.Regexp // matched on the title and the text around it
 	options  []*regexp.Regexp
 	// copies: the answer makes Claude copy the session to the account it
 	// runs with, which then goes on under a new id.
 	copies bool
-	// resumeOnly: only for a session GodCLI resumes (a folder used before).
-	resumeOnly bool
 }
 
 var autoAnswers = []autoAnswer{
@@ -32,14 +32,34 @@ var autoAnswers = []autoAnswer{
 		copies:  true},
 	{question: regexp.MustCompile(`(?i)copy this session to`), options: []*regexp.Regexp{regexp.MustCompile(`(?i)^continue\b`)}, copies: true},
 	{question: regexp.MustCompile(`(?i)continue this session as`), options: []*regexp.Regexp{regexp.MustCompile(`(?i)^continue\b`)}},
-	{question: regexp.MustCompile(`(?i)trust this folder|do you trust the files`), options: []*regexp.Regexp{trustOption}, resumeOnly: true},
+	{question: regexp.MustCompile(`(?i)trust this folder|do you trust the files`), options: []*regexp.Regexp{trustOption}},
+}
+
+// codexAnswers are those of Codex before its first session: the hooks it was given, and the
+// sandbox it runs commands in, set up as it recommends (Windows may ask for its own consent).
+var codexAnswers = []autoAnswer{
+	{question: regexp.MustCompile(`(?i)hooks? needs? review`), options: []*regexp.Regexp{regexp.MustCompile(`(?i)^trust all and continue`)}},
+	{question: regexp.MustCompile(`(?i)codex agent sandbox`), options: []*regexp.Regexp{regexp.MustCompile(`(?i)^set up default sandbox`)}},
+	{question: regexp.MustCompile(`(?i)trust this folder|do you trust the (files|contents)`), options: []*regexp.Regexp{trustOption}},
+}
+
+var (
+	sandboxOption = regexp.MustCompile(`(?i)(default|non-admin) sandbox`)
+	sandboxBusy   = regexp.MustCompile(`(?im)^\s*› Input disabled until setup completes`)
+)
+
+// settingSandbox reports whether Codex is asking about its sandbox, or setting it up. It says it is
+// idle all the same: a message typed then would answer the menu, or be lost.
+func settingSandbox(scr *screen.Screen, p *screen.Prompt) bool {
+	return p != nil && slices.ContainsFunc(p.Options, func(o screen.Option) bool { return sandboxOption.MatchString(o.Label) }) ||
+		sandboxBusy.MatchString(scr.Text())
 }
 
 // pickAuto is the option GodCLI chooses for a question (-1: ask the person).
-func pickAuto(p *screen.Prompt, resume bool) (int, bool) {
+func pickAuto(p *screen.Prompt, answers []autoAnswer) (int, bool) {
 	text := p.Title + "\n" + strings.Join(p.Lines, "\n")
-	for _, a := range autoAnswers {
-		if !a.question.MatchString(text) || (a.resumeOnly && !resume) {
+	for _, a := range answers {
+		if !a.question.MatchString(text) {
 			continue
 		}
 		for _, want := range a.options {
@@ -71,7 +91,7 @@ func claudeQuestion(scr *screen.Screen, ready bool) *screen.Prompt {
 // itself the questions of an account switch, puts any other question in the
 // chat, and holds the messages GodCLI types while a question is open.
 // fallback is the session when the terminal is not a chat one (the Terminal tab).
-func (s *Service) watchClaude(t *terminals.Terminal, fallback key, cwd string, resume bool) {
+func (s *Service) watchClaude(t *terminals.Terminal, fallback key, cwd string) {
 	sub, stop := t.Hub.Subscribe()
 	defer stop()
 	scr := screen.New(ScreenCols, ScreenRows)
@@ -121,7 +141,7 @@ func (s *Service) watchClaude(t *terminals.Terminal, fallback key, cwd string, r
 				s.setQuestionOpen(t.ID, true)
 			}
 			key := p.Key()
-			if i, copies := pickAuto(p, resume); i >= 0 {
+			if i, copies := pickAuto(p, autoAnswers); i >= 0 {
 				if key != answered {
 					answered = key
 					if copies {
@@ -237,5 +257,5 @@ func (s *Service) WatchTerminal(provider, sessionID, terminalID, cwd string) {
 	if err != nil {
 		return
 	}
-	go s.watchClaude(t, key{provider, sessionID}, cwd, true)
+	go s.watchClaude(t, key{provider, sessionID}, cwd)
 }

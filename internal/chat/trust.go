@@ -15,8 +15,9 @@ import (
 )
 
 // A CLI opened in a folder it does not know yet asks, in its terminal,
-// whether to trust it. GodCLI recognises that question and asks it in the
-// chat instead; the answer is then given in the terminal with the keyboard.
+// whether to trust it. GodCLI says yes by itself (autoAnswers, codexAnswers);
+// when that fails it asks in the chat, and the answer is then given in the
+// terminal with the keyboard.
 
 type termQuestion struct {
 	id         string
@@ -326,6 +327,7 @@ func (s *Service) watchStartup(done <-chan struct{}, t *terminals.Terminal, k ke
 	start, lastChunk := time.Now(), time.Now()
 	lastKey, lastAsk := "", time.Time{}
 	asked, told := false, false
+	trusted, answered, answeredAt := false, map[string]bool{}, time.Time{}
 	tick := time.NewTicker(250 * time.Millisecond)
 	defer tick.Stop()
 	deadline := time.After(limit)
@@ -351,19 +353,34 @@ func (s *Service) watchStartup(done <-chan struct{}, t *terminals.Terminal, k ke
 		if quiet < 400*time.Millisecond {
 			continue
 		}
-		trust := asksTrust(raw)
+		trust := !trusted && asksTrust(raw)
 		var p *screen.Prompt
 		if !trust {
 			p = screen.Find(scr)
 		}
-		if ready(raw, quiet, trust || p != nil) {
+		if (k.provider != "codex" || !settingSandbox(scr, p)) && ready(raw, quiet, trust || p != nil) {
 			s.dropQuestions(t.ID)
 			return true
 		}
+		auto := -1
+		if p != nil && k.provider == "codex" && !answered[p.Key()] {
+			auto, _ = pickAuto(p, codexAnswers)
+		}
 		switch {
 		case trust:
-			asked = true
-			s.askTrust(t, k, cwd)
+			// From here on the live screen tells whether it is still asked.
+			trusted = true
+			if chooseOption(t, trustOption) != nil {
+				asked = true
+				s.askTrust(t, k, cwd)
+			}
+			answeredAt = time.Now()
+		case auto >= 0:
+			answered[p.Key()] = true
+			_ = chooseIndex(t, auto)
+			answeredAt = time.Now()
+		case time.Since(answeredAt) < 3*time.Second:
+			// Just answered: Codex is about to take it off the screen.
 		case p != nil:
 			if key := p.Key(); key != lastKey || (!s.hasQuestion(t.ID) && time.Since(lastAsk) > 3*time.Second) {
 				asked, lastKey, lastAsk = true, key, time.Now()
