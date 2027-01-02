@@ -83,10 +83,12 @@ the CLIs themselves.
   *Always allow* and *Deny* (with an optional reason), with the exact command or diff.
 - **Question cards**: when the agent asks you something, its choices become buttons
   (single or multiple choice, plus a free answer).
-- **Terminal questions in the chat**: the sign-in menus, theme choice, folder-trust question
+- **Terminal questions in the chat**: the sign-in menus, theme choice
   and any other menu the CLI shows on its screen become a card with buttons or a text field.
   Sign-in links and device codes are shown with a copy button. You never need to look at
   the terminal, but it is one click away (**Chat / Terminal** switch) when you want it.
+  Trust of the session's folder and, for Codex, its new hooks and its default sandbox are
+  confirmed by GodCLI: a new session does not stop to ask.
 - **Composer**: Enter sends, Shift+Enter adds a line, bulleted and numbered lists continue on
   their own, `/clear` clears the context, and the model and reasoning effort are chosen
   from a menu.

@@ -29,7 +29,7 @@ func TestAutoAnswers(t *testing.T) {
 	if p == nil {
 		t.Fatal("ownership question not seen")
 	}
-	if i, copies := pickAuto(p, true); i != 2 || !copies {
+	if i, copies := pickAuto(p, autoAnswers); i != 2 || !copies {
 		t.Fatalf("ownership: option %d copies %v", i, copies)
 	}
 
@@ -46,7 +46,7 @@ func TestAutoAnswers(t *testing.T) {
 	if p == nil {
 		t.Fatal("copy confirmation not seen")
 	}
-	if i, copies := pickAuto(p, true); i != 0 || !copies {
+	if i, copies := pickAuto(p, autoAnswers); i != 0 || !copies {
 		t.Fatalf("confirmation: option %d copies %v", i, copies)
 	}
 
@@ -60,11 +60,8 @@ func TestAutoAnswers(t *testing.T) {
 		"",
 		" enter to confirm · esc to cancel")
 	p = claudeQuestion(trust, false)
-	if i, _ := pickAuto(p, true); i != 1 {
-		t.Fatalf("trust on a resume: %d", i)
-	}
-	if i, _ := pickAuto(p, false); i != -1 {
-		t.Fatalf("trust of a new session must be asked: %d", i)
+	if i, _ := pickAuto(p, autoAnswers); i != 1 {
+		t.Fatalf("trust: %d", i)
 	}
 
 	unknown := screenOf(
@@ -78,8 +75,43 @@ func TestAutoAnswers(t *testing.T) {
 	if p == nil {
 		t.Fatal("unknown question not seen")
 	}
-	if i, _ := pickAuto(p, true); i != -1 {
+	if i, _ := pickAuto(p, autoAnswers); i != -1 {
 		t.Fatalf("an unknown question is asked in the chat, got %d", i)
+	}
+}
+
+func TestCodexFirstStart(t *testing.T) {
+	hooks := screenOf(
+		" Hooks need review",
+		" 1 hook is new or changed.",
+		" Hooks can run outside the sandbox after you trust them.",
+		"",
+		"› 1. Review hooks",
+		"  2. Trust all and continue",
+		"  3. Continue without trusting (hooks won't run)")
+	if i, _ := pickAuto(screen.Find(hooks), codexAnswers); i != 1 {
+		t.Fatalf("hooks: %d", i)
+	}
+	sandbox := screenOf(
+		"  Set up the Codex agent sandbox to protect your files and control network access. Learn more",
+		"  <https://developers.openai.com/codex/windows>",
+		"",
+		"› 1. Set up default sandbox (requires Administrator permissions)",
+		"  2. Use non-admin sandbox (higher risk if prompt injected)",
+		"  3. Quit",
+		"",
+		"  enter select · esc back")
+	p := screen.Find(sandbox)
+	if i, _ := pickAuto(p, codexAnswers); i != 0 || !settingSandbox(sandbox, p) {
+		t.Fatalf("sandbox: %d", i)
+	}
+	busy := screenOf("  Setting up sandbox... (0s)", "", "› Input disabled until setup completes.")
+	if !settingSandbox(busy, screen.Find(busy)) {
+		t.Fatal("a message would be typed while the sandbox is set up")
+	}
+	idle := screenOf("• Sandbox ready", "", "› Ask Codex to do anything", "", "  ? for shortcuts")
+	if settingSandbox(idle, screen.Find(idle)) {
+		t.Fatal("a ready Codex taken for a busy one")
 	}
 }
 

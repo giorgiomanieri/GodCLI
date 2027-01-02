@@ -134,7 +134,7 @@ func TestAnsweredQuestionIsGoneWhileTheScreenKeepsMoving(t *testing.T) {
 	out, claude := io.Pipe()
 	defer claude.Close()
 	term := &terminals.Terminal{ID: "term1", Hub: pty.NewHub(out, pty.HubOptions{})}
-	go s.watchClaude(term, k, "", false)
+	go s.watchClaude(term, k, "")
 	bg := context.Background()
 	hook := func(event, tool string) {
 		s.HandleHook(bg, event, map[string]any{"godcli_terminal_id": "term1", "session_id": "s1", "tool_name": tool})

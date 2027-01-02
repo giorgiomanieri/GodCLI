@@ -87,11 +87,13 @@ CLI stesse.
   differenze esatti.
 - **Schede di domanda**: quando l'agente ti chiede qualcosa, le sue scelte diventano pulsanti
   (scelta singola o multipla, più una risposta libera).
-- **Domande del terminale nella chat**: i menu di accesso, la scelta del tema, la domanda
-  sull'affidabilità della cartella e ogni altro menu che la CLI mostra sullo schermo diventano
+- **Domande del terminale nella chat**: i menu di accesso, la scelta del tema
+  e ogni altro menu che la CLI mostra sullo schermo diventano
   una scheda con pulsanti o un campo di testo. I link di accesso e i codici del dispositivo
   hanno un pulsante per copiarli. Non serve mai guardare il terminale, ma è a un clic di
   distanza (interruttore **Chat / Terminal**) quando vuoi.
+  La fiducia nella cartella della sessione e, per Codex, i nuovi hook e la sandbox predefinita
+  li conferma GodCLI: una nuova sessione non si ferma a chiedere.
 - **Campo di scrittura**: Invio invia, Maiusc+Invio va a capo, gli elenchi puntati e numerati
   continuano da soli, `/clear` svuota il contesto, e modello e livello di ragionamento si
   scelgono da un menu.

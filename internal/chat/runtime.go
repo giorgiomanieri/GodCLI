@@ -432,7 +432,7 @@ func (s *Service) deliver(ctx context.Context, r SendRequest, text string) (stri
 	// Claude is ready at its SessionStart hook; until then it may be asking
 	// something only the terminal can answer (trusting a new folder, a login),
 	// and a paste would answer it, so the interface is told to show the terminal.
-	go s.watchClaude(term, k, r.Cwd, lr.Resume)
+	go s.watchClaude(term, k, r.Cwd)
 	return sessionID, term.ID, nil
 }
 
