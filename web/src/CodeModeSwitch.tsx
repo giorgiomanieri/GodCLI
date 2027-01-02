@@ -5,6 +5,7 @@ import { openCodeModeRestart, openTerminalDialog } from '@/dialogs';
 import { errorText } from '@/format';
 import { t } from '@/i18n';
 import { Icon } from '@/icons';
+import { settingUp, setupDone } from '@/setup';
 
 /** Installs Git for Windows (Code Mode needs it there) in a terminal window. */
 export async function installGitForCodeMode(): Promise<void> {
@@ -24,6 +25,8 @@ export function CodeModeSwitch(props: { sessionId?: string; compact?: boolean })
   const [state, setState] = createSignal<CodeMode>();
   const [note, setNote] = createSignal('');
   const [busy, setBusy] = createSignal(false);
+  // Git for Windows arrived: Code Mode no longer lacks it.
+  createEffect(on(setupDone, () => void agentCfg.codeMode(props.sessionId || undefined).then(setState, () => undefined), { defer: true }));
   createEffect(
     on(
       () => props.sessionId,
@@ -65,7 +68,7 @@ export function CodeModeSwitch(props: { sessionId?: string; compact?: boolean })
         <span>{t('agentcfg.cm.label')}</span>
         <span class="acfg-cm-knob" aria-hidden="true" />
       </button>
-      <Show when={state()?.needsGit && checked()}>
+      <Show when={state()?.needsGit && checked() && !settingUp('git')}>
         <button type="button" class="btn sm ghost acfg-cm-git" title={t('agentcfg.cm.needsGit')} onClick={() => void installGitForCodeMode().catch((e) => setNote(errorText(e)))}>
           <Icon name="alert" size={14} />
           <span classList={{ 'visually-hidden': !!props.compact }}>{t('agentcfg.cm.needsGitShort')}</span>

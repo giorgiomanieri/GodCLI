@@ -193,19 +193,22 @@ CLI stesse.
 
 1. Scarica `godcli-windows-amd64.exe` dall'
    [ultima versione](https://github.com/giorgiomanieri/GodCLI/releases/latest).
-2. Mettilo in una cartella a tua scelta ed eseguilo. Windows potrebbe chiedere una conferma,
-   perché il programma non è firmato con un certificato Microsoft.
+2. Eseguilo: installa GodCLI per il tuo utente Windows, con un collegamento sul desktop e uno
+   nel menu Start, e lo apre. Windows potrebbe chiedere una conferma, perché il programma non è
+   firmato con un certificato Microsoft.
 3. Al primo avvio, crea l'account locale che protegge GodCLI (esiste solo su questo computer).
 
 Requisiti:
 - Windows 10 o 11 (64 bit). WebView2 fa parte di Windows 11; su Windows 10 si installa con
   Edge.
-- [Claude Code](https://docs.anthropic.com/en/docs/claude-code) e/o
-  [Codex](https://github.com/openai/codex) installati e nel PATH. GodCLI non li include e usa
-  i tuoi account.
+- Il tuo account Claude e/o ChatGPT. Quello che serve agli agenti e manca (Git per Windows,
+  [Claude Code](https://code.claude.com/docs/en/setup), [Codex](https://github.com/openai/codex))
+  GodCLI lo scarica dai produttori al primo avvio e lo installa da solo, senza diritti di
+  amministratore.
 
 I dati si trovano in `%USERPROFILE%\\.godcli` (un database SQLite, gli allegati, le
-impostazioni). Opzioni: `--server` avvia solo il server (http://127.0.0.1:3021); `GODCLI_HOME` e
+impostazioni). Opzioni: `--portable` avvia GodCLI da dove si trova, senza
+installarlo; `GODCLI_SETUP=0` non installa nulla per gli agenti; `--server` avvia solo il server (http://127.0.0.1:3021); `GODCLI_HOME` e
 `GODCLI_PORT` cambiano la cartella e la porta.
 
 ## Accesso remoto dal telefono

@@ -183,19 +183,22 @@ the CLIs themselves.
 
 1. Download `godcli-windows-amd64.exe` from the
    [latest release](https://github.com/giorgiomanieri/GodCLI/releases/latest).
-2. Put it in a folder of your choice and run it. Windows may ask to confirm, since the
-   program is not signed with a Microsoft certificate.
+2. Run it: it installs GodCLI for your Windows user, with a desktop and a Start menu shortcut,
+   and opens it. Windows may ask to confirm, since the program is not signed with a Microsoft
+   certificate.
 3. On first start, create the local account that protects GodCLI (it is only on this computer).
 
 Requirements:
 - Windows 10 or 11 (64-bit). WebView2 is part of Windows 11; on Windows 10 it is installed
   with Edge.
-- [Claude Code](https://docs.anthropic.com/en/docs/claude-code) and/or
-  [Codex](https://github.com/openai/codex) installed and on the PATH. GodCLI does not ship
-  them and uses your own accounts.
+- Your own Claude and/or ChatGPT account. What the agents need and is missing (Git for Windows,
+  [Claude Code](https://code.claude.com/docs/en/setup), [Codex](https://github.com/openai/codex))
+  GodCLI downloads from its makers at the first start and installs by itself, without
+  administrator rights.
 
 Data lives in `%USERPROFILE%\\.godcli` (a SQLite database, attachments, settings).
-Options: `--server` runs only the server (http://127.0.0.1:3021); `GODCLI_HOME` and
+Options: `--portable` runs GodCLI from where it is, without installing it; `GODCLI_SETUP=0`
+installs nothing for the agents; `--server` runs only the server (http://127.0.0.1:3021); `GODCLI_HOME` and
 `GODCLI_PORT` change the folder and the port.
 
 ## Remote access from your phone

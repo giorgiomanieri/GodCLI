@@ -26,6 +26,9 @@ var browserOn atomic.Bool
 // configs made from now on (the browser block calls it when its setting changes).
 func SetBrowser(on bool) { browserOn.Store(on) }
 
+// BrowserOn reports whether the sessions get the browser MCP server.
+func BrowserOn() bool { return browserOn.Load() }
+
 // ClaudeConfig is the file passed to claude --mcp-config. Claude Code gives its
 // stdio servers its own environment, so the GODCLI_ variables reach the server.
 func ClaudeConfig(exe string) []byte {
@@ -81,6 +84,11 @@ func CodexConfig(exe string) []string {
 			// A page may take its time to load, then to show what is awaited.
 			b+"tool_timeout_sec=120",
 		)
+		// Approved beforehand, for the same reason as above: what may be done in the person's Chrome
+		// is asked, when it is, by the extension.
+		for _, tool := range mcpbrowser.Tools {
+			out = append(out, b+"tools."+tool.Name+".approval_mode="+tomlString("approve"))
+		}
 	}
 	return out
 }

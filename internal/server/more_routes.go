@@ -47,7 +47,11 @@ func registerMore(mux *http.ServeMux, a *authRoutes, d Deps) {
 		if strings.EqualFold(filepath.Dir(filepath.Clean(cwd)), creator) {
 			return ""
 		}
-		return withCodexSessions(coda.CodexRules(cwd, sessionID, name)) + codexAudioRules
+		rules := withCodexSessions(coda.CodexRules(cwd, sessionID, name)) + codexAudioRules
+		if mcpsessions.BrowserOn() {
+			rules += codexBrowserRules
+		}
+		return rules
 	})
 	if exe, err := os.Executable(); err == nil {
 		if path, err := mcpsessions.WriteClaudeConfig(d.DataDir, exe); err == nil {
@@ -76,6 +80,12 @@ func startProviders(d Deps) {
 		go oc.Run(d.Ctx, 20*time.Second)
 	}
 }
+
+// codexBrowserRules send Codex to GodCLI's browser: it has one of its own, which here cannot reach the person's Chrome.
+const codexBrowserRules = "\n\n# Browser\nTo open or use web pages, use the tools of the MCP server godcli_browser, starting with browser_create_session: " +
+	"with chrome true for the user's own Chrome (their accounts, a shared link, a tab they have open; it opens Chrome by itself when closed), without it for any other page. " +
+	"Do not use another browser tool or plugin, and do not start Chrome from the shell: they cannot reach the user's Chrome here. " +
+	"If it answers CHROME_NOT_CONNECTED, tell the user to load the extension from GodCLI's Settings, Browser."
 
 // codexAudioRules tell Codex it can listen: it loads MCP tools only when it looks for them, and
 // without this it tries the shell first.

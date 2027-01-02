@@ -8,6 +8,7 @@ import { t } from '@/i18n';
 import { Icon } from '@/icons';
 import { providerLabel, type AgentInfo, type Provider } from '@/types';
 import { openExternal } from '@/remote';
+import { settingUp } from '@/setup';
 import { PanelFrame, ProviderBadge } from '@/ui';
 
 const AgentConfig = lazy(() => import('@/AgentConfig').then((m) => ({ default: m.AgentConfig })));
@@ -29,7 +30,7 @@ function AgentCard(props: { agent: AgentInfo; updating: boolean; onUpdate: () =>
       <header class="agent-head">
         <ProviderBadge provider={a().provider} />
         <span class="agent-version grow">
-          <Show when={a().installed} fallback={<span class="muted">{t('agents.notInstalled')}</span>}>
+          <Show when={a().installed} fallback={<span class="muted">{settingUp(a().provider) ? t('setup.installing') : t('agents.notInstalled')}</span>}>
             <span class="mono">{a().version || '?'}</span>
             <Show when={a().latest}>
               <span class="muted"> · {t('agents.latest', { version: a().latest })}</span>
@@ -40,7 +41,7 @@ function AgentCard(props: { agent: AgentInfo; updating: boolean; onUpdate: () =>
           <span class="chip">{t('agents.updateAvailable')}</span>
         </Show>
         <Show when={managed(a().provider) || (!a().installed && a().provider !== 'ollama' && a().provider !== 'api')}>
-          <button type="button" class="btn sm" classList={{ primary: a().updateAvailable }} disabled={props.updating && managed(a().provider)} onClick={install}>
+          <button type="button" class="btn sm" classList={{ primary: a().updateAvailable }} disabled={(props.updating && managed(a().provider)) || settingUp(a().provider)} onClick={install}>
             <Icon name="download" size={14} /> {a().installed ? t('agents.update') : t('agents.install')}
           </button>
         </Show>

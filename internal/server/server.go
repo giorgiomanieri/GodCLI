@@ -17,6 +17,7 @@ import (
 	"github.com/giorgiomanieri/godcli/internal/chat"
 	"github.com/giorgiomanieri/godcli/internal/hookcli"
 	"github.com/giorgiomanieri/godcli/internal/settings"
+	"github.com/giorgiomanieri/godcli/internal/setup"
 	"github.com/giorgiomanieri/godcli/internal/sidebar"
 	"github.com/giorgiomanieri/godcli/internal/terminals"
 	"github.com/giorgiomanieri/godcli/internal/update"
@@ -44,6 +45,8 @@ type Deps struct {
 	// the server: the blocks below build their own services from them.
 	DB      *sql.DB
 	DataDir string
+	// Setup installs what the agents need at the first start (nil: not here).
+	Setup *setup.Service
 	Ctx     context.Context
 	// extras is the block of queued messages, for the sessions' MCP (set by New).
 	extras *extrasServices
@@ -79,6 +82,7 @@ func New(d Deps) http.Handler {
 	if d.Agents != nil && d.Terminals != nil {
 		(&agentRoutes{auth: a, svc: d.Agents, terms: d.Terminals}).register(mux)
 	}
+	registerSetup(mux, a, d)
 	if d.AssetsDir != "" {
 		(&assetRoutes{auth: a, dir: d.AssetsDir}).register(mux)
 	}

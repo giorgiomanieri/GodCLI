@@ -37,12 +37,11 @@ func TestUpdateInstallsMissingCLI(t *testing.T) {
 			t.Fatalf("%s: a session started without the CLI", kind)
 		}
 	}
-	// Codex without Node.js: winget brings it on Windows, elsewhere the error says what is missing.
-	present["winget"] = true
+	// Codex without Node.js: its own installer on Windows, elsewhere the error says what is missing.
 	_, args, err = m.commandFor(Request{Kind: Codex, Update: true})
 	if runtime.GOOS == "windows" {
-		if err != nil || !strings.Contains(args[len(args)-1], "OpenJS.NodeJS.LTS") || !strings.Contains(args[len(args)-1], "@openai/codex@latest") {
-			t.Fatalf("codex via winget: %q %v", args, err)
+		if err != nil || !strings.Contains(args[len(args)-1], "chatgpt.com/codex/install.ps1") {
+			t.Fatalf("codex without npm: %q %v", args, err)
 		}
 	} else if err == nil {
 		t.Fatal("no npm: no error")

@@ -34,7 +34,8 @@ type browserSettings struct {
 	IdleMinutes int  `json:"idleMinutes"`
 }
 
-var browserDefaults = browserSettings{IdleMinutes: 30}
+// On from the start: without it no agent has the browser tools, not even with the Chrome extension there.
+var browserDefaults = browserSettings{Enabled: true, IdleMinutes: 30}
 
 type browserRoutes struct {
 	auth    *authRoutes

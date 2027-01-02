@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/giorgiomanieri/godcli/internal/pty"
+	"github.com/giorgiomanieri/godcli/internal/setup"
 )
 
 // Kind is what a terminal runs. Only these can be started: the API never runs
@@ -365,7 +366,7 @@ func (m *Manager) claudeInstall() (string, []string, error) {
 		if err != nil {
 			return "", nil, fmt.Errorf("installing Claude Code needs PowerShell")
 		}
-		return ps, []string{"-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "irm https://claude.ai/install.ps1 | iex"}, nil
+		return ps, []string{"-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", setup.ClaudeScript}, nil
 	}
 	sh, err := m.lookPath("bash")
 	if err != nil {
@@ -388,21 +389,8 @@ func (m *Manager) installTool(name string) (string, []string, error) {
 	}
 	// No winget (some editions, Windows Sandbox): Git for Windows' own installer from its
 	// GitHub release, for this user only, so no administrator rights are asked.
-	return ps, []string{"-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", gitDirectScript}, nil
+	return ps, []string{"-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", setup.GitScript}, nil
 }
-
-// gitDirectScript downloads the latest Git for Windows installer and runs it silently for this user.
-const gitDirectScript = `$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; ` +
-	`[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; ` +
-	`$arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { '64-bit' }; ` +
-	`$r = Invoke-RestMethod -UseBasicParsing https://api.github.com/repos/git-for-windows/git/releases/latest; ` +
-	`$a = $r.assets | Where-Object { $_.name -match ('^Git-[0-9.]+-' + $arch + '\.exe$') } | Select-Object -First 1; ` +
-	`if (-not $a) { throw 'Git installer not found: https://git-scm.com/download/win' }; ` +
-	`$f = Join-Path $env:TEMP $a.name; Write-Host ('Download ' + $a.name + ' ...'); ` +
-	`Invoke-WebRequest -UseBasicParsing $a.browser_download_url -OutFile $f; ` +
-	`Write-Host 'Install Git for Windows ...'; ` +
-	`Start-Process -Wait $f -ArgumentList '/VERYSILENT','/NORESTART','/SP-','/CURRENTUSER'; ` +
-	`Remove-Item $f -ErrorAction SilentlyContinue; Write-Host 'Git for Windows installed.'`
 
 func (m *Manager) powerShell() (string, error) {
 	if p, err := m.lookPath("powershell"); err == nil {
@@ -413,21 +401,15 @@ func (m *Manager) powerShell() (string, error) {
 
 // npmInstall installs a CLI that is not there yet from its npm package, the way
 // its own guide does ("npm install -g @openai/codex"), in the terminal the user watches.
-// Without Node.js, Windows gets it from winget first.
+// Without Node.js, Windows uses Codex's own installer.
 func (m *Manager) npmInstall(name, pkg string) (string, []string, error) {
 	npm, err := m.lookPath("npm")
 	if err == nil {
 		return npm, []string{"install", "-g", pkg + "@latest"}, nil
 	}
 	if runtime.GOOS == "windows" {
-		ps, perr := m.powerShell()
-		_, werr := m.lookPath("winget")
-		if perr == nil && werr == nil {
-			script := "winget install -e --id OpenJS.NodeJS.LTS --accept-source-agreements --accept-package-agreements; " +
-				"$npm = Join-Path $env:ProgramFiles 'nodejs\\npm.cmd'; " +
-				"if (-not (Test-Path $npm)) { Write-Error 'Node.js was not installed'; exit 1 }; " +
-				"& $npm install -g " + pkg + "@latest"
-			return ps, []string{"-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script}, nil
+		if ps, err := m.powerShell(); err == nil {
+			return ps, []string{"-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", setup.CodexScript}, nil
 		}
 	}
 	return "", nil, fmt.Errorf("%s is not installed, and installing it needs Node.js (npm): https://nodejs.org", name)

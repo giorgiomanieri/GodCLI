@@ -8,6 +8,8 @@ import { ago, folderName } from '@/format';
 import { t } from '@/i18n';
 import { Icon, Logo } from '@/icons';
 import { openExternal } from '@/remote';
+import { SetupCard } from '@/SetupCard';
+import { settingUp } from '@/setup';
 import { openPalette, selectSession, startChoosing, sidebarHidden, toggleSidebar } from '@/store';
 import { PROVIDERS, providerLabel, type Provider } from '@/types';
 import { Kbd, ProviderDot } from '@/ui';
@@ -45,6 +47,7 @@ export function EmptyState() {
         <Logo size={40} />
         <h1>{greeting()}</h1>
         <p class="home-sub">{t('home.sub')}</p>
+        <SetupCard />
         <div class="home-actions">
           <For each={PROVIDERS}>
             {(p) => (
@@ -54,7 +57,7 @@ export function EmptyState() {
                 </span>
                 <span class="start-text">
                   <strong>{t('common.newAgent', { agent: providerLabel[p] })}</strong>
-                  <small>{installed(p) ? t('home.pickFolder') : installable(p) ? t('agents.install') : t('more.notInstalledOpen')}</small>
+                  <small>{installed(p) ? t('home.pickFolder') : settingUp(p) ? t('setup.installing') : installable(p) ? t('agents.install') : t('more.notInstalledOpen')}</small>
                 </span>
               </button>
             )}

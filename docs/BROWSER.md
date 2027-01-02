@@ -56,11 +56,13 @@ find each other on this computer.
   Messages carry DevTools commands per session: `{ ch, msg }`; `internal/browser/bridge.go` is the other end.
 - **Tabs**: no window of the agent's own. A session asked from the side panel reaches every tab of the window the chat is
   in (read again at each message), and starts on the one beside it; any
-  other opens tabs in the window the person used last. It reaches only those, the tabs they open, and the ones the person
-  gives with the extension's button. The tabs it opened close when its answer ends (`{ done: owner }`) or the session
+  other opens tabs in the window the person used last. It reaches those, the tabs they open, the ones the person
+  gives with the extension's button and, while "Share the tabs with the agents" is on (the default), every open one:
+  `browser_tabs` lists them (`offered` in `targetInfo`), a session never starts in one by itself, works there after
+  `select`, and one tab has one session at a time. "Take this tab back" leaves a tab out. The tabs it opened close when its answer ends (`{ done: owner }`) or the session
   closes; the person's are let go, never closed. After "Stop the agents" nothing is closed.
 - **Consent**: the first command on a site asks, in the side panel or, with none open, in a tab: No, Always, Just now (this session). "Allow all sites", in the
-  panel's settings and off by default, asks for none, except the domains of the "Always ask for" list (subdomains included): those win over
+  panel's settings and on by default, asks for none, except the domains of the "Always ask for" list (subdomains included): those win over
   every other choice and cannot be allowed for good. No answer in 50 s is a
   refusal for that command. Only http(s) pages, never GodCLI's own interface, and only the DevTools methods the
   tools use. "Stop the agents" in the extension, or "Cancel" on Chrome's debugging bar, ends every session.
@@ -105,7 +107,7 @@ The settings (this tab for the agents, sites) are behind the button at its top r
 
 ## Settings
 
-`BrowserStatus` also carries `extension` (see "The person's own Chrome"): `{ "enabled": false, "visible": false, "idleMinutes": 30, "browser": "Google Chrome" | "",
+`BrowserStatus` also carries `extension` (see "The person's own Chrome"): `{ "enabled": true, "visible": false, "idleMinutes": 30, "browser": "Google Chrome" | "",
 "installUrl": "https://www.google.com/chrome/", "local": true, "sessions": 0, "maxSessions": 4 }`
 
 `enabled` is off by default. Off, the browser MCP server is not in the MCP config given to the

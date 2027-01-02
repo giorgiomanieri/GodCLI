@@ -2,12 +2,13 @@
 //
 // The extension connects by itself to the GodCLI of this computer (config.json, written by
 // GodCLI beside these files: its port and a secret both sides prove they know), and relays the
-// DevTools commands of internal/browser to the tabs it opened, those of the window a chat is in, or that the person gave it.
-// No other tab can be reached, and each site needs the person's consent (approve.html).
+// DevTools commands of internal/browser to the tabs it opened and to the person's: those of the window a chat is in,
+// those given by hand and, while "share the tabs" is on (it is from the start), every open one the agent picks, but
+// those the person took back. Each site needs the person's consent (approve.html) when "allow all sites" is off.
 
 // The manifest's version, written here too: Chrome may read a new manifest and still run the
 // worker it had stored, which only the worker's own number gives away.
-const VERSION = '1.10.0';
+const VERSION = '1.11.0';
 importScripts('proof.js', 'overlay.js');
 
 const PROMPT_MS = 50_000;
@@ -31,7 +32,8 @@ let port = 0;
 /** ch → { owner, once: Set<host>, denied: Set<host> } */
 const channels = new Map();
 /** tabId → { ch, shared, home, attached: Promise | undefined, at, world (see show) } ; shared: the person's, never
- * closed; home: of the window a chat is in; ch '' is a tab given and not taken yet. */
+ * closed; home: of the window a chat is in; auto: picked by the agent among the shared ones; ch '' is a tab given and
+ * not taken yet. */
 const tabs = new Map();
 /** owner → the tab the person chats with that session beside: the agent works in that one. */
 const homes = new Map();
@@ -183,21 +185,24 @@ async function run(ch, method, params, sessionId) {
       const beside = homes.get(c.owner);
       const mine = [...tabs].filter(([, t]) => t.ch === ch).map(([id]) => id).sort((a, b) => (a === beside) - (b === beside));
       for (const id of mine) await consentToShared(c, id);
-      return { targetInfos: await Promise.all(mine.map(info)) };
+      return { targetInfos: [...(await offered(ch, c)), ...(await Promise.all(mine.map((id) => info(id))))] };
     }
     case 'Target.getTargetInfo':
       return { targetInfo: await info(own(ch, params.targetId)) };
     case 'Target.createTarget':
       return create(c, ch, params.url || 'about:blank');
     case 'Target.attachToTarget': {
+      await pick(ch, c, params.targetId);
       const id = own(ch, params.targetId);
       await attach(id);
       return { sessionId: String(id) };
     }
     case 'Target.activateTarget':
+      await pick(ch, c, params.targetId);
       await chrome.tabs.update(own(ch, params.targetId), { active: true });
       return {};
     case 'Target.closeTarget': {
+      await pick(ch, c, params.targetId);
       const id = own(ch, params.targetId);
       // A tab the person gave goes back to them; one the agent opened closes.
       if (tabs.get(id).shared) release(id);
@@ -212,6 +217,52 @@ function own(ch, targetId) {
   const id = Number(targetId);
   if (tabs.get(id)?.ch !== ch) throw new Error('that tab is not of this session');
   return id;
+}
+
+/** What the person chose, or what holds from the start: the tabs are shared and every site is allowed. */
+async function choices() {
+  const { sites = [], all = true, share = true, askFor = [] } = await chrome.storage.local.get(['sites', 'all', 'share', 'askFor']);
+  return { sites, all, share, askFor };
+}
+/** The tabs the person took back: not shared until they give them again or Chrome closes. */
+const takenBack = async () => (await chrome.storage.session.get('kept')).kept || [];
+const keep = async (tabId, on) => {
+  const kept = (await takenBack()).filter((id) => id !== tabId);
+  await chrome.storage.session.set({ kept: on ? [...kept, tabId] : kept });
+};
+
+/** Whether a session may pick a tab: a web page, not GodCLI's own, that no other one is working in. */
+function free(ch, tab, kept) {
+  try {
+    if (!siteOf(tab.url || '') || kept.includes(tab.id)) return false;
+  } catch {
+    return false;
+  }
+  const t = tabs.get(tab.id);
+  return !t || (t.ch !== ch && !!t.auto && !!t.rest);
+}
+
+/** The person's open tabs a session may pick; it starts in none of them by itself. A panel's chat has its own window's. */
+async function offered(ch, c) {
+  if (homes.has(c.owner) || !(await choices()).share) return [];
+  const kept = await takenBack();
+  const open = (await chrome.tabs.query({ windowType: 'normal' })).filter((tab) => free(ch, tab, kept));
+  return Promise.all(open.map(async (tab) => ({ ...(await info(tab.id)), offered: true })));
+}
+
+/** The agent picked one of the shared tabs: it is this session's until another one needs it. */
+async function pick(ch, c, targetId) {
+  const id = Number(targetId);
+  if (tabs.get(id)?.ch === ch || homes.has(c.owner) || !(await choices()).share) return;
+  const tab = await chrome.tabs.get(id).catch(() => undefined);
+  if (!tab || !free(ch, tab, await takenBack())) return;
+  const was = tabs.get(id)?.ch;
+  if (was) {
+    release(id);
+    emit(was, 'Target.targetDestroyed', { targetId: String(id) });
+  }
+  tabs.set(id, { ch, shared: true, auto: true });
+  badge();
 }
 
 async function info(tabId, openerId) {
@@ -245,7 +296,7 @@ async function takeHome(ch, c) {
   for (const tabId of usable) {
     const t = tabs.get(tabId);
     if (t) {
-      if (t.ch === ch || !t.home || !t.rest) continue;
+      if (t.ch === ch || !(t.home || t.auto) || !t.rest) continue;
       drop(tabId);
     }
     tabs.set(tabId, { ch, shared: true, home: true });
@@ -405,8 +456,8 @@ function hostOf(text) {
 
 async function consentToShared(c, tabId) {
   // Giving a tab is a consent to its site, for the session that takes it.
-  // The tabs of the chat's window were not given one by one: their sites are asked for as any other.
-  if (!tabs.get(tabId)?.shared || tabs.get(tabId).home) return;
+  // The tabs of the chat's window, and the shared ones, were not given one by one: their sites are asked for as any other.
+  if (!tabs.get(tabId)?.shared || tabs.get(tabId).home || tabs.get(tabId).auto) return;
   try {
     const site = siteOf((await chrome.tabs.get(tabId)).url || '');
     if (site) c.once.add(site);
@@ -418,7 +469,7 @@ async function consentToShared(c, tabId) {
 async function consent(c, ch, url) {
   const site = siteOf(url);
   if (!site || c.once.has(site)) return;
-  const { sites = [], all = false, askFor = [] } = await chrome.storage.local.get(['sites', 'all', 'askFor']);
+  const { sites, all, askFor } = await choices();
   // The sites the person wants to be asked for win over everything else.
   const strict = covers(askFor, site);
   if (!strict && (all || sites.includes(site))) return;
@@ -544,8 +595,12 @@ function badge() {
 async function answerPage(m) {
   switch (m.type) {
     case 'state': {
-      const { sites = [], all = false, askFor = [] } = await chrome.storage.local.get(['sites', 'all', 'askFor']);
-      return { version: VERSION, connected: ready, sessions: channels.size, sites, all, askFor, given: tabs.has(m.tabId) && !tabs.get(m.tabId).home, shared: !!tabs.get(m.tabId)?.shared && !tabs.get(m.tabId).home };
+      const { sites, all, share, askFor } = await choices();
+      const t = tabs.get(m.tabId);
+      const own = !!t && !t.home && !t.auto;
+      // Shared with all the others, unless taken back.
+      const open = share && !own && !(await takenBack()).includes(m.tabId);
+      return { version: VERSION, connected: ready, sessions: channels.size, sites, all, share, askFor, given: own, shared: (own && !!t.shared) || open };
     }
     case 'home': {
       // A tab an agent opened is not the person's: the chat stays with the one before.
@@ -567,10 +622,11 @@ async function answerPage(m) {
     case 'give': {
       const tab = await chrome.tabs.get(m.tabId);
       if (!siteOf(tab.url || '')) throw new Error('empty');
+      await keep(tab.id, false);
       const held = tabs.get(tab.id);
-      if (held?.home) {
+      if (held?.home || held?.auto) {
         // Given by hand: its site is allowed, as for any given tab.
-        held.home = false;
+        held.home = held.auto = false;
         if (channels.has(held.ch)) await consentToShared(channels.get(held.ch), tab.id);
         return badge();
       }
@@ -586,6 +642,7 @@ async function answerPage(m) {
     }
     case 'take': {
       const t = tabs.get(m.tabId);
+      await keep(m.tabId, true);
       release(m.tabId);
       if (t?.ch) emit(t.ch, 'Target.targetDestroyed', { targetId: String(m.tabId) });
       return badge();
@@ -596,6 +653,17 @@ async function answerPage(m) {
     }
     case 'all':
       return chrome.storage.local.set({ all: m.on === true });
+    case 'share': {
+      await chrome.storage.local.set({ share: m.on === true });
+      if (m.on === true) return badge();
+      // Turned off: the agents leave the tabs they had picked.
+      for (const [id, t] of tabs) {
+        if (!t.auto) continue;
+        release(id);
+        emit(t.ch, 'Target.targetDestroyed', { targetId: String(id) });
+      }
+      return badge();
+    }
     case 'askFor': {
       const site = hostOf(m.site);
       if (!site) throw new Error('not a site');

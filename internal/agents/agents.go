@@ -189,7 +189,8 @@ func (s *Service) installedVersion(ctx context.Context, provider string) string 
 	s.mu.Lock()
 	c, ok := s.version[provider]
 	s.mu.Unlock()
-	if ok && time.Since(c.at) < time.Minute {
+	// What was missing may be installed at any moment (package setup): it is looked for again at once.
+	if ok && c.value != "" && time.Since(c.at) < time.Minute {
 		return c.value
 	}
 	v := ""

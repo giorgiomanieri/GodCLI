@@ -59,6 +59,12 @@
   "once": {
     "message": "Cette fois"
   },
+  "share": {
+    "message": "Partager les onglets avec les agents"
+  },
+  "shareHint": {
+    "message": "Les agents voient les onglets ouverts et travaillent dans celui qu’il faut. Vous pouvez en reprendre un pour l’exclure."
+  },
   "all": {
     "message": "Autoriser tous les sites"
   },

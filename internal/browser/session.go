@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -44,7 +45,11 @@ type Session struct {
 	stopOnce sync.Once
 }
 
-type tabInfo struct{ URL, Title string }
+// tabInfo is a tab; Offered is one of the person's own that the agent may pick but never starts in.
+type tabInfo struct {
+	URL, Title string
+	Offered    bool
+}
 
 // Info describes a session.
 type Info struct {
@@ -117,6 +122,8 @@ type targetInfo struct {
 	URL      string `json:"url"`
 	Title    string `json:"title"`
 	OpenerID string `json:"openerId"`
+	// Offered comes from the Chrome extension: see tabInfo.
+	Offered bool `json:"offered"`
 }
 
 func (s *Session) init(ctx context.Context) error {
@@ -146,7 +153,7 @@ func (s *Session) addTabLocked(t targetInfo) {
 	if s.tabs[t.TargetID] == nil {
 		s.order = append(s.order, t.TargetID)
 	}
-	s.tabs[t.TargetID] = &tabInfo{URL: t.URL, Title: t.Title}
+	s.tabs[t.TargetID] = &tabInfo{URL: t.URL, Title: t.Title, Offered: t.Offered}
 }
 
 // event follows the tabs and answers dialogs. It runs on the connection's reader: it never waits on a call.
@@ -261,6 +268,29 @@ func wrap(err error) error {
 	return errf(http.StatusBadGateway, "BROWSER_ERROR", err.Error())
 }
 
+// relist reads again which tabs of the person's Chrome there are.
+func (s *Session) relist(ctx context.Context) error {
+	var r struct {
+		TargetInfos []targetInfo `json:"targetInfos"`
+	}
+	if err := s.p.conn.call(ctx, "", "Target.getTargets", nil, &r); err != nil {
+		return err
+	}
+	s.st.Lock()
+	defer s.st.Unlock()
+	there := map[string]bool{}
+	for _, t := range r.TargetInfos {
+		there[t.TargetID] = true
+		s.addTabLocked(t)
+	}
+	for _, id := range slices.Clone(s.order) {
+		if !there[id] {
+			s.dropTabLocked(id)
+		}
+	}
+	return nil
+}
+
 // page is the DevTools session of the shown tab: a page's popup becomes the shown tab,
 // another tab when the shown one closed, a new one when none is left.
 func (s *Session) page(ctx context.Context) (string, error) {
@@ -271,8 +301,11 @@ func (s *Session) page(ctx context.Context) (string, error) {
 	s.popup = ""
 	if s.active == "" || s.tabs[s.active] == nil {
 		s.active = ""
-		if n := len(s.order); n > 0 {
-			s.active = s.order[n-1]
+		for _, id := range slices.Backward(s.order) {
+			if !s.tabs[id].Offered {
+				s.active = id
+				break
+			}
 		}
 	}
 	target := s.active
@@ -928,6 +961,11 @@ func (s *Session) Tabs(ctx context.Context, action string, index int, rawURL str
 	err := s.do(ctx, func(string) error {
 		switch action {
 		case "", "list":
+			if s.Chrome {
+				if err := s.relist(ctx); err != nil {
+					return err
+				}
+			}
 		case "new":
 			u := "about:blank"
 			if rawURL != "" {
