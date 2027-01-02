@@ -229,14 +229,18 @@ class ChatController(
         older(FILL_PAGE) { fill(done + 1) }
     }
 
-    private fun older(limit: Int, then: () -> Unit = {}) {
+    /** The next older messages: those [readOlder] finds, or one page of [limit] rows. */
+    private fun older(limit: Int = 0, then: () -> Unit = {}) {
         val ref = session?.ref ?: return
         if (isLoading) return
         isLoading = true
         render()
         val api = host.api
         val offset = messages.size
-        load({ api.messages(ref, limit, offset) }, { isLoading = false; render() }) { page ->
+        load(
+            { if (limit > 0) api.messages(ref, limit, offset) else readOlder(offset) { size, from -> api.messages(ref, size, from) } },
+            { isLoading = false; render() },
+        ) { page ->
             isLoading = false
             messages = mergeMessages(messages, page.messages, prepend = true)
             hasMore = page.hasMore
@@ -471,7 +475,7 @@ class ChatController(
         } else if (hasMore) {
             list.add(
                 Row("older", "older") {
-                    notice(context.getString(R.string.load_older), R.color.accent).apply { setOnClickListener { older(PAGE) } }
+                    notice(context.getString(R.string.load_older), R.color.accent).apply { setOnClickListener { older() } }
                 },
             )
         }

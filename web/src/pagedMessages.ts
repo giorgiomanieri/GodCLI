@@ -1,6 +1,7 @@
 import { createEffect, createSignal, on } from 'solid-js';
 
 import { api, ApiError } from '@/api';
+import { readOlder } from '@/chatWindow';
 import { mergeMessages } from '@/conversationState';
 import { errorText } from '@/format';
 import type { Message, Page } from '@/types';
@@ -19,7 +20,8 @@ export function usePagedMessages(path: () => string) {
     setLoading(true);
     setError('');
     try {
-      const page = await api<Page>(base + '?limit=' + PAGE + '&offset=' + offset);
+      const read = (limit: number, from: number) => api<Page>(base + '?limit=' + limit + '&offset=' + from);
+      const page = offset ? await readOlder(read, offset) : await read(PAGE, 0);
       if (path() !== base) return;
       // The newest page adds what is new at the end; older pages go before.
       const first = offset === 0 && !messages().length;

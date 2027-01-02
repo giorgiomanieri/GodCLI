@@ -11,6 +11,26 @@ fun isShown(m: Message): Boolean =
     m.kind == "text" && (m.role == "user" || m.role == "assistant") && !m.isCompactSummary && !m.isCommand &&
         (m.content.isNotBlank() || m.images.isNotEmpty() || m.files.isNotEmpty())
 
+/** How many shown messages "older messages" adds, with the steps of the work among them. */
+const val OLDER_MESSAGES = 20
+private const val OLDER_PAGE = 200
+
+/**
+ * The messages before the newest [offset] ones, back to the [OLDER_MESSAGES]th shown one (or the first of all).
+ * The server pages by row, steps of the work included, so one page can hold no shown message: it reads on.
+ */
+fun readOlder(offset: Int, read: (limit: Int, offset: Int) -> Page): Page {
+    var messages = emptyList<Message>()
+    while (true) {
+        val page = read(OLDER_PAGE, offset + messages.size)
+        messages = page.messages + messages
+        val shown = messages.indices.filter { isShown(messages[it]) }
+        val from = if (shown.size >= OLDER_MESSAGES) shown[shown.size - OLDER_MESSAGES] else 0
+        val hasMore = from > 0 || (page.hasMore && page.messages.isNotEmpty())
+        if (shown.size >= OLDER_MESSAGES || !hasMore) return Page(messages.drop(from), page.total, hasMore)
+    }
+}
+
 /**
  * Merges messages by id: one read again takes the place of its old copy, new
  * ones go after (or before, for older pages).

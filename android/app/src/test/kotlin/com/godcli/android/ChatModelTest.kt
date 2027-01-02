@@ -17,6 +17,24 @@ class ChatModelTest {
         assertEquals(listOf("z", "a", "b"), mergeMessages(current, listOf(message("z")), prepend = true).map { it.id })
     }
 
+    @Test fun `older messages are twenty written ones, whatever the steps between them`() {
+        // 30 written messages, each followed by 99 steps: more rows than a page holds.
+        val all = (0 until 3000).map { if (it % 100 == 0) message("t$it") else message("s$it").copy(kind = "tool_use") }
+        val read = { limit: Int, offset: Int ->
+            val end = (all.size - offset).coerceAtLeast(0)
+            val start = (end - limit).coerceAtLeast(0)
+            Page(all.subList(start, end), all.size, start > 0)
+        }
+        val first = readOlder(0, read)
+        assertEquals(20, first.messages.count(::isShown))
+        assertEquals("t1000", first.messages.first().id)
+        assertTrue(first.hasMore)
+        val second = readOlder(first.messages.size, read)
+        assertEquals(10, second.messages.count(::isShown))
+        assertEquals(all, second.messages + first.messages)
+        assertTrue(!second.hasMore)
+    }
+
     @Test fun `a message the events missed goes where it was written`() {
         val merged = mergeInPlace(listOf(message("a"), message("c")), listOf(message("a"), message("b"), message("c"), message("d")))
         assertEquals(listOf("a", "b", "c", "d"), merged.map { it.id })
